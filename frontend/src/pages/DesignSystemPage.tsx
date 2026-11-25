@@ -16,6 +16,7 @@ import { PAYMENT_STATUS } from "../domain/paymentStatus";
 import { can } from "../domain/permissions";
 import { USER_PROFILE, USER_PROFILES } from "../domain/userProfile";
 
+import { ConfirmDialogSection } from "./design-system/ConfirmDialogSection";
 import { FeedbackSection } from "./design-system/FeedbackSection";
 import { FormattedFieldsSection } from "./design-system/FormattedFieldsSection";
 import { FormFieldsSection } from "./design-system/FormFieldsSection";
@@ -505,6 +506,7 @@ export function DesignSystemPage() {
       <FormFieldsSection />
       <FormattedFieldsSection />
       <FeedbackSection />
+      <ConfirmDialogSection />
       <InteractionSection />
       <AccessSection />
     </div>
