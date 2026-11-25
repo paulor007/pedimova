@@ -79,7 +79,7 @@ export function FormFieldsSection() {
     field: keyof CustomerDraft,
     event: FocusEvent<FieldElement>,
   ) {
-    // O botão decide se valida ou limpa o formulário.
+    // Going straight to "Salvar" or "Limpar": the button decides.
     if (isLeavingForFormButton(event)) {
       return;
     }

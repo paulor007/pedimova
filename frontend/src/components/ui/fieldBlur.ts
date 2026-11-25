@@ -4,8 +4,10 @@ export type FieldElement =
   HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
 /**
- * Detects focus moving from a field to a button
- * belonging to the same form.
+ * True when focus leaves a field for a button of the same form, such as
+ * "Salvar" or "Limpar". The button then decides what to show: saving checks
+ * every field and clearing erases them. An error shown on this blur would push
+ * the button down between press and release, and the click would be lost.
  */
 export function isLeavingForFormButton(
   event: FocusEvent<FieldElement>,

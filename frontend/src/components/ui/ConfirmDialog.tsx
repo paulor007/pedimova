@@ -56,7 +56,8 @@ export function ConfirmDialog({
   const titleId = useId();
   const descriptionId = useId();
 
-  // Synchronize the native dialog before the browser paints.
+  // Runs before the screen updates, so a closed window never leaves the
+  // page inert, even for a moment.
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
 
