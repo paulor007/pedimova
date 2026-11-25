@@ -20,6 +20,7 @@ import { ConfirmDialogSection } from "./design-system/ConfirmDialogSection";
 import { FeedbackSection } from "./design-system/FeedbackSection";
 import { FormattedFieldsSection } from "./design-system/FormattedFieldsSection";
 import { FormFieldsSection } from "./design-system/FormFieldsSection";
+import { ListStatesSection } from "./design-system/ListStatesSection";
 
 const colorTokens = [
   { name: "canvas", className: "bg-canvas", use: "Fundo da página" },
@@ -507,6 +508,7 @@ export function DesignSystemPage() {
       <FormattedFieldsSection />
       <FeedbackSection />
       <ConfirmDialogSection />
+      <ListStatesSection />
       <InteractionSection />
       <AccessSection />
     </div>
