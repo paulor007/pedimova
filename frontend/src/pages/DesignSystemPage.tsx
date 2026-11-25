@@ -17,6 +17,7 @@ import { can } from "../domain/permissions";
 import { USER_PROFILE, USER_PROFILES } from "../domain/userProfile";
 
 import { ConfirmDialogSection } from "./design-system/ConfirmDialogSection";
+import { DataListSection } from "./design-system/DataListSection";
 import { FeedbackSection } from "./design-system/FeedbackSection";
 import { FormattedFieldsSection } from "./design-system/FormattedFieldsSection";
 import { FormFieldsSection } from "./design-system/FormFieldsSection";
@@ -509,6 +510,7 @@ export function DesignSystemPage() {
       <FeedbackSection />
       <ConfirmDialogSection />
       <ListStatesSection />
+      <DataListSection />
       <InteractionSection />
       <AccessSection />
     </div>
