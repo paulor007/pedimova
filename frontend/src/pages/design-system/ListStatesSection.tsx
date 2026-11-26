@@ -15,6 +15,7 @@ import { StateMessage } from "../../components/ui/StateMessage";
 import { TextField } from "../../components/ui/TextField";
 import { formatCount } from "../../lib/count";
 import { formatCents } from "../../lib/money";
+import { normalizeText } from "../../lib/text";
 import { wait } from "../../lib/wait";
 
 type DemoProduct = {
@@ -99,13 +100,12 @@ export function ListStatesSection() {
   // late can tell that a newer choice was made in the meantime.
   const latestChange = useRef(0);
 
-  const term = search.trim().toLowerCase();
-
+  const term = normalizeText(search);
   const products = status === "ready" ? DEMO_PRODUCTS : [];
   const visible = products.filter(
     (product) =>
-      product.name.toLowerCase().includes(term) ||
-      product.sku.toLowerCase().includes(term),
+      normalizeText(product.name).includes(term) ||
+      normalizeText(product.sku).includes(term),
   );
 
   // With a filter applied, an empty answer means "nothing matches".
