@@ -87,7 +87,7 @@ function CancelOrderDemo() {
         title="Cancelar o pedido 1042?"
         description={
           <>
-            O pedido já foi pago. Ao cancelar, os <strong>R$ 1.240,50</strong>{" "}
+            O pedido já foi pago. Ao cancelar, os <strong>R$ 1.463,50</strong>{" "}
             serão estornados ao cliente e o estoque reservado volta a ficar
             disponível. Essa ação não pode ser desfeita.
           </>
