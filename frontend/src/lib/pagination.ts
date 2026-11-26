@@ -9,12 +9,21 @@ export type Page<T> = {
   total: number;
 };
 
-/** The slice of rows shown on one page; an invalid page becomes the nearest valid one. */
+/**
+ * The slice of rows shown on one page; an invalid page becomes the nearest
+ * valid one. The page size is chosen by the screen and must be a whole
+ * number from 1.
+ */
 export function paginate<T>(
   rows: readonly T[],
   page: number,
   pageSize: number,
 ): Page<T> {
+  // A wrong size is a mistake in the code, not in the address: fail at once.
+  if (!Number.isInteger(pageSize) || pageSize < 1) {
+    throw new RangeError(`Invalid page size: ${pageSize}`);
+  }
+
   const total = rows.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const current = Math.min(Math.max(1, page), pageCount);

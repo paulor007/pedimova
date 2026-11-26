@@ -24,6 +24,10 @@ describe("paginate", () => {
     expect(paginate(NINE, 0, 4).page).toBe(1);
   });
 
+  it.each([0, -2, 2.5])("refuses %s as page size", (pageSize) => {
+    expect(() => paginate(NINE, 1, pageSize)).toThrow(RangeError);
+  });
+
   it("has one empty page when there are no rows", () => {
     const page = paginate([], 1, 4);
 
