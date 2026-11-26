@@ -14,7 +14,9 @@ export function sortRows<T>(
 ): T[] {
   const sign = direction === "asc" ? 1 : -1;
 
-  return rows.toSorted((a, b) => {
+  // Copy first, then sort: toSorted() is missing in Firefox 114, which is
+  // still inside the browsers Vite builds for.
+  return [...rows].sort((a, b) => {
     const first = getValue(a);
     const second = getValue(b);
 
