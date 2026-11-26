@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A página pública e a estrutura da área interna estão concluídas (etapa 4 de 14). Já é possível entrar com um dos quatro perfis de demonstração, navegar pelas áreas permitidas a cada perfil e sair. As telas de cada área, os dados e o backend serão desenvolvidos nas próximas etapas. As prévias apresentadas utilizam dados ilustrativos.
+> **Estado atual:** A página pública, a estrutura da área interna e a biblioteca de componentes estão concluídas (etapa 5 de 14). Já é possível entrar com um dos quatro perfis de demonstração, navegar pelas áreas permitidas a cada perfil e sair. Os componentes das próximas telas (formulários, avisos, janelas de confirmação, listas, filtros e paginação) estão prontos e reunidos num catálogo interno. As telas de cada área, os dados e o backend serão desenvolvidos nas próximas etapas. As prévias apresentadas utilizam dados ilustrativos.
 
 ## O que é
 
@@ -47,7 +47,7 @@ O objetivo técnico é demonstrar boas práticas de desenvolvimento de software,
 | 2. Identidade visual e design system                  | Concluída |
 | 3. Página de apresentação                             | Concluída |
 | 4. Navegação, rotas e layout do painel                | Concluída |
-| 5. Componentes reutilizáveis                          | Planejada |
+| 5. Componentes reutilizáveis                          | Concluída |
 | 6. Tipos, dados de demonstração e serviços            | Planejada |
 | 7. Gestão de pedidos                                  | Planejada |
 | 8. Clientes e produtos                                | Planejada |
@@ -124,7 +124,7 @@ Esses indicadores representam o escopo planejado e não funcionalidades já conc
 | --------------------------- | ---------------------------------------------------------------------- | --------- |
 | Frontend                    | React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router e Lucide    | Em uso    |
 | Qualidade de código         | ESLint, Prettier                                                       | Em uso    |
-| Testes do frontend          | Vitest                                                                 | Planejado |
+| Testes do frontend          | Vitest                                                                 | Em uso    |
 | Backend                     | Java, Spring Boot, Spring Data JPA, Spring Cloud Gateway, Resilience4j | Planejado |
 | Banco de dados e mensageria | PostgreSQL, RabbitMQ                                                   | Planejado |
 | Segurança                   | Keycloak                                                               | Planejado |
@@ -147,6 +147,29 @@ As verificações de acessibilidade e desempenho acompanham o desenvolvimento.
 
 A apresentação pública é desenvolvida para computador, tablet e celular, com adaptações específicas para conteúdos visuais complexos.
 
+**Componentes reutilizáveis**
+
+As telas são montadas com uma biblioteca própria de componentes, em `src/components/ui`:
+
+| Grupo     | Componentes                                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------------ |
+| Ações     | Botão (com estado de carregamento) e botão de ícone                                                    |
+| Campos    | Texto, seleção, texto longo, campos com máscara (CPF/CNPJ, CEP, telefone) e moeda                      |
+| Avisos    | Faixa de aviso, mensagens rápidas e mensagens de erro junto dos campos                                 |
+| Janelas   | Janela de confirmação e folha de filtros para o celular                                                |
+| Listas    | Tabela com ordenação, lista de cartões, filtros, paginação, esqueleto de carregamento e estados vazios |
+| Etiquetas | Situação de pedidos, pagamentos e cadastros, sempre com texto além da cor                              |
+
+Em desenvolvimento, o catálogo em `/design-system` mostra cada componente com seus estados e regras de uso. Ele não faz parte da versão publicada.
+
+**Listas com estado no endereço**
+
+Busca, filtros, ordenação e página de uma lista ficam no endereço da página. O link pode ser compartilhado, a lista se mantém ao recarregar e o botão Voltar desfaz cada mudança.
+
+**Testes automatizados**
+
+As regras puras do frontend têm testes com Vitest: valores em reais, datas no horário de Brasília, máscaras, validação de CPF e CNPJ (inclusive o CNPJ alfanumérico), contagens, ordenação, paginação e leitura dos parâmetros do endereço. O comportamento dos componentes é verificado no navegador, pelo teclado e com ferramentas de acessibilidade.
+
 **Organização do domínio**
 
 As situações de pedidos e pagamentos, os perfis de acesso e a matriz de permissões são centralizados em `src/domain`, permitindo reutilização e consistência na aplicação.
@@ -168,7 +191,7 @@ A sessão de demonstração registra apenas o perfil escolhido. Ela não é um m
 
 **Organização do desenvolvimento**
 
-As alterações são implementadas progressivamente, verificadas com TypeScript, ESLint, Prettier e build de produção, e registradas em commits com responsabilidades definidas.
+As alterações são implementadas progressivamente, verificadas com TypeScript, ESLint, Prettier, testes automatizados e build de produção, e registradas em commits com responsabilidades definidas.
 
 ### Estrutura do frontend
 
@@ -182,8 +205,8 @@ frontend/src/
 ├── config/       # Configurações da marca
 ├── domain/       # Conceitos do negócio: situações, perfis e permissões
 ├── layouts/      # Estruturas da área pública e da área interna
-├── lib/          # Utilitários e hooks
-├── pages/        # Páginas públicas e, em app/, as telas internas
+├── lib/          # Utilitários, hooks e funções de formatação, validação, ordenação e paginação, com seus testes
+├── pages/        # Páginas públicas, as telas internas (app/) e o catálogo (design-system/)
 └── session/      # Sessão de demonstração e verificações das rotas
 ```
 
@@ -219,6 +242,10 @@ A aplicação poderá ser acessada em:
 
 Para conhecer a área interna, use **Acessar Plataforma** e escolha um dos perfis.
 
+O catálogo de componentes, disponível apenas em desenvolvimento, fica em:
+
+`http://localhost:5173/design-system`
+
 ### Scripts disponíveis
 
 | Comando                | Finalidade                                      |
@@ -229,6 +256,8 @@ Para conhecer a área interna, use **Acessar Plataforma** e escolha um dos perfi
 | `npm run lint`         | Analisa o código com ESLint                     |
 | `npm run format`       | Formata o projeto com Prettier                  |
 | `npm run format:check` | Verifica a formatação sem modificar os arquivos |
+| `npm test`             | Executa os testes automatizados uma vez         |
+| `npm run test:watch`   | Executa os testes a cada arquivo salvo          |
 
 ### Sobre o nome
 
