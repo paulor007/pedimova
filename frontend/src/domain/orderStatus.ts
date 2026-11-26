@@ -23,3 +23,6 @@ export const ORDER_STATUS: Record<
   DELIVERED: { label: "Entregue", tone: "success" },
   CANCELLED: { label: "Cancelado", tone: "danger" },
 };
+
+/** Every situation, in the order an order goes through them. */
+export const ORDER_STATUSES = Object.keys(ORDER_STATUS) as OrderStatus[];
