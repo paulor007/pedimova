@@ -1,5 +1,6 @@
 import { Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router";
 
 import { APP_NAVIGATION } from "../components/app/appNavigation";
 import { Button } from "../components/ui/Button";
@@ -105,7 +106,7 @@ const statusGroups = [
 
 function ColorSection() {
   return (
-    <section className="mt-10">
+    <section id="cores" className="mt-10">
       <h2 className="text-xl font-semibold">Cores</h2>
 
       <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -245,7 +246,7 @@ function ComponentsSection() {
   const [lastClicked, setLastClicked] = useState("nenhum");
 
   return (
-    <section className="mt-12">
+    <section id="componentes" className="mt-12">
       <h2 className="text-xl font-semibold">Componentes</h2>
 
       <Card className="mt-4">
@@ -327,7 +328,7 @@ function InteractionSection() {
   const [isOverlayOpen, setIsOverlayOpen] = useState(false);
 
   return (
-    <section className="mt-12">
+    <section id="camadas" className="mt-12">
       <h2 className="text-xl font-semibold">Camadas e interação</h2>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -403,7 +404,7 @@ function AccessSection() {
   const items = APP_NAVIGATION.flatMap((group) => group.items);
 
   return (
-    <section className="mt-12">
+    <section id="perfis" className="mt-12">
       <h2 className="text-xl font-semibold">Perfis e permissões</h2>
       <p className="mt-1 text-sm text-fg-muted">
         Itens do menu que cada perfil vê, calculados a partir da matriz de
@@ -485,7 +486,25 @@ function AccessSection() {
   );
 }
 
+/** Sections of this page, in order; the ids must match each section. */
+const SECTIONS = [
+  { id: "cores", label: "Cores" },
+  { id: "tipografia", label: "Tipografia" },
+  { id: "componentes", label: "Componentes" },
+  { id: "campos", label: "Campos de formulário" },
+  { id: "campos-com-formato", label: "Campos com formato" },
+  { id: "avisos", label: "Avisos e mensagens" },
+  { id: "confirmacao", label: "Janela de confirmação" },
+  { id: "estados-de-lista", label: "Estados de lista" },
+  { id: "listas", label: "Tabela, cartões e filtros" },
+  { id: "camadas", label: "Camadas e interação" },
+  { id: "perfis", label: "Perfis e permissões" },
+] as const;
+
 export function DesignSystemPage() {
+  // The index keeps the list filters that live in the address.
+  const { search } = useLocation();
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-8">
       <title>{pageTitle("Design system")}</title>
@@ -496,10 +515,26 @@ export function DesignSystemPage() {
         </p>
 
         <h1 className="mt-2 text-3xl font-bold">Design system</h1>
+
         <p className="mt-2 text-fg-muted">
-          Fundamentos visuais da interface: cores, tipografia, componentes e
-          interação.
+          Catálogo da interface: fundamentos visuais e cada componente com os
+          seus estados e regras de uso.
         </p>
+
+        <nav aria-label="Nesta página" className="mt-6">
+          <ul className="flex flex-wrap gap-x-5 text-sm">
+            {SECTIONS.map((section) => (
+              <li key={section.id}>
+                <TextLink
+                  to={{ search, hash: section.id }}
+                  className="inline-flex min-h-11 items-center"
+                >
+                  {section.label}
+                </TextLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </header>
 
       <ColorSection />

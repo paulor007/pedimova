@@ -349,7 +349,7 @@ export function DataListSection() {
   }
 
   return (
-    <section className="mt-12">
+    <section id="listas" className="mt-12">
       <h2 className="text-xl font-semibold">Tabela, cartões e filtros</h2>
       <p className="mt-1 text-sm text-fg-muted">
         Busca, situações, ordem e página ficam no endereço: o link pode ser

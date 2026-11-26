@@ -10,7 +10,7 @@ export function FeedbackSection() {
   const toast = useToast();
 
   return (
-    <section className="mt-12">
+    <section id="avisos" className="mt-12">
       <h2 className="text-xl font-semibold">Avisos e mensagens</h2>
 
       <p className="mt-1 text-sm text-fg-muted">

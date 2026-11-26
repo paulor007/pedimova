@@ -160,7 +160,7 @@ export function ListStatesSection() {
   }
 
   return (
-    <section className="mt-12">
+    <section id="estados-de-lista" className="mt-12">
       <h2 className="text-xl font-semibold">Estados de lista</h2>
       <p className="mt-1 text-sm text-fg-muted">
         Carregando, vazia, vazia por filtro e com falha: a lista nunca fica em

@@ -168,7 +168,7 @@ function RestoreLabDemo() {
 /** Confirmation window for destructive and important actions. */
 export function ConfirmDialogSection() {
   return (
-    <section className="mt-12">
+    <section id="confirmacao" className="mt-12">
       <h2 className="text-xl font-semibold">Janela de confirmação</h2>
 
       <p className="mt-1 text-sm text-fg-muted">

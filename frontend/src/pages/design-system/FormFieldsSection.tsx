@@ -124,7 +124,7 @@ export function FormFieldsSection() {
   }
 
   return (
-    <section className="mt-12">
+    <section id="campos" className="mt-12">
       <h2 className="text-xl font-semibold">Campos de formulário</h2>
 
       <p className="mt-1 text-sm text-fg-muted">
