@@ -1,0 +1,96 @@
+import type { IsoDateTime } from "./common";
+import type { OrderId, PaymentId } from "./ids";
+
+/** Chosen when the order is created (RF12). */
+export type PaymentMethod = "PIX" | "CARD";
+
+export const PAYMENT_METHOD: Record<PaymentMethod, { label: string }> = {
+  PIX: { label: "PIX" },
+  CARD: { label: "Cartão" },
+};
+
+/** PIX charge created by the provider: the code to pay and its deadline (RF18). */
+export type PixCharge = {
+  providerChargeId: string;
+  /** "Copia e cola" text; the QR code on screen is drawn from it */
+  pixCode: string;
+  /** 15 minutes after the charge, by default (RN10) */
+  expiresAt: IsoDateTime;
+};
+
+/** Card charge approved by the provider (RF19). The card number is never kept. */
+export type CardCharge = {
+  providerChargeId: string;
+  /** Last four digits of the test card, for people to recognize it */
+  cardLastDigits: string;
+};
+
+/** One call to the provider to create the charge (T13). */
+export type ProviderAttempt = {
+  at: IsoDateTime;
+  /** NOT_SENT: blocked while the provider is failing again and again */
+  outcome: "CREATED" | "APPROVED" | "DECLINED" | "TIMED_OUT" | "NOT_SENT";
+  /** Null when there was no answer */
+  responseTimeMs: number | null;
+};
+
+/** Confirmation sent by the provider, kept even when repeated (RN13, T13). */
+export type PaymentConfirmation = {
+  receivedAt: IsoDateTime;
+  /** A repeated confirmation is recognized by this id */
+  providerTransactionId: string;
+  result: "APPROVED" | "DECLINED";
+  /** What the platform did with it; LATE_REFUNDED is RN22 */
+  outcome: "PROCESSED" | "DUPLICATE_IGNORED" | "LATE_REFUNDED";
+};
+
+/** Money returned in full to the customer (RF22), once at most (RN25). */
+export type Refund = {
+  at: IsoDateTime;
+  /** Paid after the order was cancelled or the charge expired (RN22) */
+  late: boolean;
+};
+
+type PaymentBase = {
+  id: PaymentId;
+  /** At most one payment per order (RN19) */
+  orderId: OrderId;
+  orderNumber: number;
+  amountCents: number;
+  attempts: readonly ProviderAttempt[];
+  confirmations: readonly PaymentConfirmation[];
+  createdAt: IsoDateTime;
+  updatedAt: IsoDateTime;
+};
+
+/**
+ * The payment is recorded before the provider is called (RN19). Until the
+ * provider answers there is no charge: no PIX code and no deadline (RN20).
+ */
+type AwaitingProvider = {
+  status: "AWAITING_PROVIDER";
+  charge: null;
+  nextAttemptAt: IsoDateTime | null;
+};
+
+type PixPayment = PaymentBase & { method: "PIX" } & (
+    | AwaitingProvider
+    | { status: "AWAITING_PAYMENT" | "APPROVED" | "EXPIRED"; charge: PixCharge }
+    // Cancelled or declined before or after the charge existed (RN20, RF31)
+    | { status: "CANCELLED" | "DECLINED"; charge: PixCharge | null }
+    | { status: "REFUNDED"; charge: PixCharge; refund: Refund }
+  );
+
+// A card is approved or declined at once: it never waits for payment or expires.
+type CardPayment = PaymentBase & { method: "CARD" } & (
+    | AwaitingProvider
+    | { status: "APPROVED"; charge: CardCharge }
+    | { status: "DECLINED" | "CANCELLED"; charge: null }
+    | { status: "REFUNDED"; charge: CardCharge; refund: Refund }
+  );
+
+/**
+ * A payment (RF18-RF23). Method and status decide which data exists, so a
+ * screen can never read a PIX code that does not exist yet.
+ */
+export type Payment = PixPayment | CardPayment;
