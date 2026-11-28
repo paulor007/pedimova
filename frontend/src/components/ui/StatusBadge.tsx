@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import type { StatusTone } from "../../domain/common";
 import { cn } from "../../lib/cn";
 
-export type StatusTone = "neutral" | "warning" | "success" | "info" | "danger";
+// The tone belongs to the domain; screens that draw it import it from here.
+export type { StatusTone };
 
 type StatusBadgeProps = {
   tone: StatusTone;

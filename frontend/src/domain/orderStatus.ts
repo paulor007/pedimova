@@ -1,4 +1,4 @@
-import type { StatusTone } from "../components/ui/StatusBadge";
+import type { StatusTone } from "./common";
 
 /** Order situations, as defined in the functional specification. */
 export type OrderStatus =
