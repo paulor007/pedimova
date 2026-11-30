@@ -32,7 +32,7 @@ export const BRAZILIAN_STATES = [
 export type BrazilianState = (typeof BRAZILIAN_STATES)[number];
 
 /** Delivery address of a customer (RF03, fields of T08). */
-export type Address = {
+export type Address = Readonly<{
   /** CEP: eight digits, without punctuation */
   postalCode: string;
   street: string;
@@ -42,4 +42,4 @@ export type Address = {
   district: string;
   city: string;
   state: BrazilianState;
-};
+}>;

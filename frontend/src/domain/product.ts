@@ -17,7 +17,7 @@ export const PRODUCT_CATEGORIES = Object.keys(
 ) as ProductCategory[];
 
 /** An item of the catalog (RF06, RF07). */
-export type Product = {
+export type Product = Readonly<{
   id: ProductId;
   /** Unique code that people use, such as "COZ-001" */
   sku: string;
@@ -33,4 +33,4 @@ export type Product = {
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
   version: number;
-};
+}>;

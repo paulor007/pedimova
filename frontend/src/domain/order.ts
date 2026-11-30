@@ -4,7 +4,7 @@ import type { OrderStatus } from "./orderStatus";
 import type { PaymentMethod } from "./payment";
 
 /** A line of the order. Price, SKU and name are copied at creation (RN03). */
-export type OrderItem = {
+export type OrderItem = Readonly<{
   productId: ProductId;
   sku: string;
   productName: string;
@@ -12,10 +12,14 @@ export type OrderItem = {
   quantity: number;
   /** Price at the moment of the order; later changes do not touch it (RN03) */
   unitPriceCents: number;
-};
+}>;
 
 /** Customer data copied into the order: each area keeps its own data (RNF02). */
-export type OrderCustomer = { id: CustomerId; name: string; email: string };
+export type OrderCustomer = Readonly<{
+  id: CustomerId;
+  name: string;
+  email: string;
+}>;
 
 export type CancellationReason =
   | "INSUFFICIENT_STOCK"
@@ -36,12 +40,13 @@ export const CANCELLATION_REASON: Record<
 };
 
 /** Why the order was cancelled; a person always writes the reason (RF16). */
-export type Cancellation =
+export type Cancellation = Readonly<
   | { reason: "USER_REQUEST"; note: string }
-  | { reason: Exclude<CancellationReason, "USER_REQUEST">; note: null };
+  | { reason: Exclude<CancellationReason, "USER_REQUEST">; note: null }
+>;
 
 /** One line of the order history (RN16). Lines are added, never changed. */
-export type OrderTimelineEntry =
+export type OrderTimelineEntry = Readonly<
   | {
       kind: "STATUS_CHANGED";
       at: IsoDateTime;
@@ -56,7 +61,8 @@ export type OrderTimelineEntry =
       amountCents: number;
       /** Payment received after the cancellation (RN22) */
       late: boolean;
-    };
+    }
+>;
 
 type OrderBase = {
   id: OrderId;
@@ -76,7 +82,7 @@ type OrderBase = {
  * An order (RF12-RF16). The status decides which extra data exists: only a
  * cancelled order has a cancellation, only a shipped one has tracking.
  */
-export type Order =
+export type Order = Readonly<
   | (OrderBase & {
       status: "PENDING" | "AWAITING_PAYMENT" | "PAID" | "PICKING";
     })
@@ -85,4 +91,5 @@ export type Order =
       /** Optional when marking as shipped (RF15) */
       trackingCode: string | null;
     })
-  | (OrderBase & { status: "CANCELLED"; cancellation: Cancellation });
+  | (OrderBase & { status: "CANCELLED"; cancellation: Cancellation })
+>;

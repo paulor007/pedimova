@@ -19,7 +19,7 @@ export const CUSTOMER_KIND: Record<
 };
 
 /** A customer of the company (RF03, RF04, RN17). */
-export type Customer = {
+export type Customer = Readonly<{
   id: CustomerId;
   kind: CustomerKind;
   /** Full name or company name, depending on the kind */
@@ -37,4 +37,4 @@ export type Customer = {
   updatedAt: IsoDateTime;
   /** Goes up on every change; a change based on an older one is refused */
   version: number;
-};
+}>;

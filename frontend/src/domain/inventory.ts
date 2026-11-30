@@ -10,43 +10,52 @@ import type { OrderId, ProductId, StockMovementId } from "./ids";
  * Stock of one product (RF08). The available quantity is not stored: it is
  * always physical − reserved (RN06), so the numbers can never disagree.
  */
-export type StockBalance = {
+export type StockBalance = Readonly<{
   productId: ProductId;
   /** Units in the warehouse; a reservation does not change it (RN08) */
   physical: number;
   /** Units held by active reservations */
   reserved: number;
   version: number;
-};
+}>;
 
 /** Each reservation is released or deducted only once (RN25). */
 export type ReservationStatus = "ACTIVE" | "RELEASED" | "DEDUCTED";
 
-export type ReservedItem = { productId: ProductId; quantity: number };
+export type ReservedItem = Readonly<{
+  productId: ProductId;
+  quantity: number;
+}>;
 
 /**
  * What an order holds in stock. All or nothing (RN07): one reservation
  * covers every item of the order, or the order has none.
  */
-export type StockReservation = {
+export type StockReservation = Readonly<{
   orderId: OrderId;
+  /** Copied from the order, for the movements it creates */
+  orderNumber: number;
   items: NonEmptyArray<ReservedItem>;
   status: ReservationStatus;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
-};
+}>;
 
 /**
  * Left by a cancellation that reaches the stock before the order itself:
  * the order is never reserved afterwards (RN25).
  */
-export type CancellationMark = { orderId: OrderId; markedAt: IsoDateTime };
+export type CancellationMark = Readonly<{
+  orderId: OrderId;
+  markedAt: IsoDateTime;
+}>;
 
 /** Kinds of manual adjustment (RF09) and the direction each one may take. */
-export type StockAdjustment =
+export type StockAdjustment = Readonly<
   | { type: "ENTRY"; direction: "IN" }
   | { type: "LOSS"; direction: "OUT" }
-  | { type: "COUNT_CORRECTION"; direction: "IN" | "OUT" };
+  | { type: "COUNT_CORRECTION"; direction: "IN" | "OUT" }
+>;
 
 export const STOCK_ADJUSTMENT_TYPE: Record<
   StockAdjustment["type"],
@@ -68,7 +77,7 @@ type MovementBase = {
 };
 
 /** One line of the stock history (RF10). Lines are added, never changed. */
-export type StockMovement =
+export type StockMovement = Readonly<
   | (MovementBase & {
       kind: "RESERVATION" | "RELEASE" | "DEDUCTION";
       orderId: OrderId;
@@ -80,7 +89,8 @@ export type StockMovement =
       /** Required for every adjustment (RN09) */
       reason: string;
       actor: UserActor;
-    });
+    })
+>;
 
 export const STOCK_MOVEMENT_KIND: Record<
   StockMovement["kind"],

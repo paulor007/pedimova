@@ -1,12 +1,28 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 
+import type { Actor } from "./common";
 import type { Customer } from "./customer";
 import type { Id } from "./ids";
-import type { StockAdjustment, StockMovement } from "./inventory";
+import type {
+  CancellationMark,
+  StockAdjustment,
+  StockBalance,
+  StockMovement,
+  StockReservation,
+} from "./inventory";
+import type { Notification } from "./notification";
 import type { Cancellation, Order } from "./order";
 import type { OrderStatus } from "./orderStatus";
-import type { CardCharge, Payment } from "./payment";
+import type {
+  CardCharge,
+  Payment,
+  PaymentConfirmation,
+  PixCharge,
+  ProviderAttempt,
+  Refund,
+} from "./payment";
 import type { PaymentStatus } from "./paymentStatus";
+import type { Product } from "./product";
 
 /*
  * Examples from section 11 of the visual briefing. If a record of the
@@ -253,5 +269,79 @@ describe("domain model", () => {
     accept<StockAdjustment>({ type: "LOSS", direction: "IN" });
 
     expect(cancellation.reason).toBe("USER_REQUEST");
+  });
+
+  it("is replaced, never changed in place", () => {
+    // Never called: the compiler checks each line, nothing runs.
+    accept((order: Order, payment: Payment, customer: Customer) => {
+      // @ts-expect-error -- an order is replaced, never changed in place
+      order.status = "PAID";
+      // @ts-expect-error -- so are its items
+      order.items[0].quantity = 2;
+      // @ts-expect-error -- its customer copy
+      order.customer.name = "";
+      // @ts-expect-error -- and its history
+      order.timeline[0].at = "";
+      // @ts-expect-error -- a payment is replaced too
+      payment.amountCents = 0;
+      // @ts-expect-error -- a customer and its address
+      customer.address.city = "";
+    });
+
+    accept((cancellation: Cancellation, actor: Actor, product: Product) => {
+      // @ts-expect-error -- a cancellation is never rewritten
+      cancellation.reason = "USER_REQUEST";
+      // @ts-expect-error -- nor who did something
+      actor.kind = "SYSTEM";
+      // @ts-expect-error -- a product is replaced
+      product.priceCents = 0;
+    });
+
+    accept(
+      (
+        balance: StockBalance,
+        reservation: StockReservation,
+        mark: CancellationMark,
+        movement: StockMovement,
+        adjustment: StockAdjustment,
+      ) => {
+        // @ts-expect-error -- a balance is replaced
+        balance.physical = 0;
+        // @ts-expect-error -- a reservation is replaced
+        reservation.status = "RELEASED";
+        // @ts-expect-error -- and so are its items
+        reservation.items[0].quantity = 0;
+        // @ts-expect-error -- a mark is never moved
+        mark.markedAt = "";
+        // @ts-expect-error -- history lines are never changed
+        movement.quantity = 0;
+        // @ts-expect-error -- nor the adjustment they record
+        adjustment.type = "ENTRY";
+      },
+    );
+
+    accept(
+      (
+        pix: PixCharge,
+        card: CardCharge,
+        attempt: ProviderAttempt,
+        confirmation: PaymentConfirmation,
+        refund: Refund,
+        notification: Notification,
+      ) => {
+        // @ts-expect-error -- a charge is never changed
+        pix.expiresAt = "";
+        // @ts-expect-error -- in either method
+        card.cardLastDigits = "";
+        // @ts-expect-error -- attempts are history
+        attempt.outcome = "CREATED";
+        // @ts-expect-error -- confirmations too
+        confirmation.outcome = "PROCESSED";
+        // @ts-expect-error -- a refund happens once
+        refund.late = true;
+        // @ts-expect-error -- a notification is replaced
+        notification.status = "SENT";
+      },
+    );
   });
 });

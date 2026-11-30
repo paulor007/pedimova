@@ -26,10 +26,17 @@ export const SYSTEM_AREA: Record<SystemArea, { label: string }> = {
 };
 
 /** A person working in the platform. */
-export type UserActor = { kind: "USER"; name: string; profile: UserProfile };
+export type UserActor = Readonly<{
+  kind: "USER";
+  name: string;
+  profile: UserProfile;
+}>;
 
 /** An automatic step, such as the stock reserving the items. */
-export type SystemActor = { kind: "SYSTEM"; area: SystemArea };
+export type SystemActor = Readonly<{
+  kind: "SYSTEM";
+  area: SystemArea;
+}>;
 
 /** Who did something recorded in a history: a person or the platform (RN16). */
 export type Actor = UserActor | SystemActor;

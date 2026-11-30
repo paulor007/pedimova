@@ -10,46 +10,46 @@ export const PAYMENT_METHOD: Record<PaymentMethod, { label: string }> = {
 };
 
 /** PIX charge created by the provider: the code to pay and its deadline (RF18). */
-export type PixCharge = {
+export type PixCharge = Readonly<{
   providerChargeId: string;
   /** "Copia e cola" text; the QR code on screen is drawn from it */
   pixCode: string;
   /** 15 minutes after the charge, by default (RN10) */
   expiresAt: IsoDateTime;
-};
+}>;
 
 /** Card charge approved by the provider (RF19). The card number is never kept. */
-export type CardCharge = {
+export type CardCharge = Readonly<{
   providerChargeId: string;
   /** Last four digits of the test card, for people to recognize it */
   cardLastDigits: string;
-};
+}>;
 
 /** One call to the provider to create the charge (T13). */
-export type ProviderAttempt = {
+export type ProviderAttempt = Readonly<{
   at: IsoDateTime;
   /** NOT_SENT: blocked while the provider is failing again and again */
   outcome: "CREATED" | "APPROVED" | "DECLINED" | "TIMED_OUT" | "NOT_SENT";
   /** Null when there was no answer */
   responseTimeMs: number | null;
-};
+}>;
 
 /** Confirmation sent by the provider, kept even when repeated (RN13, T13). */
-export type PaymentConfirmation = {
+export type PaymentConfirmation = Readonly<{
   receivedAt: IsoDateTime;
   /** A repeated confirmation is recognized by this id */
   providerTransactionId: string;
   result: "APPROVED" | "DECLINED";
   /** What the platform did with it; LATE_REFUNDED is RN22 */
   outcome: "PROCESSED" | "DUPLICATE_IGNORED" | "LATE_REFUNDED";
-};
+}>;
 
 /** Money returned in full to the customer (RF22), once at most (RN25). */
-export type Refund = {
+export type Refund = Readonly<{
   at: IsoDateTime;
   /** Paid after the order was cancelled or the charge expired (RN22) */
   late: boolean;
-};
+}>;
 
 type PaymentBase = {
   id: PaymentId;
@@ -93,4 +93,4 @@ type CardPayment = PaymentBase & { method: "CARD" } & (
  * A payment (RF18-RF23). Method and status decide which data exists, so a
  * screen can never read a PIX code that does not exist yet.
  */
-export type Payment = PixPayment | CardPayment;
+export type Payment = Readonly<PixPayment | CardPayment>;

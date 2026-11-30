@@ -25,7 +25,7 @@ export const NOTIFICATION_STATUS: Record<
 };
 
 /** Each e-mail sent or attempted, shown in the order detail (RF25). */
-export type Notification = {
+export type Notification = Readonly<{
   id: NotificationId;
   orderId: OrderId;
   kind: NotificationKind;
@@ -35,4 +35,4 @@ export type Notification = {
   attempts: number;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
-};
+}>;
