@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDateTime } from "./dates";
+import { addMinutes, formatDateTime, isAtOrAfter, toInstant } from "./dates";
 
 describe("formatDateTime", () => {
   it("shows date and time in the Brazilian format", () => {
@@ -11,5 +11,47 @@ describe("formatDateTime", () => {
 
   it("converts a time in another zone to Brasília time", () => {
     expect(formatDateTime("2026-10-19T17:26:00Z")).toBe("19/10/2026, 14:26");
+  });
+});
+
+describe("toInstant", () => {
+  it("writes Brasília time, to the second", () => {
+    expect(toInstant(Date.parse("2026-10-19T17:30:00.789Z"))).toBe(
+      "2026-10-19T14:30:00-03:00",
+    );
+  });
+});
+
+describe("addMinutes", () => {
+  it.each([
+    ["2026-10-19T14:30:00-03:00", 15, "2026-10-19T14:45:00-03:00"],
+    ["2026-10-19T23:50:00-03:00", 15, "2026-10-20T00:05:00-03:00"],
+    ["2026-10-19T17:30:00Z", 10, "2026-10-19T14:40:00-03:00"],
+    ["2026-10-19T14:30:00-03:00", -30, "2026-10-19T14:00:00-03:00"],
+  ])("%s + %i minutes = %s", (instant, minutes, expected) => {
+    expect(addMinutes(instant, minutes)).toBe(expected);
+  });
+
+  it.each([
+    ["a date as the screen shows it", "19/10/2026 14:30"],
+    ["an instant with no offset", "2026-10-19T14:30:00"],
+    ["an impossible date", "2026-13-45T14:30:00-03:00"],
+  ])("refuses %s", (_, text) => {
+    expect(() => addMinutes(text, 15)).toThrow(RangeError);
+  });
+});
+
+describe("isAtOrAfter", () => {
+  it("compares the moments, not the texts", () => {
+    // The same moment written with two offsets.
+    expect(
+      isAtOrAfter("2026-10-19T17:30:00Z", "2026-10-19T14:30:00-03:00"),
+    ).toBe(true);
+    expect(
+      isAtOrAfter("2026-10-19T14:29:59-03:00", "2026-10-19T14:30:00-03:00"),
+    ).toBe(false);
+    expect(
+      isAtOrAfter("2026-10-19T14:31:00-03:00", "2026-10-19T14:30:00-03:00"),
+    ).toBe(true);
   });
 });
