@@ -19,7 +19,7 @@ import {
   type RequestInput,
 } from "./paymentRules";
 import type { PaymentStatus } from "./paymentStatus";
-import { valueOrThrow } from "./rule";
+import { valueOrThrow, type RuleResult } from "./rule";
 
 function id<Entity extends string>(uuid: string): Id<Entity> {
   return uuid as Id<Entity>;
@@ -382,5 +382,143 @@ describe("cancellationReasonFor (RN10, RN11, RN20)", () => {
     "REFUNDED",
   ] as const)("asks nothing of the order for a %s payment", (status) => {
     expect(cancellationReasonFor(pixIn(status))).toBeNull();
+  });
+});
+
+// Records keyed by status make the compiler list every status, and only them.
+const PIX_STATUSES: Record<PaymentStatus, true> = {
+  AWAITING_PROVIDER: true,
+  AWAITING_PAYMENT: true,
+  APPROVED: true,
+  DECLINED: true,
+  EXPIRED: true,
+  CANCELLED: true,
+  REFUNDED: true,
+};
+
+const CARD_STATUSES: Record<CardStatus, true> = {
+  AWAITING_PROVIDER: true,
+  APPROVED: true,
+  DECLINED: true,
+  CANCELLED: true,
+  REFUNDED: true,
+};
+
+/*
+ * Every change each rule accepts, written by hand from the specification.
+ * The test below tries every rule from every situation and compares: a line
+ * that appears or disappears means a rule changed what it accepts.
+ */
+const EXPECTED_MOVES = [
+  "recordPixCharge: PIX AWAITING_PROVIDER → AWAITING_PAYMENT",
+  "recordCardAnswer(refused): CARD AWAITING_PROVIDER → DECLINED",
+  "recordCardAnswer(approved): CARD AWAITING_PROVIDER → APPROVED",
+  "recordProviderFailure: PIX AWAITING_PROVIDER → AWAITING_PROVIDER",
+  "recordProviderFailure: CARD AWAITING_PROVIDER → AWAITING_PROVIDER",
+  "giveUpOnProvider: PIX AWAITING_PROVIDER → DECLINED",
+  "giveUpOnProvider: CARD AWAITING_PROVIDER → DECLINED",
+  "receiveConfirmation(paid): PIX AWAITING_PAYMENT → APPROVED",
+  "receiveConfirmation(paid): PIX APPROVED → APPROVED",
+  "receiveConfirmation(paid): PIX DECLINED → DECLINED",
+  "receiveConfirmation(paid): PIX EXPIRED → REFUNDED",
+  "receiveConfirmation(paid): PIX CANCELLED → REFUNDED",
+  "receiveConfirmation(paid): PIX REFUNDED → REFUNDED",
+  "receiveConfirmation(refused): PIX AWAITING_PAYMENT → DECLINED",
+  "receiveConfirmation(refused): PIX APPROVED → APPROVED",
+  "receiveConfirmation(refused): PIX DECLINED → DECLINED",
+  "receiveConfirmation(refused): PIX REFUNDED → REFUNDED",
+  "receiveConfirmation(another id): PIX AWAITING_PAYMENT → APPROVED",
+  "receiveConfirmation(another id): PIX EXPIRED → REFUNDED",
+  "receiveConfirmation(another id): PIX CANCELLED → REFUNDED",
+  "expirePix(unpaid): PIX AWAITING_PAYMENT → EXPIRED",
+  "expirePix(paid): PIX AWAITING_PAYMENT → APPROVED",
+  "cancelPayment(unpaid): PIX AWAITING_PROVIDER → CANCELLED",
+  "cancelPayment(unpaid): PIX AWAITING_PAYMENT → CANCELLED",
+  "cancelPayment(unpaid): PIX APPROVED → REFUNDED",
+  "cancelPayment(unpaid): CARD AWAITING_PROVIDER → CANCELLED",
+  "cancelPayment(unpaid): CARD APPROVED → REFUNDED",
+  "cancelPayment(paid): PIX AWAITING_PROVIDER → CANCELLED",
+  "cancelPayment(paid): PIX AWAITING_PAYMENT → REFUNDED",
+  "cancelPayment(paid): PIX APPROVED → REFUNDED",
+  "cancelPayment(paid): CARD AWAITING_PROVIDER → CANCELLED",
+  "cancelPayment(paid): CARD APPROVED → REFUNDED",
+];
+
+describe("every rule from every situation", () => {
+  // After every deadline, so time never holds a move back.
+  const LAST = "2026-10-19T15:00:00-03:00";
+
+  // "paid" and "refused" reuse the transaction of the fixtures (txn_0043).
+  const tries: Record<
+    string,
+    (payment: Payment) => RuleResult<Payment, string>
+  > = {
+    recordPixCharge: (p) =>
+      recordPixCharge(p, { providerChargeId: "pix_9", pixCode: "9" }, 1, LAST),
+    "recordCardAnswer(refused)": (p) =>
+      recordCardAnswer(p, { approved: false }, 1, LAST),
+    "recordCardAnswer(approved)": (p) =>
+      recordCardAnswer(
+        p,
+        { approved: true, providerChargeId: "card_9", cardLastDigits: "9999" },
+        1,
+        LAST,
+      ),
+    recordProviderFailure: (p) =>
+      recordProviderFailure(p, "TIMED_OUT", null, LAST),
+    giveUpOnProvider: (p) => giveUpOnProvider(p, LAST),
+    "receiveConfirmation(paid)": (p) => receiveConfirmation(p, paid, LAST),
+    "receiveConfirmation(refused)": (p) =>
+      receiveConfirmation(p, { ...paid, result: "DECLINED" }, LAST),
+    "receiveConfirmation(another id)": (p) =>
+      receiveConfirmation(p, { ...paid, providerTransactionId: "txn_9" }, LAST),
+    "expirePix(unpaid)": (p) => expirePix(p, null, LAST),
+    "expirePix(paid)": (p) => expirePix(p, paidAtProvider, LAST),
+    "cancelPayment(unpaid)": (p) => cancelPayment(p, null, LAST),
+    "cancelPayment(paid)": (p) => cancelPayment(p, paidAtProvider, LAST),
+  };
+
+  const situations = [
+    ...(Object.keys(PIX_STATUSES) as PaymentStatus[]).map(pixIn),
+    ...(Object.keys(CARD_STATUSES) as CardStatus[]).map(cardIn),
+  ];
+
+  /** Every change some rule accepted, with what it started from. */
+  function acceptedChanges() {
+    return situations.flatMap((payment) =>
+      Object.entries(tries).flatMap(([name, attempt]) => {
+        const result = attempt(payment);
+        return result.ok ? [{ name, payment, changed: result.value }] : [];
+      }),
+    );
+  }
+
+  it("accepts exactly the moves of the specification", () => {
+    const moves = acceptedChanges().map(
+      ({ name, payment, changed }) =>
+        `${name}: ${payment.method} ${payment.status} → ${changed.status}`,
+    );
+
+    expect(moves.sort()).toEqual([...EXPECTED_MOVES].sort());
+  });
+
+  it("keeps who the payment is and only adds to its history", () => {
+    for (const { payment, changed } of acceptedChanges()) {
+      expect(changed).toMatchObject({
+        id: payment.id,
+        method: payment.method,
+        orderId: payment.orderId,
+        orderNumber: payment.orderNumber,
+        amountCents: payment.amountCents,
+        createdAt: payment.createdAt,
+        updatedAt: LAST,
+      });
+      expect(changed.attempts.slice(0, payment.attempts.length)).toEqual(
+        payment.attempts,
+      );
+      expect(
+        changed.confirmations.slice(0, payment.confirmations.length),
+      ).toEqual(payment.confirmations);
+    }
   });
 });
