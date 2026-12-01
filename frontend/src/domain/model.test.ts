@@ -199,6 +199,9 @@ const payB5e08c: Payment = {
   updatedAt: "2026-10-19T14:26:35-03:00",
 };
 
+// What turns a payment into one the customer refused (RF31).
+const refusal = { status: "DECLINED", declineReason: "REFUSED" } as const;
+
 // Today's entry of detergent, by the stock clerk.
 const entry: StockMovement = {
   id: id("0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"),
@@ -230,6 +233,14 @@ describe("domain model", () => {
     // Only after checking the status may the code read the PIX deadline.
     if (pay8f3a21.method === "PIX" && pay8f3a21.status === "APPROVED") {
       expectTypeOf(pay8f3a21.charge.expiresAt).toBeString();
+    }
+
+    // A PIX the customer refused keeps the charge the provider created.
+    const refusedPix: Payment = { ...pay8f3a21, ...refusal };
+    if (refusedPix.method === "PIX" && refusedPix.status === "DECLINED") {
+      if (refusedPix.declineReason === "REFUSED") {
+        expectTypeOf(refusedPix.charge).toEqualTypeOf<PixCharge>();
+      }
     }
 
     if (order1040.status === "CANCELLED") {
@@ -264,6 +275,9 @@ describe("domain model", () => {
 
     // @ts-expect-error -- a card is approved or declined at once: never expires
     accept<Payment>({ ...payB5e08c, status: "EXPIRED" });
+
+    // @ts-expect-error -- a PIX refused by the customer had a charge (RN20)
+    accept<Payment>({ ...pay8f3a21, ...refusal, charge: null });
 
     // @ts-expect-error -- a loss always takes units out (RF09)
     accept<StockAdjustment>({ type: "LOSS", direction: "IN" });

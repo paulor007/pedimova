@@ -44,6 +44,18 @@ export type PaymentConfirmation = Readonly<{
   outcome: "PROCESSED" | "DUPLICATE_IGNORED" | "LATE_REFUNDED";
 }>;
 
+/**
+ * Why a payment was declined: the card or the customer refused it (RN11,
+ * RF31), or the provider never created the charge in time (RN20). The order
+ * is cancelled with a different reason in each case.
+ */
+export type DeclineReason = "REFUSED" | "PROVIDER_UNAVAILABLE";
+
+export const DECLINE_REASON: Record<DeclineReason, { label: string }> = {
+  REFUSED: { label: "Pagamento recusado" },
+  PROVIDER_UNAVAILABLE: { label: "Cobrança não criada no prazo" },
+};
+
 /** Money returned in full to the customer (RF22), once at most (RN25). */
 export type Refund = Readonly<{
   at: IsoDateTime;
@@ -76,8 +88,15 @@ type AwaitingProvider = {
 type PixPayment = PaymentBase & { method: "PIX" } & (
     | AwaitingProvider
     | { status: "AWAITING_PAYMENT" | "APPROVED" | "EXPIRED"; charge: PixCharge }
-    // Cancelled or declined before or after the charge existed (RN20, RF31)
-    | { status: "CANCELLED" | "DECLINED"; charge: PixCharge | null }
+    // Cancelled before or after the charge existed
+    | { status: "CANCELLED"; charge: PixCharge | null }
+    // Refused by the customer (RF31), or never created in time (RN20)
+    | { status: "DECLINED"; charge: PixCharge; declineReason: "REFUSED" }
+    | {
+        status: "DECLINED";
+        charge: null;
+        declineReason: "PROVIDER_UNAVAILABLE";
+      }
     | { status: "REFUNDED"; charge: PixCharge; refund: Refund }
   );
 
@@ -85,7 +104,8 @@ type PixPayment = PaymentBase & { method: "PIX" } & (
 type CardPayment = PaymentBase & { method: "CARD" } & (
     | AwaitingProvider
     | { status: "APPROVED"; charge: CardCharge }
-    | { status: "DECLINED" | "CANCELLED"; charge: null }
+    | { status: "CANCELLED"; charge: null }
+    | { status: "DECLINED"; charge: null; declineReason: DeclineReason }
     | { status: "REFUNDED"; charge: CardCharge; refund: Refund }
   );
 
