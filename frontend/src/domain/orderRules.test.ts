@@ -24,7 +24,7 @@ import {
 import { ORDER_STATUSES, type OrderStatus } from "./orderStatus";
 import type { Product } from "./product";
 import { valueOrThrow } from "./rule";
-import { USER_PROFILES } from "./userProfile";
+import { USER_PROFILES, type UserProfile } from "./userProfile";
 
 function id<Entity extends string>(uuid: string): Id<Entity> {
   return uuid as Id<Entity>;
@@ -38,11 +38,13 @@ const attendant: UserActor = {
   name: "Rafael Lima",
   profile: "ATTENDANT",
 };
+
 const clerk: UserActor = {
   kind: "USER",
   name: "Joana Ribeiro",
   profile: "STOCK_CLERK",
 };
+
 const finance: UserActor = {
   kind: "USER",
   name: "Carlos Mendes",
@@ -99,6 +101,7 @@ const chair = product(
   "Cadeira de escritório ergonômica",
   129900,
 );
+
 const notebook = product(
   "22222222-2222-4222-8222-222222222222",
   "ESC-001",
@@ -155,6 +158,7 @@ describe("ORDER_TRANSITIONS (section 4, RN16)", () => {
     "PICKING→CANCELLED",
     "SHIPPED→DELIVERED",
   ]);
+
   const pairs = ORDER_STATUSES.flatMap((from) =>
     ORDER_STATUSES.map((to) => [from, to] as const),
   );
@@ -178,6 +182,7 @@ describe("createOrder (RN01-RN03)", () => {
       version: 1,
       customer: { id: customer.id, name: customer.name, email: customer.email },
     });
+
     expect(order.items[0]).toEqual({
       productId: chair.id,
       sku: "ESC-002",
@@ -185,6 +190,7 @@ describe("createOrder (RN01-RN03)", () => {
       quantity: 1,
       unitPriceCents: 129900,
     });
+
     expect(order.timeline).toEqual([
       {
         kind: "STATUS_CHANGED",
@@ -230,39 +236,60 @@ describe("automatic steps (RN24)", () => {
       canTransition(status, "AWAITING_PAYMENT"),
     );
     expect(markPaid(order, LATER).ok).toBe(canTransition(status, "PAID"));
-    expect(cancelBySystem(order, "INSUFFICIENT_STOCK", LATER).ok).toBe(
-      status === "PENDING",
-    );
-    expect(cancelBySystem(order, "PAYMENT_EXPIRED", LATER).ok).toBe(
-      status === "AWAITING_PAYMENT",
-    );
   });
 
-  it("writes the change in the history and raises the version (RN16)", () => {
-    const paid = orderIn("PAID");
+  it.each([
+    ["CARD", "Cartão aprovado"],
+    ["PIX", "PIX recebido"],
+  ] as const)(
+    "records the payment by %s in the history (RN16)",
+    (paymentMethod, note) => {
+      const pending = valueOrThrow(createOrder({ ...newOrder, paymentMethod }));
+      const paid = valueOrThrow(
+        markPaid(valueOrThrow(markStockReserved(pending, AT)), LATER),
+      );
 
-    expect(paid.version).toBe(3);
-    expect(paid.timeline.at(-1)).toEqual({
-      kind: "STATUS_CHANGED",
-      at: AT,
-      actor: { kind: "SYSTEM", area: "PAYMENTS" },
-      status: "PAID",
-      note: "Cartão aprovado",
-    });
-  });
+      expect(paid.version).toBe(3);
+      expect(paid.timeline.at(-1)).toEqual({
+        kind: "STATUS_CHANGED",
+        at: LATER,
+        actor: { kind: "SYSTEM", area: "PAYMENTS" },
+        status: "PAID",
+        note,
+      });
+    },
+  );
 
-  it("cancels with the reason as the note", () => {
-    const expired = valueOrThrow(
-      cancelBySystem(orderIn("AWAITING_PAYMENT"), "PAYMENT_EXPIRED", LATER),
+  // Written from section 4, not from the table in the code.
+  it.each([
+    ["INSUFFICIENT_STOCK", "PENDING", "INVENTORY", "Estoque insuficiente"],
+    ["PAYMENT_DECLINED", "AWAITING_PAYMENT", "PAYMENTS", "Pagamento recusado"],
+    ["PAYMENT_EXPIRED", "AWAITING_PAYMENT", "PAYMENTS", "Pagamento expirado"],
+    [
+      "PROVIDER_UNAVAILABLE",
+      "AWAITING_PAYMENT",
+      "PAYMENTS",
+      "Provedor de pagamento indisponível",
+    ],
+  ] as const)("cancels with %s only from %s", (reason, from, area, label) => {
+    for (const status of ORDER_STATUSES) {
+      const result = cancelBySystem(orderIn(status), reason, LATER);
+      expect(result.ok, status).toBe(status === from);
+    }
+
+    const cancelled = valueOrThrow(
+      cancelBySystem(orderIn(from), reason, LATER),
     );
 
-    expect(expired).toMatchObject({
+    expect(cancelled).toMatchObject({
       status: "CANCELLED",
-      cancellation: { reason: "PAYMENT_EXPIRED", note: null },
+      cancellation: { reason, note: null },
       updatedAt: LATER,
     });
-    expect(expired.timeline.at(-1)).toMatchObject({
-      note: "Pagamento expirado",
+
+    expect(cancelled.timeline.at(-1)).toMatchObject({
+      actor: { kind: "SYSTEM", area },
+      note: label,
     });
   });
 });
@@ -284,9 +311,11 @@ describe("actions of people (RF15, RF16)", () => {
     "from %s, the buttons match the actions",
     (status) => {
       const order = orderIn(status);
+
       for (const profile of USER_PROFILES) {
         const actor: UserActor = { kind: "USER", name: "Teste", profile };
         const shown = allowedActions(order, profile);
+
         for (const [action, works] of Object.entries(ACTIONS)) {
           expect(works(order, actor), `${profile} ${action}`).toBe(
             shown.includes(action as OrderAction),
@@ -296,18 +325,58 @@ describe("actions of people (RF15, RF16)", () => {
     },
   );
 
-  it("follows the permission matrix for cancellations", () => {
-    expect(allowedActions(orderIn("AWAITING_PAYMENT"), "ATTENDANT")).toEqual([
-      "CANCEL",
-    ]);
-    expect(allowedActions(orderIn("PAID"), "ATTENDANT")).toEqual([]);
-    expect(allowedActions(orderIn("PAID"), "FINANCE")).toEqual(["CANCEL"]);
-    expect(allowedActions(orderIn("PENDING"), "FINANCE")).toEqual([]);
-    expect(allowedActions(orderIn("PICKING"), "ADMIN")).toEqual([
-      "SHIP",
-      "CANCEL",
-    ]);
-  });
+  // Written by hand from RF02, RF15, RF16 and RN15, not from ACTION_PERMISSIONS:
+  // an answer that does not depend on the code it checks.
+  const EXPECTED: Record<
+    OrderStatus,
+    Record<UserProfile, readonly OrderAction[]>
+  > = {
+    PENDING: {
+      ADMIN: ["CANCEL"],
+      ATTENDANT: ["CANCEL"],
+      STOCK_CLERK: [],
+      FINANCE: [],
+    },
+    AWAITING_PAYMENT: {
+      ADMIN: ["CANCEL"],
+      ATTENDANT: ["CANCEL"],
+      STOCK_CLERK: [],
+      FINANCE: [],
+    },
+    PAID: {
+      ADMIN: ["START_PICKING", "CANCEL"],
+      ATTENDANT: [],
+      STOCK_CLERK: ["START_PICKING"],
+      FINANCE: ["CANCEL"],
+    },
+    PICKING: {
+      ADMIN: ["SHIP", "CANCEL"],
+      ATTENDANT: [],
+      STOCK_CLERK: ["SHIP"],
+      FINANCE: ["CANCEL"],
+    },
+    SHIPPED: {
+      ADMIN: ["DELIVER"],
+      ATTENDANT: [],
+      STOCK_CLERK: ["DELIVER"],
+      FINANCE: [],
+    },
+    DELIVERED: { ADMIN: [], ATTENDANT: [], STOCK_CLERK: [], FINANCE: [] },
+    CANCELLED: { ADMIN: [], ATTENDANT: [], STOCK_CLERK: [], FINANCE: [] },
+  };
+
+  it.each(ORDER_STATUSES)(
+    "from %s, offers what the permission matrix says",
+    (status) => {
+      const order = orderIn(status);
+
+      for (const profile of USER_PROFILES) {
+        expect(allowedActions(order, profile), profile).toEqual(
+          EXPECTED[status][profile],
+        );
+      }
+    },
+  );
 
   it("never cancels after shipping (RN15)", () => {
     expect(
@@ -326,10 +395,12 @@ describe("actions of people (RF15, RF16)", () => {
     const cancelled = valueOrThrow(
       cancelByUser(orderIn("PICKING"), finance, "  Cliente desistiu  ", LATER),
     );
+
     expect(cancelled).toMatchObject({
       status: "CANCELLED",
       cancellation: { reason: "USER_REQUEST", note: "Cliente desistiu" },
     });
+
     // Nothing from the previous situation is left behind.
     expect(Object.keys(cancelled).sort()).toEqual(
       [...Object.keys(orderIn("PICKING")), "cancellation"].sort(),
@@ -340,6 +411,7 @@ describe("actions of people (RF15, RF16)", () => {
     const shipped = valueOrThrow(
       markShipped(orderIn("PICKING"), clerk, "   ", LATER),
     );
+
     expect(shipped).toMatchObject({ status: "SHIPPED", trackingCode: null });
   });
 
@@ -351,6 +423,7 @@ describe("actions of people (RF15, RF16)", () => {
       trackingCode: "OF483920175BR",
       version: 6,
     });
+
     expect(
       delivered.timeline.map((entry) =>
         entry.kind === "STATUS_CHANGED" ? entry.status : entry.kind,
@@ -371,6 +444,7 @@ describe("recordRefund (RN22, RN25)", () => {
     const cancelled = valueOrThrow(
       cancelByUser(orderIn("PAID"), finance, "Cliente desistiu", LATER),
     );
+
     const refunded = valueOrThrow(
       recordRefund(cancelled, 146350, false, LATER),
     );
@@ -382,6 +456,7 @@ describe("recordRefund (RN22, RN25)", () => {
       amountCents: 146350,
       late: false,
     });
+
     expect(recordRefund(refunded, 146350, false, LATER)).toEqual({
       ok: false,
       refusal: "ALREADY_DONE",
