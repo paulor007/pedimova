@@ -160,6 +160,35 @@ describe("answers of the provider (RF18, RF19, RN11, RN20)", () => {
     expect(charged).not.toHaveProperty("nextAttemptAt");
   });
 
+  it("counts the 15 minutes from the charge, not from the request (RN10)", () => {
+    // The provider failed once, and the charge came three minutes late.
+    const failed = valueOrThrow(
+      recordProviderFailure(
+        pixIn("AWAITING_PROVIDER"),
+        "TIMED_OUT",
+        "2026-10-19T14:21:00-03:00",
+        "2026-10-19T14:18:05-03:00",
+      ),
+    );
+    const charged = valueOrThrow(
+      recordPixCharge(
+        failed,
+        { providerChargeId: "pix_0043", pixCode: "000201exemplo1043" },
+        180,
+        "2026-10-19T14:21:00-03:00",
+      ),
+    );
+
+    expect(charged).toMatchObject({
+      charge: { expiresAt: "2026-10-19T14:36:00-03:00" },
+    });
+    // The customer keeps the whole 15 minutes to pay.
+    expect(expirePix(charged, null, EXPIRES)).toEqual({
+      ok: false,
+      refusal: "NOT_YET",
+    });
+  });
+
   it("approves or declines a card at once", () => {
     expect(cardIn("APPROVED")).toMatchObject({
       status: "APPROVED",
