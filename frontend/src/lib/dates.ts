@@ -50,3 +50,13 @@ export function addMinutes(instant: string, minutes: number): string {
 export function isAtOrAfter(instant: string, reference: string): boolean {
   return toMilliseconds(instant) >= toMilliseconds(reference);
 }
+
+/** The instant some seconds later (or earlier, with a negative number). */
+export function addSeconds(instant: string, seconds: number): string {
+  return toInstant(toMilliseconds(instant) + seconds * 1000);
+}
+
+/** Whole seconds from one instant to another; negative when it goes back. */
+export function secondsBetween(from: string, to: string): number {
+  return Math.round((toMilliseconds(to) - toMilliseconds(from)) / 1000);
+}

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { addMinutes, formatDateTime, isAtOrAfter, toInstant } from "./dates";
+import {
+  addMinutes,
+  addSeconds,
+  formatDateTime,
+  isAtOrAfter,
+  secondsBetween,
+  toInstant,
+} from "./dates";
 
 describe("formatDateTime", () => {
   it("shows date and time in the Brazilian format", () => {
@@ -53,5 +60,22 @@ describe("isAtOrAfter", () => {
     expect(
       isAtOrAfter("2026-10-19T14:31:00-03:00", "2026-10-19T14:30:00-03:00"),
     ).toBe(true);
+  });
+});
+
+describe("addSeconds and secondsBetween", () => {
+  it("move an instant and measure the distance back", () => {
+    const from = "2026-10-19T14:30:00-03:00";
+    const to = addSeconds(from, 3725);
+
+    expect(to).toBe("2026-10-19T15:32:05-03:00");
+    expect(secondsBetween(from, to)).toBe(3725);
+    expect(secondsBetween(to, from)).toBe(-3725);
+  });
+
+  it("measures across offsets and days", () => {
+    expect(
+      secondsBetween("2026-10-19T14:30:00-03:00", "2026-10-20T17:30:00Z"),
+    ).toBe(24 * 60 * 60);
   });
 });
