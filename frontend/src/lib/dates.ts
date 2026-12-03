@@ -20,15 +20,46 @@ const BRASILIA_OFFSET_MS = -3 * 60 * 60 * 1000;
 // D1: every instant carries its offset. Without one, Date.parse would read
 // the text in the time zone of whatever computer runs the code.
 const INSTANT_PATTERN =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * Milliseconds since 1970, or NaN when the text is not a real moment.
+ * Date.parse accepts 30 February and 24:00 by rolling them over to the next
+ * day; a real date and time survive the trip through Date.UTC unchanged.
+ */
+function parseInstant(text: string): number {
+  const match = INSTANT_PATTERN.exec(text);
+  if (match === null) {
+    return Number.NaN;
+  }
+  const [year, month, day, hour, minute, second] = match
+    .slice(1, 7)
+    .map((part) => Number(part ?? "0"));
+  const written = new Date(
+    Date.UTC(year, month - 1, day, hour, minute, second),
+  );
+  const real =
+    written.getUTCFullYear() === year &&
+    written.getUTCMonth() === month - 1 &&
+    written.getUTCDate() === day &&
+    written.getUTCHours() === hour &&
+    written.getUTCMinutes() === minute &&
+    written.getUTCSeconds() === second;
+  return real ? Date.parse(text) : Number.NaN;
+}
 
 /** Milliseconds since 1970, from an ISO instant; a broken one is a code mistake. */
 function toMilliseconds(instant: string): number {
-  const ms = INSTANT_PATTERN.test(instant) ? Date.parse(instant) : Number.NaN;
+  const ms = parseInstant(instant);
   if (Number.isNaN(ms)) {
     throw new RangeError(`Invalid instant: ${instant}`);
   }
   return ms;
+}
+
+/** True when the text is an instant with offset and a real date and time. */
+export function isValidInstant(text: string): boolean {
+  return !Number.isNaN(parseInstant(text));
 }
 
 /**
@@ -39,6 +70,11 @@ export function toInstant(milliseconds: number): string {
   // Shifting by the offset makes the UTC fields of the date read Brasília time.
   const shifted = new Date(milliseconds + BRASILIA_OFFSET_MS);
   return `${shifted.toISOString().slice(0, 19)}-03:00`;
+}
+
+/** The same moment, written as the platform stores it (Brasília time). */
+export function normalizeInstant(instant: string): string {
+  return toInstant(toMilliseconds(instant));
 }
 
 /** The instant some minutes later (or earlier, with a negative number). */

@@ -5,6 +5,8 @@ import {
   addSeconds,
   formatDateTime,
   isAtOrAfter,
+  isValidInstant,
+  normalizeInstant,
   secondsBetween,
   toInstant,
 } from "./dates";
@@ -43,8 +45,26 @@ describe("addMinutes", () => {
     ["a date as the screen shows it", "19/10/2026 14:30"],
     ["an instant with no offset", "2026-10-19T14:30:00"],
     ["an impossible date", "2026-13-45T14:30:00-03:00"],
+    ["30 February", "2026-02-30T10:00:00-03:00"],
+    ["24 o'clock", "2026-10-19T24:00:00-03:00"],
+    ["minute 60", "2026-10-19T23:60:00-03:00"],
   ])("refuses %s", (_, text) => {
     expect(() => addMinutes(text, 15)).toThrow(RangeError);
+  });
+});
+
+describe("isValidInstant and normalizeInstant", () => {
+  it("accepts real moments, 29 February of a leap year included", () => {
+    expect(isValidInstant("2028-02-29T10:00:00-03:00")).toBe(true);
+    expect(isValidInstant("2026-10-19T17:30:00.789Z")).toBe(true);
+    expect(isValidInstant("2026-02-29T10:00:00-03:00")).toBe(false);
+    expect(isValidInstant("2026-10-19T14:30:00")).toBe(false);
+  });
+
+  it("writes any instant in Brasília time", () => {
+    expect(normalizeInstant("2026-10-19T17:30:00Z")).toBe(
+      "2026-10-19T14:30:00-03:00",
+    );
   });
 });
 
