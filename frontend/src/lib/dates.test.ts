@@ -73,6 +73,18 @@ describe("addSeconds and secondsBetween", () => {
     expect(secondsBetween(to, from)).toBe(-3725);
   });
 
+  it("goes back with negative seconds and rounds parts of a second", () => {
+    expect(addSeconds("2026-10-19T14:30:00-03:00", -90)).toBe(
+      "2026-10-19T14:28:30-03:00",
+    );
+    expect(
+      secondsBetween("2026-10-19T17:30:00.000Z", "2026-10-19T17:30:01.600Z"),
+    ).toBe(2);
+    expect(
+      secondsBetween("2026-10-19T17:30:00.000Z", "2026-10-19T17:30:00.400Z"),
+    ).toBe(0);
+  });
+
   it("measures across offsets and days", () => {
     expect(
       secondsBetween("2026-10-19T14:30:00-03:00", "2026-10-20T17:30:00Z"),

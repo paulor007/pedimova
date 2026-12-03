@@ -224,10 +224,21 @@ describe("the stock and the e-mails of section 11", () => {
       n.status,
     ]);
 
-    expect(rows).toHaveLength(11);
-    expect(rows.filter(([, , status]) => status !== "SENT")).toEqual([
+    // One e-mail per change the customer must know about, in the order sent.
+    expect(rows).toEqual([
+      [1036, "ORDER_CANCELLED", "SENT"],
+      [1037, "ORDER_CANCELLED", "SENT"],
+      [1038, "ORDER_PAID", "SENT"],
+      [1038, "ORDER_SHIPPED", "SENT"],
+      [1039, "ORDER_PAID", "SENT"],
+      [1038, "ORDER_DELIVERED", "SENT"],
+      [1040, "ORDER_PAID", "SENT"],
+      [1041, "ORDER_PAID", "SENT"],
+      [1040, "ORDER_CANCELLED", "SENT"],
       [1039, "ORDER_SHIPPED", "FAILED"],
+      [1042, "ORDER_PAID", "SENT"],
     ]);
+
     const failed = one(data.notifications, (n) => n.status === "FAILED");
     expect(failed).toMatchObject({
       attempts: 5,

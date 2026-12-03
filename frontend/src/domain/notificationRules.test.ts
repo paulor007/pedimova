@@ -46,12 +46,16 @@ function minutesLater(minutes: number): string {
 }
 
 describe("NOTIFICATION_FOR_STATUS (RF24)", () => {
-  it("sends e-mails only when the customer needs to know", () => {
-    const sending = Object.entries(NOTIFICATION_FOR_STATUS)
-      .filter(([, kind]) => kind !== null)
-      .map(([status]) => status);
-
-    expect(sending).toEqual(["PAID", "SHIPPED", "DELIVERED", "CANCELLED"]);
+  it("sends each e-mail only when the customer needs to know", () => {
+    expect(NOTIFICATION_FOR_STATUS).toEqual({
+      PENDING: null,
+      AWAITING_PAYMENT: null,
+      PAID: "ORDER_PAID",
+      PICKING: null,
+      SHIPPED: "ORDER_SHIPPED",
+      DELIVERED: "ORDER_DELIVERED",
+      CANCELLED: "ORDER_CANCELLED",
+    });
   });
 });
 
@@ -109,6 +113,17 @@ describe("retrySend (RN18)", () => {
     }
 
     expect(email).toMatchObject({ status: "RETRYING", attempts: 4 });
+  });
+
+  it("accepts the e-mail that works on the last attempt", () => {
+    let email = shippedEmail(false);
+    for (const minutes of [1, 2, 4]) {
+      email = valueOrThrow(retrySend(email, false, minutesLater(minutes)));
+    }
+    const sent = valueOrThrow(retrySend(email, true, minutesLater(7)));
+
+    // Delivered on the fifth try: nothing goes to the DLQ.
+    expect(sent).toMatchObject({ status: "SENT", attempts: MAX_SEND_ATTEMPTS });
   });
 
   it("stops when an attempt works", () => {
