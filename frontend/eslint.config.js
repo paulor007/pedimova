@@ -5,6 +5,50 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 import { defineConfig, globalIgnores } from "eslint/config";
 
+/** The folders of src that other folders import. */
+const FOLDERS = [
+  "lib",
+  "domain",
+  "demo",
+  "storage",
+  "services",
+  "session",
+  "components",
+  "layouts",
+  "pages",
+  "config",
+  "assets",
+];
+
+/**
+ * The layers under the screens, from the bottom up, each with the folders
+ * it may import. The rules of the business never depend on how they are
+ * shown, and each layer knows only the ones below it.
+ */
+const LAYERS = {
+  lib: [],
+  domain: ["lib"],
+  demo: ["domain", "lib"],
+  storage: ["demo", "domain", "lib"],
+  services: ["storage", "domain", "lib"],
+};
+
+/** The rule that keeps the files of a folder away from the folders listed. */
+function importsNone(folders, message) {
+  return {
+    "no-restricted-imports": [
+      "error",
+      {
+        patterns: folders.map((folder) => ({
+          // The folder inside the path, as in "../../demo/scenario".
+          regex: `(^|/)${folder}(/|$)`,
+          message,
+        })),
+      },
+    ],
+  };
+}
+
 export default defineConfig([
   globalIgnores(["dist"]),
   {
@@ -18,5 +62,29 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+  },
+  // Screens, layouts and the session reach the data only through the
+  // services: the demonstration behind them can then give way to the
+  // backend without a screen changing.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    rules: importsNone(
+      ["demo", "storage", "services/demo\\w*"],
+      "Screens get their data from src/services/platformServices.",
+    ),
+  },
+  ...Object.entries(LAYERS).map(([layer, allowed]) => ({
+    files: [`src/${layer}/**/*.{ts,tsx}`],
+    rules: importsNone(
+      FOLDERS.filter((f) => f !== layer && !allowed.includes(f)),
+      allowed.length === 0
+        ? `src/${layer} imports no other folder of src.`
+        : `src/${layer} imports only from ${allowed.map((f) => `src/${f}`).join(", ")}.`,
+    ),
+  })),
+  // Tests may use the scenario of the demonstration as data, wherever they are.
+  {
+    files: ["src/**/*.test.{ts,tsx}"],
+    rules: { "no-restricted-imports": "off" },
   },
 ]);
