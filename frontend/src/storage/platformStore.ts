@@ -50,6 +50,26 @@ function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
 }
 
 /**
+ * What is wrong with data about to be used or saved; empty when coherent.
+ * Never throws: the browser keeps whatever was saved, cycles and BigInt
+ * included, and a record no check can read must not lock the platform.
+ */
+function problemsOf(data: PlatformData): readonly string[] {
+  try {
+    const instants = JSON.stringify(data).match(INSTANT) ?? [];
+    return [
+      ...instants
+        .filter((instant) => !isValidInstant(instant))
+        .map((instant) => `impossible instant: ${instant}`),
+      ...checkInvariants(data),
+    ];
+  } catch {
+    // Fields the rules need are missing, or JSON cannot write a value.
+    return ["records the checks cannot read"];
+  }
+}
+
+/**
  * Says whether the stored record can be used as it is. The browser keeps
  * what this app saved, but an older version of the app, a clock moved back or
  * a script run in the console can leave something else there.
@@ -91,19 +111,7 @@ export function readStoredPlatform(
 
   // Past this point the lists exist; the checks below decide the rest.
   const platform = data as PlatformData;
-  const instants = JSON.stringify(platform).match(INSTANT) ?? [];
-  const impossible = instants.filter((instant) => !isValidInstant(instant));
-  let broken: readonly string[];
-  try {
-    broken = checkInvariants(platform);
-  } catch {
-    // A record without the fields the rules read cannot even be checked.
-    broken = ["records without the fields the rules read"];
-  }
-  const problems = [
-    ...impossible.map((instant) => `impossible instant: ${instant}`),
-    ...broken,
-  ];
+  const problems = problemsOf(platform);
   if (problems.length > 0) {
     return invalid(...problems);
   }
@@ -175,7 +183,7 @@ export function createPlatformStore({
       const { record } = current(stored);
       const { data, result } = change(record.data);
       // Fail here rather than save data the next read would throw away.
-      const problems = checkInvariants(data);
+      const problems = problemsOf(data);
       if (problems.length > 0) {
         throw new Error(`The change breaks the data: ${problems.join("; ")}`);
       }

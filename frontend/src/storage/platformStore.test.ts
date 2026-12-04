@@ -129,6 +129,25 @@ describe("createPlatformStore", () => {
     expect(await store.read()).toEqual(before);
   });
 
+  it("refuses a change that writes an impossible instant", async () => {
+    const { store } = setup();
+    const before = await store.read();
+    const impossible: PlatformChange<void> = (data) => ({
+      data: {
+        ...data,
+        orders: data.orders.map((o, i) =>
+          i === 0 ? { ...o, updatedAt: "2026-02-30T10:00:00-03:00" } : o,
+        ),
+      },
+      result: undefined,
+    });
+
+    await expect(store.update(impossible)).rejects.toThrow(
+      "The change breaks the data: impossible instant: 2026-02-30T10:00:00-03:00",
+    );
+    expect(await store.read()).toEqual(before);
+  });
+
   it("starts again from the scenario when asked", async () => {
     const { clock, store } = setup();
     await store.update(entryOfTen);
@@ -149,6 +168,9 @@ describe("a stored record the store cannot use", () => {
     ...valid,
     data: change(valid.data),
   });
+  // IndexedDB keeps cycles, which JSON.stringify refuses to write.
+  const loop: Record<string, unknown> = { markedAt: MORNING };
+  loop.self = loop;
   const firstOrderAt = (createdAt: string) =>
     withData((data) => ({
       ...data,
@@ -180,7 +202,22 @@ describe("a stored record the store cannot use", () => {
     [
       "records the rules cannot read",
       withData((data) => ({ ...data, orders: [{}] })),
-      "records without the fields the rules read",
+      "records the checks cannot read",
+    ],
+    [
+      "a record that refers to itself",
+      withData((data) => ({ ...data, marks: [loop] })),
+      "records the checks cannot read",
+    ],
+    [
+      "a value JSON cannot write",
+      withData((data) => ({
+        ...data,
+        orders: data.orders.map((o, i) =>
+          i === 0 ? { ...o, version: 1n } : o,
+        ),
+      })),
+      "records the checks cannot read",
     ],
   ])(
     "throws away %s, says why and starts again",
