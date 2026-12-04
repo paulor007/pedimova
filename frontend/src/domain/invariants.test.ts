@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { generateDemoData } from "../demo/generator";
 import { DEMO_SEED, REFERENCE_MOMENT } from "../demo/scenario";
+import type { UserActor } from "./common";
 import type { Id } from "./ids";
 import { checkInvariants } from "./invariants";
+import { cancelByUser, createOrder } from "./orderRules";
+import { receiveConfirmation } from "./paymentRules";
 import type { PlatformData } from "./platformData";
+import { valueOrThrow } from "./rule";
 
 // The scenario of the briefing is the coherent data every test breaks once.
 const data = generateDemoData({ seed: DEMO_SEED, anchor: REFERENCE_MOMENT });
@@ -169,6 +173,258 @@ describe("checkInvariants", () => {
           changed({ notifications: [...data.notifications, again] }),
         ),
       ).toEqual(["#1038 ORDER_PAID: e-mail sent twice"]);
+    });
+  });
+
+  describe("every other check", () => {
+    const reservation = (number: number) =>
+      one(data.reservations, (r) => r.orderNumber === number);
+    const payment = (number: number) =>
+      one(data.payments, (p) => p.orderNumber === number);
+    const reservedFor1044 = one(
+      data.movements,
+      (m) => m.kind === "RESERVATION" && m.orderNumber === 1044,
+    );
+    const pots = one(
+      data.balances,
+      (b) => b.productId === product("COZ-003").id,
+    );
+    const bottles = one(
+      data.balances,
+      (b) => b.productId === product("COZ-001").id,
+    );
+    const [firstHeld, ...otherHeld] = reservation(1043).items;
+    const halfABottle = [
+      { ...firstHeld, quantity: 2.5 },
+      ...otherHeld,
+    ] as const;
+    const mark = { orderId: order(1043).id, markedAt: REFERENCE_MOMENT };
+
+    // Each line breaks one check the cases above do not reach, so deleting
+    // any check of checkInvariants makes at least one test fail.
+    it.each<[string, Partial<PlatformData>, string[]]>([
+      [
+        "an order number used twice",
+        { orders: [...data.orders, { ...order(1036), id: id(NEW_ID) }] },
+        ["orders: #1036 repeats"],
+      ],
+      [
+        "units that are not whole",
+        {
+          balances: data.balances.map((b) =>
+            b === pots ? { ...b, physical: 180.5 } : b,
+          ),
+        },
+        [
+          "COZ-003: physical 180.5, reserved 3",
+          "COZ-003: last movement left 177, available is 177.5",
+        ],
+      ],
+      [
+        // A reservation of half a unit hides the half from the count above.
+        "reserved units that are not whole",
+        {
+          balances: data.balances.map((b) =>
+            b === bottles ? { ...b, reserved: 2.5 } : b,
+          ),
+          reservations: data.reservations.map((r) =>
+            r === reservation(1043) ? { ...r, items: halfABottle } : r,
+          ),
+        },
+        [
+          "COZ-001: physical 42, reserved 2.5",
+          "COZ-001: last movement left 40, available is 39.5",
+          "#1043: the reservation holds other items",
+        ],
+      ],
+      [
+        "a stock balance of a product that does not exist",
+        { balances: [...data.balances, { ...pots, productId: id(NEW_ID) }] },
+        [`stock balance of unknown product ${NEW_ID}`],
+      ],
+      [
+        "a movement of a product that does not exist",
+        {
+          movements: [
+            ...data.movements,
+            { ...reservedFor1044, id: id(NEW_ID), productId: id(NEW_ID) },
+          ],
+        },
+        [`movement ${NEW_ID}: unknown product`],
+      ],
+      [
+        "a movement of an order that does not exist",
+        {
+          movements: data.movements.map((m) =>
+            m === reservedFor1044
+              ? { ...reservedFor1044, orderNumber: 999 }
+              : m,
+          ),
+        },
+        [`movement ${reservedFor1044.id}: no order #999`],
+      ],
+      [
+        "an item of a product that does not exist",
+        {
+          orders: data.orders.map((o) =>
+            o.number === 1044
+              ? {
+                  ...o,
+                  items: [{ ...o.items[0], productId: id(NEW_ID) }] as const,
+                }
+              : o,
+          ),
+        },
+        // The reservation still holds the old product: two facts disagree.
+        [
+          "#1044: unknown product ELE-001",
+          "#1044: the reservation holds other items",
+        ],
+      ],
+      [
+        "a timeline that skips a step",
+        {
+          orders: data.orders.map((o) =>
+            o.number === 1042
+              ? {
+                  ...o,
+                  timeline: o.timeline.filter(
+                    (entry) =>
+                      entry.kind !== "STATUS_CHANGED" ||
+                      entry.status !== "AWAITING_PAYMENT",
+                  ),
+                }
+              : o,
+          ),
+        },
+        ["#1042: the timeline does not lead to PAID"],
+      ],
+      [
+        "a second reservation for one order",
+        { reservations: [...data.reservations, reservation(1040)] },
+        ["#1040: more than one reservation"],
+      ],
+      [
+        "a reservation of an order that does not exist",
+        {
+          reservations: data.reservations.map((r) =>
+            r === reservation(1040) ? { ...r, orderNumber: 999 } : r,
+          ),
+        },
+        ["reservation of #999: no such order"],
+      ],
+      [
+        "two cancellation marks for one order",
+        { marks: [mark, mark] },
+        [
+          "#1043: reserved after its cancellation mark",
+          "#1043: more than one cancellation mark",
+        ],
+      ],
+      [
+        "a cancellation mark of an order that does not exist",
+        { marks: [{ ...mark, orderId: id(NEW_ID) }] },
+        [`cancellation mark of unknown order ${NEW_ID}`],
+      ],
+      [
+        "a payment of an order that does not exist",
+        {
+          payments: [
+            ...data.payments,
+            { ...payment(1043), id: id(NEW_ID), orderId: id(NEW_ID) },
+          ],
+        },
+        [`payment ${NEW_ID}: unknown order`],
+      ],
+      [
+        "a payment with the number of another order",
+        {
+          payments: data.payments.map((p) =>
+            p === payment(1043) ? { ...p, orderNumber: 1042 } : p,
+          ),
+        },
+        ["#1043: the payment does not match the order"],
+      ],
+      [
+        "an order paid by another method than its payment",
+        {
+          orders: data.orders.map((o) =>
+            o.number === 1043 ? { ...o, paymentMethod: "CARD" as const } : o,
+          ),
+        },
+        ["#1043: the payment does not match the order"],
+      ],
+      [
+        "an e-mail of an order that does not exist",
+        {
+          notifications: [
+            ...data.notifications,
+            { ...data.notifications[0], id: id(NEW_ID), orderId: id(NEW_ID) },
+          ],
+        },
+        [`e-mail ${NEW_ID}: unknown order`],
+      ],
+    ])("finds %s", (_, lists, problems) => {
+      expect(checkInvariants(changed(lists))).toEqual(problems);
+    });
+  });
+
+  // The areas answer one another through events, so for a moment they may
+  // disagree. These moments are coherent: no invariant may refuse them.
+  describe("the moments in between of the saga", () => {
+    const rafael: UserActor = {
+      kind: "USER",
+      name: "Rafael Lima",
+      profile: "ATTENDANT",
+    };
+    const ana = one(data.customers, (c) => c.name === "Ana Beatriz Souza");
+    const justCreated = valueOrThrow(
+      createOrder({
+        id: id(NEW_ID),
+        number: 1045,
+        customer: ana,
+        lines: [{ productId: product("LIM-001").id, quantity: 2 }],
+        paymentMethod: "PIX",
+        products: data.products,
+        actor: rafael,
+        at: REFERENCE_MOMENT,
+      }),
+    );
+    const pix1043 = one(data.payments, (p) => p.orderNumber === 1043);
+    const approved = valueOrThrow(
+      receiveConfirmation(
+        pix1043,
+        { providerTransactionId: "txn-test", result: "APPROVED" },
+        REFERENCE_MOMENT,
+      ),
+    );
+    const cancelled = valueOrThrow(
+      cancelByUser(order(1043), rafael, "Cliente desistiu", REFERENCE_MOMENT),
+    );
+
+    it.each<[string, Partial<PlatformData>]>([
+      [
+        "an order just created, before the stock reserves it",
+        { orders: [...data.orders, justCreated] },
+      ],
+      [
+        "a PIX paid, before the order hears of it",
+        { payments: data.payments.map((p) => (p === pix1043 ? approved : p)) },
+      ],
+      [
+        "an order cancelled, before the stock releases it",
+        { orders: data.orders.map((o) => (o === order(1043) ? cancelled : o)) },
+      ],
+      [
+        "an order paid, before its e-mail goes out",
+        {
+          notifications: data.notifications.filter(
+            (n) => n.orderId !== order(1042).id,
+          ),
+        },
+      ],
+    ])("accepts %s", (_, lists) => {
+      expect(checkInvariants(changed(lists))).toEqual([]);
     });
   });
 });
