@@ -48,6 +48,16 @@ describe.each([
     expect(await read(storage)).toEqual({ count: 1 });
   });
 
+  it("hands each change a copy, never the record it keeps", async () => {
+    const storage = create();
+    await write(storage, { count: 1 });
+
+    const first = (await read(storage)) as { count: number };
+    first.count = 2;
+
+    expect(await read(storage)).toEqual({ count: 1 });
+  });
+
   it("saves nothing when a change fails, and passes the error on", async () => {
     const storage = create();
     await write(storage, { count: 1 });
