@@ -4,11 +4,14 @@ import { describe, expect, it } from "vitest";
 // The project's own eslint.config.js, as `npm run lint` reads it.
 const eslint = new ESLint();
 
-/** What the layer rule says about one import written in that file. */
+// One rule checks import declarations, the other import() expressions.
+const LAYER_RULES = ["no-restricted-imports", "no-restricted-syntax"];
+
+/** What the layer rules say about one line of code written in that file. */
 async function boundaryProblems(file: string, line: string) {
   const [result] = await eslint.lintText(line, { filePath: file });
   return result.messages
-    .filter((message) => message.ruleId === "no-restricted-imports")
+    .filter((message) => LAYER_RULES.includes(message.ruleId ?? ""))
     .map((message) => message.message);
 }
 
@@ -41,5 +44,18 @@ describe("the layers of src", () => {
     ["src/domain/invariants.test.ts", "../demo/scenario"],
   ])("let %s import %s", async (file, path) => {
     expect(await boundaryProblems(file, `import "${path}";`)).toEqual([]);
+  });
+
+  // Lazy routes load their screens with import(): the same layers apply.
+  it.each([
+    ["src/router.ts", "./demo/scenario", 1],
+    ["src/router.ts", "./services/demoOrderService", 1],
+    ["src/domain/order.ts", "../services/platformServices", 1],
+    ["src/router.ts", "./pages/app/OrdersPage", 0],
+    ["src/router.ts", "./services/platformServices", 0],
+  ])("check import() in %s of %s", async (file, path, count) => {
+    const line = `export const load = () => import("${path}");`;
+
+    expect(await boundaryProblems(file, line)).toHaveLength(count);
   });
 });

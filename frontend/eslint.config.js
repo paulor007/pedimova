@@ -33,18 +33,31 @@ const LAYERS = {
   services: ["storage", "domain", "lib"],
 };
 
-/** The rule that keeps the files of a folder away from the folders listed. */
+/** The rules that keep the files of a folder away from the folders listed. */
 function importsNone(folders, message) {
+  // The folder inside the path, as in "../../demo/scenario".
+  const inPath = (folder, slash) => `(^|${slash})${folder}(${slash}|$)`;
   return {
     "no-restricted-imports": [
       "error",
       {
         patterns: folders.map((folder) => ({
-          // The folder inside the path, as in "../../demo/scenario".
-          regex: `(^|/)${folder}(/|$)`,
+          regex: inPath(folder, "/"),
           message,
         })),
       },
+    ],
+    // no-restricted-imports does not look at import(), which lazy routes use.
+    // The selector's regex cannot hold a "/", so \x2F stands for it.
+    "no-restricted-syntax": [
+      "error",
+      ...folders.map((folder) => ({
+        selector: `ImportExpression[source.value=/${inPath(
+          folder.replaceAll("/", "\\x2F"),
+          "\\x2F",
+        )}/]`,
+        message,
+      })),
     ],
   };
 }
@@ -85,6 +98,6 @@ export default defineConfig([
   // Tests may use the scenario of the demonstration as data, wherever they are.
   {
     files: ["src/**/*.test.{ts,tsx}"],
-    rules: { "no-restricted-imports": "off" },
+    rules: { "no-restricted-imports": "off", "no-restricted-syntax": "off" },
   },
 ]);
