@@ -43,11 +43,24 @@ const CALLS: [string, ServiceArea, string, Call][] = [
     "Não foi possível carregar os clientes agora.",
     (s, options) => s.customers.list({}, options),
   ],
+
   [
     "customers.get",
     "CUSTOMERS",
     "Não foi possível carregar o cliente agora.",
     (s, options) => s.customers.get(scenario.customers[0].id, options),
+  ],
+  [
+    "products.list",
+    "PRODUCTS",
+    "Não foi possível carregar os produtos agora.",
+    (s, options) => s.products.list({}, options),
+  ],
+  [
+    "products.get",
+    "PRODUCTS",
+    "Não foi possível carregar o produto agora.",
+    (s, options) => s.products.get(scenario.products[0].id, options),
   ],
 ];
 
