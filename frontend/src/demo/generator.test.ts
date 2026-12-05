@@ -323,6 +323,28 @@ describe("generateDemoData (D4)", () => {
     }
   });
 
+  it("shares nothing with the scenario, so changing the data changes no restore", () => {
+    const changed = generateDemoData({
+      seed: DEMO_SEED,
+      anchor: REFERENCE_MOMENT,
+    });
+
+    // Every object inside, emptied as careless code could.
+    const empty = (value: unknown): void => {
+      if (typeof value === "object" && value !== null) {
+        for (const [key, inner] of Object.entries(value)) {
+          empty(inner);
+          delete (value as Record<string, unknown>)[key];
+        }
+      }
+    };
+    empty(changed);
+
+    expect(
+      generateDemoData({ seed: DEMO_SEED, anchor: REFERENCE_MOMENT }),
+    ).toEqual(data);
+  });
+
   it("makes the same data from the same seed and anchor", () => {
     expect(
       generateDemoData({ seed: DEMO_SEED, anchor: REFERENCE_MOMENT }),

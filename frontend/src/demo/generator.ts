@@ -471,5 +471,8 @@ export function generateDemoData(
     }
     previous = step;
   }
-  return data;
+  // The rules keep what they receive, so the data still hold objects of the
+  // scenario (addresses, actors, adjustments). A copy shares none of them:
+  // whoever changes the data cannot change the next restore.
+  return structuredClone(data);
 }
