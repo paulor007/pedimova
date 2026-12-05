@@ -1,0 +1,104 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { DEMO_SEED, REFERENCE_MOMENT } from "../demo/scenario";
+import { createPlatformStore } from "../storage/platformStore";
+import { memoryRecordStorage } from "../storage/recordStorage";
+import type { DemoBackend, ServiceArea } from "./demoBackend";
+import { demoServices, type PlatformServices } from "./platformServices";
+import type { CallOptions } from "./serviceCall";
+
+type Call = (
+  services: PlatformServices,
+  options: CallOptions,
+) => Promise<unknown>;
+
+/*
+ * Every call a screen can make, with its area and the message it shows when
+ * it fails. Each new call joins this table, and with it the promises that
+ * every call keeps.
+ */
+const CALLS: [string, ServiceArea, string, Call][] = [
+  [
+    "orders.list",
+    "ORDERS",
+    "Não foi possível carregar os pedidos agora.",
+    (s, options) => s.orders.list({}, options),
+  ],
+  [
+    "orders.get",
+    "ORDERS",
+    "Não foi possível carregar o pedido agora.",
+    (s, options) => s.orders.get(1043, options),
+  ],
+];
+
+function setup(backend: DemoBackend) {
+  const storage = memoryRecordStorage();
+  const store = createPlatformStore({
+    storage,
+    now: () => REFERENCE_MOMENT,
+    seed: DEMO_SEED,
+    report: () => undefined,
+  });
+  return { storage, services: demoServices(store, backend) };
+}
+
+/** Changes everything inside a value, as careless code could. */
+function scramble(value: unknown): void {
+  if (Array.isArray(value)) {
+    value.forEach(scramble);
+    value.length = 0;
+  } else if (typeof value === "object" && value !== null) {
+    const fields = value as Record<string, unknown>;
+    for (const key of Object.keys(fields)) {
+      scramble(fields[key]);
+      fields[key] = "changed";
+    }
+  }
+}
+
+describe.each(CALLS)("%s", (_, area, failure, call) => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("says, in the words of the screen, that its area is down", async () => {
+    const { services } = setup({ latencyMs: 0, isDown: (a) => a === area });
+
+    await expect(call(services, {})).rejects.toMatchObject({
+      name: "ServiceError",
+      kind: "UNAVAILABLE",
+      message: failure,
+    });
+  });
+
+  it("reads and saves nothing when cancelled during the wait", async () => {
+    vi.useFakeTimers();
+    const { storage, services } = setup({
+      latencyMs: 400,
+      isDown: () => false,
+    });
+    const update = vi.spyOn(storage, "update");
+    const controller = new AbortController();
+
+    const outcome = expect(
+      call(services, { signal: controller.signal }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(400);
+
+    await outcome;
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("hands out a copy: changing it changes nothing kept", async () => {
+    const { services } = setup({ latencyMs: 0, isDown: () => false });
+    const answer = await call(services, {});
+    const kept = structuredClone(answer);
+
+    scramble(answer);
+
+    expect(answer).not.toEqual(kept);
+    expect(await call(services, {})).toEqual(kept);
+  });
+});

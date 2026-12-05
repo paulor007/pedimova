@@ -1,17 +1,23 @@
 import type { Order } from "../domain/order";
 import { orderTotalCents } from "../domain/orderRules";
 import type { PlatformData } from "../domain/platformData";
-import { isAtOrAfter } from "../lib/dates";
-import { paginate, type Page } from "../lib/pagination";
-import { sortRows } from "../lib/sort";
+import type { Page } from "../lib/pagination";
 import type { PlatformStore } from "../storage/platformStore";
 import { serve, type DemoBackend } from "./demoBackend";
 import {
-  ORDERS_PER_PAGE,
-  type OrderDetail,
-  type OrderQuery,
-  type OrderService,
-  type OrderSummary,
+  inPeriod,
+  oneOf,
+  pageOf,
+  sameAs,
+  textMatches,
+  type SortValues,
+} from "./demoListing";
+import type {
+  OrderDetail,
+  OrderQuery,
+  OrderService,
+  OrderSortColumn,
+  OrderSummary,
 } from "./orderService";
 
 const LIST_FAILURE = "Não foi possível carregar os pedidos agora.";
@@ -19,36 +25,16 @@ const DETAIL_FAILURE = "Não foi possível carregar o pedido agora.";
 
 /** True when the order passes every filter of the query. */
 function matches(order: Order, query: OrderQuery): boolean {
-  const search = (query.search ?? "").trim().replace(/^#/, "");
-  if (search !== "" && !String(order.number).includes(search)) {
-    return false;
-  }
-  const statuses = query.statuses ?? [];
-  if (statuses.length > 0 && !statuses.includes(order.status)) {
-    return false;
-  }
-  if (
-    query.customerId !== undefined &&
-    order.customer.id !== query.customerId
-  ) {
-    return false;
-  }
-  if (
-    query.createdFrom !== undefined &&
-    !isAtOrAfter(order.createdAt, query.createdFrom)
-  ) {
-    return false;
-  }
-  if (
-    query.createdBefore !== undefined &&
-    isAtOrAfter(order.createdAt, query.createdBefore)
-  ) {
-    return false;
-  }
-  return true;
+  return (
+    textMatches(query.search?.trim().replace(/^#/, ""), String(order.number)) &&
+    oneOf(order.status, query.statuses) &&
+    sameAs(order.customer.id, query.customerId) &&
+    inPeriod(order.createdAt, query)
+  );
 }
 
-function summaryOf(order: Order): OrderSummary {
+/** A line of the order list; the customer detail lists orders the same way. */
+export function orderSummary(order: Order): OrderSummary {
   return {
     id: order.id,
     number: order.number,
@@ -62,20 +48,22 @@ function summaryOf(order: Order): OrderSummary {
   };
 }
 
+const SORT_VALUES: SortValues<OrderSummary, OrderSortColumn> = {
+  // D1: every instant carries its offset, so Date.parse reads it the same
+  // way on any computer.
+  createdAt: (row) => Date.parse(row.createdAt),
+  total: (row) => row.totalCents,
+};
+
 /** The list as the server would answer it: filtered, in order, one page. */
 function listOrders(data: PlatformData, query: OrderQuery): Page<OrderSummary> {
   const rows = data.orders
     .filter((order) => matches(order, query))
-    .map(summaryOf);
-  const byTotal = query.sortColumn === "total";
-  const sorted = sortRows(
-    rows,
-    // D1: every instant carries its offset, so Date.parse reads it the same
-    // way on any computer.
-    (row) => (byTotal ? row.totalCents : Date.parse(row.createdAt)),
-    query.direction ?? "desc",
-  );
-  return paginate(sorted, query.page ?? 1, ORDERS_PER_PAGE);
+    .map(orderSummary);
+  return pageOf(rows, query, SORT_VALUES, {
+    sortColumn: "createdAt",
+    direction: "desc",
+  });
 }
 
 function orderDetail(data: PlatformData, number: number): OrderDetail | null {

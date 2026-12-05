@@ -77,6 +77,11 @@ describe("the order list (RF13)", () => {
     ["part of the number", { search: "104" }, [1044, 1043, 1042, 1041, 1040]],
     ["a number written with #", { search: " #1039 " }, [1039]],
     ["a search that is not a number", { search: "Ana" }, []],
+    [
+      "no situation chosen, as when every chip is off",
+      { statuses: [] },
+      [1044, 1043, 1042, 1041, 1040, 1039, 1038, 1037, 1036],
+    ],
     ["one situation", { statuses: ["AWAITING_PAYMENT"] }, [1044, 1043]],
     [
       "several situations",

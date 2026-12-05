@@ -1,5 +1,8 @@
-import { browserPlatformStore } from "../storage/platformStore";
-import { DEFAULT_BACKEND } from "./demoBackend";
+import {
+  browserPlatformStore,
+  type PlatformStore,
+} from "../storage/platformStore";
+import { DEFAULT_BACKEND, type DemoBackend } from "./demoBackend";
 import { demoOrderService } from "./demoOrderService";
 import type { OrderService } from "./orderService";
 
@@ -8,12 +11,21 @@ export type PlatformServices = Readonly<{
   orders: OrderService;
 }>;
 
+/** The services of the demonstration, all over the same store. */
+export function demoServices(
+  store: PlatformStore,
+  backend: DemoBackend,
+): PlatformServices {
+  return {
+    orders: demoOrderService(store, backend),
+  };
+}
+
 /**
  * The services of this browser. It is the only place that knows they come
  * from the demonstration: when the backend arrives, this function switches
  * to it and no screen has to change.
  */
 export function browserServices(): PlatformServices {
-  const store = browserPlatformStore();
-  return { orders: demoOrderService(store, DEFAULT_BACKEND) };
+  return demoServices(browserPlatformStore(), DEFAULT_BACKEND);
 }
