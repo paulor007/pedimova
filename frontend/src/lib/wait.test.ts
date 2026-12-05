@@ -7,11 +7,15 @@ describe("wait", () => {
     vi.useRealTimers();
   });
 
-  it("resolves only after the given time", async () => {
+  // A signal changes nothing about how long the wait lasts.
+  it.each([
+    ["without a signal", undefined],
+    ["with a signal", new AbortController().signal],
+  ])("resolves only after the given time, %s", async (_, signal) => {
     vi.useFakeTimers();
     let done = false;
 
-    const waiting = wait(1500).then(() => {
+    const waiting = wait(1500, signal).then(() => {
       done = true;
     });
 

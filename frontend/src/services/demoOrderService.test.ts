@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DEMO_SEED, REFERENCE_MOMENT } from "../demo/scenario";
+import type { UserActor } from "../domain/common";
+import type { OrderId } from "../domain/ids";
+import { createOrder } from "../domain/orderRules";
+import { valueOrThrow } from "../domain/rule";
+import { addMinutes } from "../lib/dates";
 import { createPlatformStore } from "../storage/platformStore";
 import {
   memoryRecordStorage,
@@ -12,19 +17,28 @@ import type { OrderQuery, OrderSummary } from "./orderService";
 
 const WORKING: DemoBackend = { latencyMs: 0, isDown: () => false };
 
-/** The orders of the briefing (section 11), kept in memory, at 14:30. */
-function setup(
-  backend: DemoBackend = WORKING,
-  storage: RecordStorage = memoryRecordStorage(),
-) {
-  const store = createPlatformStore({
+/** The data of the briefing (section 11), kept in memory, at 14:30. */
+function scenarioStore(storage: RecordStorage = memoryRecordStorage()) {
+  return createPlatformStore({
     storage,
     now: () => REFERENCE_MOMENT,
     seed: DEMO_SEED,
     report: () => undefined,
   });
-  return demoOrderService(store, backend);
 }
+
+function setup(
+  backend: DemoBackend = WORKING,
+  storage: RecordStorage = memoryRecordStorage(),
+) {
+  return demoOrderService(scenarioStore(storage), backend);
+}
+
+const rafael: UserActor = {
+  kind: "USER",
+  name: "Rafael Lima",
+  profile: "ATTENDANT",
+};
 
 const numbers = (rows: readonly OrderSummary[]) => rows.map((r) => r.number);
 
@@ -119,6 +133,74 @@ describe("the order list (RF13)", () => {
     expect(numbers(oldest.items)).toEqual([
       1036, 1037, 1038, 1039, 1040, 1041, 1042, 1043, 1044,
     ]);
+  });
+
+  it("combines the filters: an order must pass every one", async () => {
+    const service = setup();
+    const [ana] = (await service.list({ search: "1044" })).items;
+
+    const awaiting = await service.list({
+      statuses: ["AWAITING_PAYMENT"],
+      customerId: ana.customer.id,
+    });
+    const cancelled = await service.list({
+      search: "104",
+      statuses: ["CANCELLED"],
+    });
+
+    expect(numbers(awaiting.items)).toEqual([1044]);
+    expect(numbers(cancelled.items)).toEqual([1040]);
+  });
+
+  it("splits the list in pages of 20, with the orders created meanwhile", async () => {
+    const store = scenarioStore();
+    const service = demoOrderService(store, WORKING);
+    expect((await service.list({})).total).toBe(9);
+
+    // Twelve new orders, a minute apart, as the attendant would create them.
+    await store.update((data) => {
+      const ana = data.customers.find((c) => c.name === "Ana Beatriz Souza");
+      const detergent = data.products.find((p) => p.sku === "LIM-001");
+      if (ana === undefined || detergent === undefined) {
+        throw new Error("The scenario changed");
+      }
+      const created = Array.from({ length: 12 }, (_, i) =>
+        valueOrThrow(
+          createOrder({
+            id: `0f0f0f0f-0f0f-4f0f-8f0f-${String(i).padStart(12, "0")}` as OrderId,
+            number: 1045 + i,
+            customer: ana,
+            lines: [{ productId: detergent.id, quantity: 1 }],
+            paymentMethod: "PIX",
+            products: data.products,
+            actor: rafael,
+            at: addMinutes(REFERENCE_MOMENT, i + 1),
+          }),
+        ),
+      );
+      return {
+        data: { ...data, orders: [...data.orders, ...created] },
+        result: undefined,
+      };
+    });
+
+    const first = await service.list({});
+    const second = await service.list({ page: 2 });
+
+    expect(first).toMatchObject({
+      page: 1,
+      pageCount: 2,
+      first: 1,
+      last: 20,
+      total: 21,
+    });
+    expect(numbers(first.items).slice(0, 2)).toEqual([1056, 1055]);
+    expect(numbers(second.items)).toEqual([1036]);
+    // A new order has no payment yet, nor e-mails (RF14).
+    expect(await service.get(1045)).toMatchObject({
+      payment: null,
+      notifications: [],
+    });
   });
 
   it("shows the last page for a page past it", async () => {

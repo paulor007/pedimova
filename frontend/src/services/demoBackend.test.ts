@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { wait } from "../lib/wait";
 import { serve, type DemoBackend } from "./demoBackend";
 import { ServiceError } from "./serviceCall";
 
@@ -48,6 +49,25 @@ describe("serve", () => {
 
     await outcome;
     expect(work).not.toHaveBeenCalled();
+  });
+
+  it("finishes the work once it starts, even if cancelled then", async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    // Work that takes 100 ms, as saving to IndexedDB could.
+    const work = () => wait(100).then(() => "saved");
+
+    const call = serve(
+      WORKING,
+      { area: "ORDERS", failure: FAILURE, signal: controller.signal },
+      work,
+    );
+    await vi.advanceTimersByTimeAsync(450);
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(100);
+
+    // What was saved stays saved, so the caller hears that it was.
+    await expect(call).resolves.toBe("saved");
   });
 
   it("says the area is unavailable when it is switched off", async () => {
