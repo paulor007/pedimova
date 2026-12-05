@@ -1,11 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { generateDemoData } from "../demo/generator";
 import { DEMO_SEED, REFERENCE_MOMENT } from "../demo/scenario";
 import { createPlatformStore } from "../storage/platformStore";
 import { memoryRecordStorage } from "../storage/recordStorage";
 import type { DemoBackend, ServiceArea } from "./demoBackend";
 import { demoServices, type PlatformServices } from "./platformServices";
 import type { CallOptions } from "./serviceCall";
+
+// The same seed gives the same ids (D4), so the calls can name real records.
+const scenario = generateDemoData({
+  seed: DEMO_SEED,
+  anchor: REFERENCE_MOMENT,
+});
 
 type Call = (
   services: PlatformServices,
@@ -29,6 +36,18 @@ const CALLS: [string, ServiceArea, string, Call][] = [
     "ORDERS",
     "Não foi possível carregar o pedido agora.",
     (s, options) => s.orders.get(1043, options),
+  ],
+  [
+    "customers.list",
+    "CUSTOMERS",
+    "Não foi possível carregar os clientes agora.",
+    (s, options) => s.customers.list({}, options),
+  ],
+  [
+    "customers.get",
+    "CUSTOMERS",
+    "Não foi possível carregar o cliente agora.",
+    (s, options) => s.customers.get(scenario.customers[0].id, options),
   ],
 ];
 

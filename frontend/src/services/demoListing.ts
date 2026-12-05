@@ -62,15 +62,24 @@ export type SortValues<Row, Column extends string> = Readonly<
   Record<Column, (row: Row) => string | number>
 >;
 
-/** The rows in the order asked for, cut to the page asked for. */
+/**
+ * The rows in the order asked for, cut to the page asked for. Rows that tie
+ * in the column asked for keep the standard order of the list: the sort is
+ * stable, so sorting by the standard column first settles every tie.
+ */
 export function pageOf<Row, Column extends string>(
   rows: readonly Row[],
   query: ListQuery<Column>,
   sortValues: SortValues<Row, Column>,
   standard: Readonly<{ sortColumn: Column; direction: SortDirection }>,
 ): Page<Row> {
-  const sorted = sortRows(
+  const settled = sortRows(
     rows,
+    sortValues[standard.sortColumn],
+    standard.direction,
+  );
+  const sorted = sortRows(
+    settled,
     sortValues[query.sortColumn ?? standard.sortColumn],
     query.direction ?? standard.direction,
   );

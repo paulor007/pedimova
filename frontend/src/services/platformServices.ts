@@ -2,13 +2,16 @@ import {
   browserPlatformStore,
   type PlatformStore,
 } from "../storage/platformStore";
+import type { CustomerService } from "./customerService";
 import { DEFAULT_BACKEND, type DemoBackend } from "./demoBackend";
+import { demoCustomerService } from "./demoCustomerService";
 import { demoOrderService } from "./demoOrderService";
 import type { OrderService } from "./orderService";
 
 /** Every service a screen may use. */
 export type PlatformServices = Readonly<{
   orders: OrderService;
+  customers: CustomerService;
 }>;
 
 /** The services of the demonstration, all over the same store. */
@@ -18,6 +21,7 @@ export function demoServices(
 ): PlatformServices {
   return {
     orders: demoOrderService(store, backend),
+    customers: demoCustomerService(store, backend),
   };
 }
 
