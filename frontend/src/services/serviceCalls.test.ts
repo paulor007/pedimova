@@ -62,6 +62,18 @@ const CALLS: [string, ServiceArea, string, Call][] = [
     "Não foi possível carregar o produto agora.",
     (s, options) => s.products.get(scenario.products[0].id, options),
   ],
+  [
+    "inventory.balances",
+    "INVENTORY",
+    "Não foi possível carregar o estoque agora.",
+    (s, options) => s.inventory.balances({}, options),
+  ],
+  [
+    "inventory.movements",
+    "INVENTORY",
+    "Não foi possível carregar as movimentações agora.",
+    (s, options) => s.inventory.movements({}, options),
+  ],
 ];
 
 function setup(backend: DemoBackend) {
