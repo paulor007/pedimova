@@ -74,6 +74,18 @@ const CALLS: [string, ServiceArea, string, Call][] = [
     "Não foi possível carregar as movimentações agora.",
     (s, options) => s.inventory.movements({}, options),
   ],
+  [
+    "payments.list",
+    "PAYMENTS",
+    "Não foi possível carregar os pagamentos agora.",
+    (s, options) => s.payments.list({}, options),
+  ],
+  [
+    "payments.get",
+    "PAYMENTS",
+    "Não foi possível carregar o pagamento agora.",
+    (s, options) => s.payments.get(scenario.payments[0].id, options),
+  ],
 ];
 
 function setup(backend: DemoBackend) {

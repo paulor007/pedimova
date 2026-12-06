@@ -2,7 +2,8 @@ import { wait } from "../lib/wait";
 import { ServiceError, type CallOptions } from "./serviceCall";
 
 /** Areas of the platform a screen reads from; each one can fail alone. */
-export type ServiceArea = "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "INVENTORY";
+export type ServiceArea =
+  "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "INVENTORY" | "PAYMENTS";
 
 /**
  * How the demonstration answers, in place of the servers of the real

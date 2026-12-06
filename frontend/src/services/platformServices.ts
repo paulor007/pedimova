@@ -7,9 +7,11 @@ import { DEFAULT_BACKEND, type DemoBackend } from "./demoBackend";
 import { demoCustomerService } from "./demoCustomerService";
 import { demoInventoryService } from "./demoInventoryService";
 import { demoOrderService } from "./demoOrderService";
+import { demoPaymentService } from "./demoPaymentService";
 import { demoProductService } from "./demoProductService";
 import type { InventoryService } from "./inventoryService";
 import type { OrderService } from "./orderService";
+import type { PaymentService } from "./paymentService";
 import type { ProductService } from "./productService";
 
 /** Every service a screen may use. */
@@ -18,6 +20,7 @@ export type PlatformServices = Readonly<{
   customers: CustomerService;
   products: ProductService;
   inventory: InventoryService;
+  payments: PaymentService;
 }>;
 
 /** The services of the demonstration, all over the same store. */
@@ -30,6 +33,7 @@ export function demoServices(
     customers: demoCustomerService(store, backend),
     products: demoProductService(store, backend),
     inventory: demoInventoryService(store, backend),
+    payments: demoPaymentService(store, backend),
   };
 }
 
