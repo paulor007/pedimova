@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Screenshots Vitest takes when a browser test fails
+.vitest
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
