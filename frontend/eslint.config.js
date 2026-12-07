@@ -58,6 +58,12 @@ function importsNone(folders, message) {
         )}/]`,
         message,
       })),
+      // A path worked out while the code runs cannot be checked at all.
+      {
+        selector: "ImportExpression[source.type!='Literal']",
+        message:
+          "Write the path of import() in full, so the layers can check it.",
+      },
     ],
   };
 }

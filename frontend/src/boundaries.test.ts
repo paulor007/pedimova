@@ -58,4 +58,16 @@ describe("the layers of src", () => {
 
     expect(await boundaryProblems(file, line)).toHaveLength(count);
   });
+
+  // A path built while the code runs could reach any folder unseen.
+  it.each([
+    ["src/router.ts", "import(`./demo/${name}`)"],
+    ["src/domain/order.ts", "import(name)"],
+  ])("refuse in %s a path worked out: %s", async (file, call) => {
+    const line = `export const load = (name: string) => ${call};`;
+
+    expect(await boundaryProblems(file, line)).toEqual([
+      "Write the path of import() in full, so the layers can check it.",
+    ]);
+  });
 });
