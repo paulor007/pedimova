@@ -120,6 +120,19 @@ describe("the detail of a customer (RF05)", () => {
     expect(detail?.totalBoughtCents).toBe(0);
   });
 
+  // One line per customer: every situation that counts as bought appears.
+  it.each([
+    ["Ana Beatriz Souza", 22250], // #1041, in picking
+    ["Cantina Bela Vista Ltda", 37470], // #1039, shipped
+    ["Empório Serra Azul Ltda", 188830], // #1042 paid, #1038 delivered
+    ["Lucas Pereira Alves", 0], // #1036, cancelled when the PIX expired
+    ["Papelaria Ponto Final Ltda", 0], // #1043 unpaid, #1040 refunded
+  ])("adds up what %s bought", async (name, total) => {
+    const detail = await setup().get(await idOf(name));
+
+    expect(detail?.totalBoughtCents).toBe(total);
+  });
+
   it("answers null for an id no customer has", async () => {
     const unknown = "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f" as CustomerId;
 

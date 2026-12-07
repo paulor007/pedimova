@@ -83,6 +83,24 @@ describe("the product list (RF07)", () => {
   });
 });
 
+describe("the product list in order of name", () => {
+  it("puts the names in alphabetical order", async () => {
+    const page = await setup().list({ sortColumn: "name" });
+
+    // Cadeira, Caderno, Cafeteira, Detergente, Garrafa, Jogo, Liquidificador, Pote
+    expect(skus(page.items)).toEqual([
+      "ESC-002",
+      "ESC-001",
+      "ELE-001",
+      "LIM-001",
+      "COZ-001",
+      "COZ-002",
+      "ELE-002",
+      "COZ-003",
+    ]);
+  });
+});
+
 describe("a product, as T10 edits it", () => {
   it("brings every field of the product", async () => {
     const service = setup();

@@ -55,6 +55,7 @@ describe("the stock balances (RF08)", () => {
       ["COZ-002", "ELE-002", "ESC-002"],
     ],
     ["part of the name", { search: "cadeira" }, ["ESC-002"]],
+    ["part of the SKU", { search: "lim-" }, ["LIM-001"]],
   ])("filters by %s", async (_, query, expected) => {
     expect(skus((await setup().inventory.balances(query)).items)).toEqual(
       expected,
