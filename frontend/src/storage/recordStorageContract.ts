@@ -5,7 +5,7 @@ import { indexedDbRecordStorage, type RecordStorage } from "./recordStorage";
 /*
  * The promises every RecordStorage keeps, written once as tests. Each kind of
  * storage runs them inside its own describe: memory and fake-indexeddb in
- * Node, and the IndexedDB of Chromium in the browser.
+ * Node, and the IndexedDB of each browser the browser project runs in.
  */
 
 const read = (storage: RecordStorage) =>
