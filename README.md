@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A página pública, a estrutura da área interna e a biblioteca de componentes estão concluídas (etapa 5 de 14). Já é possível entrar com um dos quatro perfis de demonstração, navegar pelas áreas permitidas a cada perfil e sair. Os componentes das próximas telas (formulários, avisos, janelas de confirmação, listas, filtros e paginação) estão prontos e reunidos num catálogo interno. As telas de cada área, os dados e o backend serão desenvolvidos nas próximas etapas. As prévias apresentadas utilizam dados ilustrativos.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis de demonstração, biblioteca de componentes, dados de demonstração e uma camada de serviços pronta para receber as APIs. A próxima entrega (E1 — Cadastros) inicia o backend em Java, com produtos e clientes cadastrados de verdade. Daí em diante, cada entrega liga um serviço às suas telas. As prévias apresentadas utilizam dados ilustrativos.
 
 ## O que é
 
@@ -29,7 +29,7 @@ O objetivo é centralizar a operação de uma distribuidora de pequeno ou médio
 
 A plataforma terá quatro perfis de acesso: **Administrador, Atendente, Estoquista e Financeiro**, cada um com permissões específicas.
 
-Na primeira versão, a integração com o provedor de pagamentos será simulada. O backend, os eventos e os mecanismos de processamento serão desenvolvidos nas etapas posteriores.
+Na primeira versão, a integração com o provedor de pagamentos será simulada. O backend, os eventos e os mecanismos de processamento serão desenvolvidos nas próximas entregas.
 
 ---
 
@@ -41,26 +41,35 @@ O objetivo técnico é demonstrar boas práticas de desenvolvimento de software,
 
 ### Situação do desenvolvimento
 
-| Etapa                                                 | Situação  |
-| ----------------------------------------------------- | --------- |
-| 1. Ambiente e estrutura do projeto                    | Concluída |
-| 2. Identidade visual e design system                  | Concluída |
-| 3. Página de apresentação                             | Concluída |
-| 4. Navegação, rotas e layout do painel                | Concluída |
-| 5. Componentes reutilizáveis                          | Concluída |
-| 6. Tipos, dados de demonstração e serviços            | Planejada |
-| 7. Gestão de pedidos                                  | Planejada |
-| 8. Clientes e produtos                                | Planejada |
-| 9. Controle de estoque                                | Planejada |
-| 10. Pagamentos                                        | Planejada |
-| 11. Painel de indicadores                             | Planejada |
-| 12. Eventos e mensageria                              | Planejada |
-| 13. Monitoramento e observabilidade                   | Planejada |
-| 14. Testes, acessibilidade, documentação e publicação | Planejada |
+O desenvolvimento começou pela base do frontend, com dados de demonstração:
 
-O desenvolvimento começou pelo frontend, com dados de demonstração.
+| Etapa                                      | Situação  |
+| ------------------------------------------ | --------- |
+| 1. Ambiente e estrutura do projeto         | Concluída |
+| 2. Identidade visual e design system       | Concluída |
+| 3. Página de apresentação                  | Concluída |
+| 4. Navegação, rotas e layout do painel     | Concluída |
+| 5. Componentes reutilizáveis               | Concluída |
+| 6. Tipos, dados de demonstração e serviços | Concluída |
 
-Posteriormente, o backend será construído em Java e integrado progressivamente, substituindo os dados simulados pelas APIs reais.
+A partir daqui, cada entrega liga um serviço Java às telas que o usam, de ponta a ponta:
+
+| Entrega                | O que passa a funcionar                                             | Situação  |
+| ---------------------- | ------------------------------------------------------------------- | --------- |
+| E1 — Cadastros         | Cadastrar, editar e desativar produtos e clientes                   | Próxima   |
+| E2 — Acesso e perfis   | Entrar com os quatro perfis e ver só o permitido                    | Planejada |
+| E3 — Estoque           | Ajustar o estoque e ver as movimentações                            | Planejada |
+| E4 — Pedidos e reserva | Criar pedidos que reservam estoque ou são cancelados por falta dele | Planejada |
+| E5 — Pagamentos        | Pagar com PIX ou cartão; expirar, recusar, cancelar com estorno     | Planejada |
+| E6 — Entrega e e-mails | Separar, enviar e entregar; o cliente recebe os e-mails             | Planejada |
+| E7 — Painel            | Indicadores do dia e métricas técnicas                              | Planejada |
+| E8 — Eventos           | Ver a trilha de eventos e tratar a DLQ dentro do sistema            | Planejada |
+| E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada |
+| E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Planejada |
+
+A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
+
+Cada entrega só termina quando roda de ponta a ponta com um comando, tem testes no serviço e nas telas, um roteiro de verificação neste README e as suas decisões registradas. As decisões de arquitetura ficam em [`docs/adr`](docs/adr/README.md).
 
 ### Arquitetura planejada
 
@@ -120,16 +129,18 @@ Esses indicadores representam o escopo planejado e não funcionalidades já conc
 
 ### Tecnologias
 
-| Camada                      | Tecnologias                                                            | Situação  |
-| --------------------------- | ---------------------------------------------------------------------- | --------- |
-| Frontend                    | React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router e Lucide    | Em uso    |
-| Qualidade de código         | ESLint, Prettier                                                       | Em uso    |
-| Testes do frontend          | Vitest                                                                 | Em uso    |
-| Backend                     | Java, Spring Boot, Spring Data JPA, Spring Cloud Gateway, Resilience4j | Planejado |
-| Banco de dados e mensageria | PostgreSQL, RabbitMQ                                                   | Planejado |
-| Segurança                   | Keycloak                                                               | Planejado |
-| Observabilidade             | OpenTelemetry, Jaeger, Prometheus, Grafana                             | Planejado |
-| Execução                    | Docker Compose                                                         | Planejado |
+| Camada              | Tecnologias                                                            | Situação       |
+| ------------------- | ---------------------------------------------------------------------- | -------------- |
+| Frontend            | React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router e Lucide    | Em uso         |
+| Qualidade de código | ESLint, Prettier                                                       | Em uso         |
+| Testes do frontend  | Vitest, no Node e no navegador (Playwright)                            | Em uso         |
+| Integração contínua | GitHub Actions                                                         | Em uso         |
+| Backend             | Java, Spring Boot, Spring Data JPA, Spring Cloud Gateway, Resilience4j | A partir da E1 |
+| Banco de dados      | PostgreSQL, Flyway                                                     | A partir da E1 |
+| Execução            | Docker Compose                                                         | A partir da E1 |
+| Segurança           | Keycloak                                                               | A partir da E2 |
+| Mensageria          | RabbitMQ                                                               | A partir da E3 |
+| Observabilidade     | OpenTelemetry, Jaeger, Prometheus, Grafana                             | A partir da E4 |
 
 ### Decisões técnicas do frontend
 
@@ -168,7 +179,15 @@ Busca, filtros, ordenação e página de uma lista ficam no endereço da página
 
 **Testes automatizados**
 
-As regras puras do frontend têm testes com Vitest: valores em reais, datas no horário de Brasília, máscaras, validação de CPF e CNPJ (inclusive o CNPJ alfanumérico), contagens, ordenação, paginação e leitura dos parâmetros do endereço. O comportamento dos componentes é verificado no navegador, pelo teclado e com ferramentas de acessibilidade.
+As regras puras do frontend têm testes com Vitest no Node: valores em reais, datas no horário de Brasília, máscaras, validação de CPF e CNPJ (inclusive o CNPJ alfanumérico), contagens, ordenação, paginação, leitura dos parâmetros do endereço, dados de demonstração e serviços.
+
+O comportamento dos componentes é testado num navegador de verdade: janelas modais, teclado, foco, nomes e descrições acessíveis e mensagens temporárias. Os mesmos testes rodam no Chromium a cada execução e, na integração contínua, também no Firefox e no WebKit, o motor do Safari.
+
+**Dados de demonstração e serviços**
+
+As telas pedem dados a contratos de serviço, um por área (pedidos, clientes, produtos, estoque e pagamentos), com busca, filtros, ordenação e páginas de 20 linhas. Hoje esses contratos são cumpridos por uma demonstração que gera um cenário coerente e o guarda no navegador, restaurado todo dia às 3h.
+
+A cada entrega, a área ganha uma implementação que chama a API Java, e as telas passam a usá-la sem precisar mudar enquanto o contrato for preservado. As regras de negócio ficam no backend; a demonstração continua para os testes e para o uso sem o backend.
 
 **Organização do domínio**
 
@@ -191,7 +210,7 @@ A sessão de demonstração registra apenas o perfil escolhido. Ela não é um m
 
 **Organização do desenvolvimento**
 
-As alterações são implementadas progressivamente, verificadas com TypeScript, ESLint, Prettier, testes automatizados e build de produção, e registradas em commits com responsabilidades definidas.
+As alterações são implementadas progressivamente, verificadas com TypeScript, ESLint, Prettier, testes automatizados e build de produção, e registradas em commits com responsabilidades definidas. A cada push, o GitHub Actions repete essas verificações numa máquina limpa.
 
 ### Estrutura do frontend
 
@@ -203,11 +222,14 @@ frontend/src/
 │   ├── site/     # Seções da apresentação pública
 │   └── ui/       # Componentes visuais reutilizáveis
 ├── config/       # Configurações da marca
-├── domain/       # Conceitos do negócio: situações, perfis e permissões
+├── demo/         # Cenário de demonstração, gerador e restauração diária
+├── domain/       # Conceitos do negócio: situações, perfis, permissões e regras usadas pela demonstração
 ├── layouts/      # Estruturas da área pública e da área interna
 ├── lib/          # Utilitários, hooks e funções de formatação, validação, ordenação e paginação, com seus testes
 ├── pages/        # Páginas públicas, as telas internas (app/) e o catálogo (design-system/)
-└── session/      # Sessão de demonstração e verificações das rotas
+├── services/     # Contratos de serviço de cada área e a implementação de demonstração
+├── session/      # Sessão de demonstração e verificações das rotas
+└── storage/      # Registro da demonstração no IndexedDB do navegador
 ```
 
 ### Como executar
@@ -230,6 +252,12 @@ Instale as dependências:
 npm ci
 ```
 
+Para os testes de componentes, instale também o navegador que eles usam:
+
+```bash
+npx playwright install chromium
+```
+
 Inicie o ambiente de desenvolvimento:
 
 ```bash
@@ -248,16 +276,18 @@ O catálogo de componentes, disponível apenas em desenvolvimento, fica em:
 
 ### Scripts disponíveis
 
-| Comando                | Finalidade                                      |
-| ---------------------- | ----------------------------------------------- |
-| `npm run dev`          | Inicia o servidor de desenvolvimento            |
-| `npm run build`        | Verifica os tipos e gera a versão de produção   |
-| `npm run preview`      | Executa a prévia da versão de produção          |
-| `npm run lint`         | Analisa o código com ESLint                     |
-| `npm run format`       | Formata o projeto com Prettier                  |
-| `npm run format:check` | Verifica a formatação sem modificar os arquivos |
-| `npm test`             | Executa os testes automatizados uma vez         |
-| `npm run test:watch`   | Executa os testes a cada arquivo salvo          |
+| Comando                | Finalidade                                       |
+| ---------------------- | ------------------------------------------------ |
+| `npm run dev`          | Inicia o servidor de desenvolvimento             |
+| `npm run build`        | Verifica os tipos e gera a versão de produção    |
+| `npm run preview`      | Executa a prévia da versão de produção           |
+| `npm run lint`         | Analisa o código com ESLint                      |
+| `npm run format`       | Formata o projeto com Prettier                   |
+| `npm run format:check` | Verifica a formatação sem modificar os arquivos  |
+| `npm test`             | Executa os testes uma vez, no Node e no Chromium |
+| `npm run test:watch`   | Executa os testes a cada arquivo salvo           |
+
+Para rodar os testes de componentes em outros navegadores, instale-os com `npx playwright install firefox webkit` e indique quais usar: `TEST_BROWSERS=firefox,webkit npx vitest run --project browser`.
 
 ### Sobre o nome
 
