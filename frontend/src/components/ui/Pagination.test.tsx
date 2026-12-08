@@ -51,12 +51,13 @@ describe("the pages of a list", () => {
     expect(onPageChange.mock.calls).toEqual([[1], [3]]);
   });
 
-  it("on the first page, keeps Anterior focusable but asks nothing", async () => {
+  it("on the first page, lets the keyboard reach Anterior but asks nothing", async () => {
     const { onPageChange, previous } = await showPage(1);
 
     await expect.element(previous).toHaveAttribute("aria-disabled", "true");
-    // aria-disabled, unlike disabled, lets the keyboard reach the button.
-    previous.element().focus();
+    // Tab, as a keyboard user does: disabled or tabIndex={-1} would skip it.
+    await userEvent.tab();
+    await expect.element(previous).toHaveFocus();
     await userEvent.keyboard("{Enter}");
 
     await expect.element(previous).toHaveFocus();

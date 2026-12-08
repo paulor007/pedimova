@@ -120,13 +120,29 @@ describe("the confirmation window", () => {
       .toHaveTextContent("Não foi possível cancelar. Tente de novo.");
   });
 
+  it("opens from the keyboard with the focus on the way out", async () => {
+    await render(<OrderActions />);
+
+    await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
+
+    // An Enter pressed a moment too late must not cancel the order.
+    await expect
+      .element(page.getByRole("button", { name: "Manter pedido" }))
+      .toHaveFocus();
+  });
+
   it("closes when the parent says so and gives the focus back", async () => {
     await render(<OrderActions />);
     const opener = page.getByRole("button", { name: "Cancelar pedido 1042" });
 
-    await userEvent.click(opener);
+    // By the keyboard: Safari does not focus a button on a click, so only a
+    // focused opener can get the focus back in every browser.
+    await userEvent.tab();
+    await expect.element(opener).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
     await expect.element(page.getByRole("dialog")).toBeVisible();
-    await userEvent.click(page.getByRole("button", { name: "Manter pedido" }));
+    await userEvent.keyboard("{Escape}");
 
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
     await expect.element(opener).toHaveFocus();
