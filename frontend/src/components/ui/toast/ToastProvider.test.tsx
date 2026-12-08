@@ -1,4 +1,4 @@
-import { act, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { renderHook } from "vitest-browser-react";
@@ -16,20 +16,29 @@ function Screen({ children }: { children: ReactNode }) {
   );
 }
 
-/** The messages API, as useToast hands it to that screen. */
+/**
+ * The messages API, as useToast hands it to that screen, with the act() of
+ * vitest-browser-react: it tells React a test is driving the updates, which
+ * the act() of React alone does not.
+ */
 async function showProvider() {
-  const { result } = await renderHook(() => useToast(), { wrapper: Screen });
+  const { result, act } = await renderHook(() => useToast(), {
+    wrapper: Screen,
+  });
   // A message that appears under a still pointer counts as hovered, and
   // pauses. The pointer waits on the title, away from where messages appear.
   await userEvent.hover(page.getByRole("heading", { name: "Pedidos" }));
-  return result.current;
-}
 
-/**
- * Moves the false clock and lets React finish what the timers changed, so the
- * page can be checked right away with plain expect.
- */
-const passTime = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  return {
+    toast: result.current,
+    act,
+    /**
+     * Moves the false clock and lets React finish what the timers changed,
+     * so the page can be checked right away with plain expect.
+     */
+    passTime: (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms)),
+  };
+}
 
 /** The messages on screen now, oldest first. */
 const shown = () =>
@@ -61,8 +70,8 @@ describe("the quick messages", () => {
   });
 
   it("takes a success away after five seconds", async () => {
-    const toast = await showProvider();
-    act(() => toast.success("Salvo 1"));
+    const { toast, act, passTime } = await showProvider();
+    await act(() => toast.success("Salvo 1"));
 
     await passTime(4999);
     expect(shown()).toEqual(["Salvo 1"]);
@@ -71,8 +80,8 @@ describe("the quick messages", () => {
   });
 
   it("keeps a success while the pointer is over it", async () => {
-    const toast = await showProvider();
-    act(() => toast.success("Salvo 1"));
+    const { toast, act, passTime } = await showProvider();
+    await act(() => toast.success("Salvo 1"));
     const message = page.getByText("Salvo 1");
 
     await act(() => userEvent.hover(message));
@@ -89,18 +98,18 @@ describe("the quick messages", () => {
   });
 
   it("keeps a success while the keyboard is on it", async () => {
-    const toast = await showProvider();
-    act(() => toast.success("Salvo 1"));
+    const { toast, act, passTime } = await showProvider();
+    await act(() => toast.success("Salvo 1"));
     const close = page.getByRole("button", { name: "Fechar mensagem" });
 
-    act(() => close.element().focus());
+    await act(() => close.element().focus());
     await passTime(10_000);
     expect(shown()).toEqual(["Salvo 1"]);
   });
 
   it("keeps an error until the person closes it", async () => {
-    const toast = await showProvider();
-    act(() => toast.error("Não foi possível salvar."));
+    const { toast, act, passTime } = await showProvider();
+    await act(() => toast.error("Não foi possível salvar."));
     const alert = page.getByRole("alert");
 
     await passTime(60_000);
@@ -113,8 +122,8 @@ describe("the quick messages", () => {
   });
 
   it("shows only the three newest", async () => {
-    const toast = await showProvider();
-    act(() => {
+    const { toast, act } = await showProvider();
+    await act(() => {
       for (let n = 1; n <= 4; n++) {
         toast.success(`Salvo ${n}`);
       }
