@@ -1,0 +1,63 @@
+# Every push to main and every pull request runs the same checks the
+# activities ask for by hand, on a clean machine, before anything is trusted.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push makes the run of an older one pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Exactly what the lockfile says, or the run fails.
+      - run: npm ci
+
+      # The browser the browser project runs in, with the system libraries
+      # it needs on Ubuntu.
+      - run: npx playwright install --with-deps chromium
+
+      - name: Types
+        run: npx tsc -b
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Formatting
+        run: npm run format:check
+
+      - name: Tests (Node and Chromium)
+        run: npm test
+
+      # Dates must not depend on where the machine is: the same tests, far
+      # from Brazil.
+      - name: Tests in another time zone
+        run: npx vitest run --project node
+        env:
+          TZ: Asia/Tokyo
+
+      - name: Build
+        run: npm run build
