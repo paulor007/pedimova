@@ -1,0 +1,36 @@
+# Registros de decisão de arquitetura
+
+Cada arquivo desta pasta registra uma decisão que muda a forma do sistema ou do desenvolvimento: o contexto em que foi tomada, o que foi decidido, as consequências e as alternativas descartadas.
+
+Um registro aceito não é editado depois. Se a decisão mudar, um registro novo a substitui, e o antigo passa a indicar qual o substituiu.
+
+| Registro                                                 | Decisão                                                           | Situação |
+| -------------------------------------------------------- | ----------------------------------------------------------------- | -------- |
+| [0001](0001-entregas-em-fatias-verticais.md)             | Entregas em fatias verticais, com o backend desde a E1            | Aceita   |
+| [0002](0002-contratos-de-servico-como-ponto-de-troca.md) | Contratos de serviço como ponto de troca entre demonstração e API | Aceita   |
+| [0003](0003-primeira-publicacao-ao-fim-do-m2.md)         | Primeira publicação pública ao fim do M2                          | Aceita   |
+
+## Modelo
+
+```markdown
+# NNNN. Título da decisão
+
+- Situação: Proposta | Aceita | Substituída por NNNN
+- Data: AAAA-MM-DD
+
+## Contexto
+
+O problema e as forças em jogo, sem a solução.
+
+## Decisão
+
+O que foi decidido, de forma que outra pessoa consiga aplicar.
+
+## Consequências
+
+O que melhora, o que piora e o que passa a ser obrigatório.
+
+## Alternativas consideradas
+
+Cada alternativa e o motivo de ter sido descartada.
+```
