@@ -61,3 +61,36 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # The component tests in the engines of Firefox and Safari, side by side
+  # with the job above: focus, keyboard and dialogs differ between engines.
+  browsers:
+    name: Browsers (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      # One engine failing must not hide what the other one says.
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Component tests
+        run: npx vitest run --project browser
+        env:
+          TEST_BROWSERS: ${{ matrix.browser }}
