@@ -1,0 +1,134 @@
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { render } from "vitest-browser-react";
+
+import { ConfirmDialog } from "./ConfirmDialog";
+
+type Options = Partial<{
+  open: boolean;
+  confirming: boolean;
+  error: string;
+}>;
+
+/** The window as a screen uses it, with spies in place of the actions. */
+async function showDialog(options: Options = {}) {
+  const onConfirm = vi.fn();
+  const onClose = vi.fn();
+
+  await render(
+    <ConfirmDialog
+      open={options.open ?? true}
+      title="Cancelar o pedido 1042?"
+      description="O estoque reservado volta a ficar disponível."
+      confirmLabel="Cancelar pedido"
+      cancelLabel="Manter pedido"
+      confirming={options.confirming}
+      error={options.error}
+      onConfirm={onConfirm}
+      onClose={onClose}
+    />,
+  );
+
+  return { onConfirm, onClose, dialog: page.getByRole("dialog") };
+}
+
+/** A parent that owns `open`, as the screens do. */
+function OrderActions() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Cancelar pedido 1042
+      </button>
+      <ConfirmDialog
+        open={open}
+        title="Cancelar o pedido 1042?"
+        description="O estoque reservado volta a ficar disponível."
+        confirmLabel="Cancelar pedido"
+        cancelLabel="Manter pedido"
+        onConfirm={() => setOpen(false)}
+        onClose={() => setOpen(false)}
+      />
+    </>
+  );
+}
+
+describe("the confirmation window", () => {
+  it("opens as a modal, named by its question and described", async () => {
+    const { dialog } = await showDialog();
+
+    await expect.element(dialog).toBeVisible();
+    await expect
+      .element(dialog)
+      .toHaveAccessibleName("Cancelar o pedido 1042?");
+    await expect
+      .element(dialog)
+      .toHaveAccessibleDescription(
+        "O estoque reservado volta a ficar disponível.",
+      );
+    // :modal holds only after showModal(): the rest of the page is inert.
+    expect(dialog.element().matches(":modal")).toBe(true);
+  });
+
+  it("stays out of the way while closed", async () => {
+    const { dialog } = await showDialog({ open: false });
+
+    await expect.element(dialog).not.toBeInTheDocument();
+  });
+
+  it("confirms when the action is chosen", async () => {
+    const { onConfirm, onClose } = await showDialog();
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Cancelar pedido" }),
+    );
+
+    expect(onConfirm).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("asks the parent to close on Escape, and waits for its answer", async () => {
+    const { onClose, dialog } = await showDialog();
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalledOnce();
+    // The parent kept open = true, so the window must still be there.
+    await expect.element(dialog).toBeVisible();
+  });
+
+  it("cannot be left while the action runs", async () => {
+    const { onClose } = await showDialog({ confirming: true });
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(onClose).not.toHaveBeenCalled();
+    await expect
+      .element(page.getByRole("button", { name: "Manter pedido" }))
+      .toBeDisabled();
+  });
+
+  it("says why the last attempt failed, inside the window", async () => {
+    const { dialog } = await showDialog({
+      error: "Não foi possível cancelar. Tente de novo.",
+    });
+
+    await expect
+      .element(dialog.getByRole("alert"))
+      .toHaveTextContent("Não foi possível cancelar. Tente de novo.");
+  });
+
+  it("closes when the parent says so and gives the focus back", async () => {
+    await render(<OrderActions />);
+    const opener = page.getByRole("button", { name: "Cancelar pedido 1042" });
+
+    await userEvent.click(opener);
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Manter pedido" }));
+
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+    await expect.element(opener).toHaveFocus();
+  });
+});
