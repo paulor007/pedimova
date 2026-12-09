@@ -33,7 +33,7 @@ export function Pagination({
         {summary}
       </p>
 
-      {pageCount > 1 && (
+      {pageCount >= 1 && (
         <div className="flex items-center gap-2">
           {/* aria-disabled instead of disabled: the button keeps the focus */}
           <Button
