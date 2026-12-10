@@ -1,0 +1,34 @@
+package br.com.pedimova.masterdata;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+
+/*
+ * The whole application starts, as it does in production, but the requests
+ * go through MockMvc instead of a network port: no port to clash with, and
+ * the same answers a real client would get.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class MasterdataServiceApplicationTests {
+
+	@Autowired
+	private MockMvcTester mvc;
+
+	// The health check is what Docker Compose and the gateway will ask
+	// before sending anything to the service.
+	@Test
+	void answersThatItIsUp() {
+		assertThat(mvc.get().uri("/actuator/health"))
+				.hasStatusOk()
+				.bodyJson()
+				.extractingPath("$.status")
+				.isEqualTo("UP");
+	}
+
+}
