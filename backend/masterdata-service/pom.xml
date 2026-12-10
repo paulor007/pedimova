@@ -11,8 +11,8 @@
 	<groupId>br.com.pedimova</groupId>
 	<artifactId>masterdata-service</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
+	<name>masterdata-service</name>
+	<description>Pedimova master data service: products and customers</description>
 	<url/>
 	<licenses>
 		<license/>
@@ -56,6 +56,29 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+			<!-- Publishes the path of every dependency jar as a property, such as
+                 ${org.mockito:mockito-core:jar}, read by Surefire below. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>properties</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<!-- Mockito rewrites classes while the tests run. Loaded as an agent
+                 when the test JVM starts, it does not attach itself later, which
+                 the JDK warns about and will refuse in a future release. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<argLine>-javaagent:${org.mockito:mockito-core:jar}</argLine>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>
