@@ -9,6 +9,8 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0001](0001-entregas-em-fatias-verticais.md)             | Entregas em fatias verticais, com o backend desde a E1            | Aceita   |
 | [0002](0002-contratos-de-servico-como-ponto-de-troca.md) | Contratos de serviço como ponto de troca entre demonstração e API | Aceita   |
 | [0003](0003-primeira-publicacao-ao-fim-do-m2.md)         | Primeira publicação pública ao fim do M2                          | Aceita   |
+| [0004](0004-base-do-backend.md)                          | Base do backend: Java 25, Spring Boot 4.2 e Maven                 | Aceita   |
+| [0005](0005-publicacao-por-pull-request.md)              | Publicação por pull request com verificações obrigatórias         | Aceita   |
 
 ## Modelo
 

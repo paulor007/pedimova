@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis de demonstração, biblioteca de componentes, dados de demonstração e uma camada de serviços pronta para receber as APIs. A próxima entrega (E1 — Cadastros) inicia o backend em Java, com produtos e clientes cadastrados de verdade. Daí em diante, cada entrega liga um serviço às suas telas. As prévias apresentadas utilizam dados ilustrativos.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis de demonstração, biblioteca de componentes, dados de demonstração e uma camada de serviços pronta para receber as APIs. A E1 — Cadastros está em andamento: o serviço de cadastros, em Java, já responde à verificação de saúde, e os produtos e clientes vêm nas próximas atividades. Daí em diante, cada entrega liga um serviço às suas telas. As prévias apresentadas utilizam dados ilustrativos.
 
 ## O que é
 
@@ -54,18 +54,18 @@ O desenvolvimento começou pela base do frontend, com dados de demonstração:
 
 A partir daqui, cada entrega liga um serviço Java às telas que o usam, de ponta a ponta:
 
-| Entrega                | O que passa a funcionar                                             | Situação  |
-| ---------------------- | ------------------------------------------------------------------- | --------- |
-| E1 — Cadastros         | Cadastrar, editar e desativar produtos e clientes                   | Próxima   |
-| E2 — Acesso e perfis   | Entrar com os quatro perfis e ver só o permitido                    | Planejada |
-| E3 — Estoque           | Ajustar o estoque e ver as movimentações                            | Planejada |
-| E4 — Pedidos e reserva | Criar pedidos que reservam estoque ou são cancelados por falta dele | Planejada |
-| E5 — Pagamentos        | Pagar com PIX ou cartão; expirar, recusar, cancelar com estorno     | Planejada |
-| E6 — Entrega e e-mails | Separar, enviar e entregar; o cliente recebe os e-mails             | Planejada |
-| E7 — Painel            | Indicadores do dia e métricas técnicas                              | Planejada |
-| E8 — Eventos           | Ver a trilha de eventos e tratar a DLQ dentro do sistema            | Planejada |
-| E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada |
-| E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Planejada |
+| Entrega                | O que passa a funcionar                                             | Situação     |
+| ---------------------- | ------------------------------------------------------------------- | ------------ |
+| E1 — Cadastros         | Cadastrar, editar e desativar produtos e clientes                   | Em andamento |
+| E2 — Acesso e perfis   | Entrar com os quatro perfis e ver só o permitido                    | Planejada    |
+| E3 — Estoque           | Ajustar o estoque e ver as movimentações                            | Planejada    |
+| E4 — Pedidos e reserva | Criar pedidos que reservam estoque ou são cancelados por falta dele | Planejada    |
+| E5 — Pagamentos        | Pagar com PIX ou cartão; expirar, recusar, cancelar com estorno     | Planejada    |
+| E6 — Entrega e e-mails | Separar, enviar e entregar; o cliente recebe os e-mails             | Planejada    |
+| E7 — Painel            | Indicadores do dia e métricas técnicas                              | Planejada    |
+| E8 — Eventos           | Ver a trilha de eventos e tratar a DLQ dentro do sistema            | Planejada    |
+| E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada    |
+| E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Planejada    |
 
 A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -129,18 +129,18 @@ Esses indicadores representam o escopo planejado e não funcionalidades já conc
 
 ### Tecnologias
 
-| Camada              | Tecnologias                                                            | Situação       |
-| ------------------- | ---------------------------------------------------------------------- | -------------- |
-| Frontend            | React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router e Lucide    | Em uso         |
-| Qualidade de código | ESLint, Prettier                                                       | Em uso         |
-| Testes do frontend  | Vitest, no Node e no navegador (Playwright)                            | Em uso         |
-| Integração contínua | GitHub Actions                                                         | Em uso         |
-| Backend             | Java, Spring Boot, Spring Data JPA, Spring Cloud Gateway, Resilience4j | A partir da E1 |
-| Banco de dados      | PostgreSQL, Flyway                                                     | A partir da E1 |
-| Execução            | Docker Compose                                                         | A partir da E1 |
-| Segurança           | Keycloak                                                               | A partir da E2 |
-| Mensageria          | RabbitMQ                                                               | A partir da E3 |
-| Observabilidade     | OpenTelemetry, Jaeger, Prometheus, Grafana                             | A partir da E4 |
+| Camada              | Tecnologias                                                                   | Situação           |
+| ------------------- | ----------------------------------------------------------------------------- | ------------------ |
+| Frontend            | React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router e Lucide           | Em uso             |
+| Qualidade de código | ESLint, Prettier                                                              | Em uso             |
+| Testes do frontend  | Vitest, no Node e no navegador (Playwright)                                   | Em uso             |
+| Integração contínua | GitHub Actions                                                                | Em uso             |
+| Backend             | Java 25, Spring Boot 4.2, Spring Data JPA, Spring Cloud Gateway, Resilience4j | Em construção (E1) |
+| Banco de dados      | PostgreSQL, Flyway                                                            | A partir da E1     |
+| Execução            | Docker Compose                                                                | A partir da E1     |
+| Segurança           | Keycloak                                                                      | A partir da E2     |
+| Mensageria          | RabbitMQ                                                                      | A partir da E3     |
+| Observabilidade     | OpenTelemetry, Jaeger, Prometheus, Grafana                                    | A partir da E4     |
 
 ### Decisões técnicas do frontend
 
@@ -288,6 +288,30 @@ O catálogo de componentes, disponível apenas em desenvolvimento, fica em:
 | `npm run test:watch`   | Executa os testes a cada arquivo salvo           |
 
 Para rodar os testes de componentes em outros navegadores, instale-os com `npx playwright install firefox webkit` e indique quais usar: `TEST_BROWSERS=firefox,webkit npx vitest run --project browser`.
+
+### Serviço de cadastros (backend)
+
+Pré-requisito: Java 25 (por exemplo, Eclipse Temurin). O Maven não precisa ser instalado: o serviço traz o Maven Wrapper (`mvnw`).
+
+A partir da raiz do repositório, execute:
+
+```bash
+cd backend/masterdata-service
+./mvnw spring-boot:run
+```
+
+O serviço responde em `http://localhost:8081/actuator/health` com HTTP 200:
+
+```json
+{
+  "groups": ["liveness", "readiness"],
+  "status": "UP"
+}
+```
+
+Para compilar e rodar os testes: `./mvnw verify`.
+
+No PowerShell, utilize `.\mvnw.cmd` no lugar de `./mvnw`. No Prompt de Comando, utilize `mvnw.cmd`.
 
 ### Sobre o nome
 
