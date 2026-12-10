@@ -94,3 +94,27 @@ jobs:
         run: npx vitest run --project browser
         env:
           TEST_BROWSERS: ${{ matrix.browser }}
+
+  # The service of cadastros, built and tested with the JDK of the project.
+  masterdata:
+    name: Masterdata service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend/masterdata-service
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: backend/masterdata-service/pom.xml
+
+      # verify compiles, runs the tests and packages the jar; -B (batch mode)
+      # prints plain logs, without the progress meant for a terminal.
+      - name: Build and tests
+        run: ./mvnw -B verify
