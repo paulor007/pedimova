@@ -6,22 +6,26 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /*
  * The whole application starts, as it does in production, but the requests
  * go through MockMvc instead of a network port: no port to clash with, and
- * the same answers a real client would get.
+ * the same answers a real client would get. It starts with a database of
+ * its own, from PostgresTestConfiguration.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(PostgresTestConfiguration.class)
 class MasterdataServiceApplicationTests {
 
 	@Autowired
 	private MockMvcTester mvc;
 
 	// The health check is what Docker Compose and the gateway will ask
-	// before sending anything to the service.
+	// before sending anything to the service. With a database, UP also
+	// means that the database answers.
 	@Test
 	void answersThatItIsUp() {
 		assertThat(mvc.get().uri("/actuator/health"))
