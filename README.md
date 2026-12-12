@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis de demonstração, biblioteca de componentes, dados de demonstração e uma camada de serviços pronta para receber as APIs. A E1 — Cadastros está em andamento: o serviço de cadastros, em Java, já responde à verificação de saúde, e os produtos e clientes vêm nas próximas atividades. Daí em diante, cada entrega liga um serviço às suas telas. As prévias apresentadas utilizam dados ilustrativos.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis de demonstração, biblioteca de componentes, dados de demonstração e uma camada de serviços pronta para receber as APIs. A E1 — Cadastros está em andamento: o serviço de cadastros, em Java, já tem o seu banco PostgreSQL, com a estrutura dos produtos versionada, e as rotas de produtos e clientes vêm nas próximas atividades. Daí em diante, cada entrega liga um serviço às suas telas. As prévias apresentadas utilizam dados ilustrativos.
 
 ## O que é
 
@@ -136,8 +136,8 @@ Esses indicadores representam o escopo planejado e não funcionalidades já conc
 | Testes do frontend  | Vitest, no Node e no navegador (Playwright)                                   | Em uso             |
 | Integração contínua | GitHub Actions                                                                | Em uso             |
 | Backend             | Java 25, Spring Boot 4.2, Spring Data JPA, Spring Cloud Gateway, Resilience4j | Em construção (E1) |
-| Banco de dados      | PostgreSQL, Flyway                                                            | A partir da E1     |
-| Execução            | Docker Compose                                                                | A partir da E1     |
+| Banco de dados      | PostgreSQL 18, Flyway, Testcontainers nos testes                              | Em construção (E1) |
+| Execução            | Docker Compose                                                                | Em construção (E1) |
 | Segurança           | Keycloak                                                                      | A partir da E2     |
 | Mensageria          | RabbitMQ                                                                      | A partir da E3     |
 | Observabilidade     | OpenTelemetry, Jaeger, Prometheus, Grafana                                    | A partir da E4     |
@@ -291,14 +291,17 @@ Para rodar os testes de componentes em outros navegadores, instale-os com `npx p
 
 ### Serviço de cadastros (backend)
 
-Pré-requisito: Java 25 (por exemplo, Eclipse Temurin). O Maven não precisa ser instalado: o serviço traz o Maven Wrapper (`mvnw`).
+Pré-requisitos: Java 25 (por exemplo, Eclipse Temurin) e Docker (o Docker Desktop, no Windows e no macOS). O Maven não precisa ser instalado: o serviço traz o Maven Wrapper (`mvnw`).
 
-A partir da raiz do repositório, execute:
+A partir da raiz do repositório, suba o banco e depois o serviço:
 
 ```bash
+docker compose up -d masterdata-db
 cd backend/masterdata-service
 ./mvnw spring-boot:run
 ```
+
+O banco fica em `127.0.0.1:5433`, e o serviço cria as tabelas ao subir. Os dados continuam no volume do Docker quando o contêiner para: `docker compose stop` interrompe o banco, e `docker compose down -v` apaga o banco e os dados locais.
 
 O serviço responde em `http://localhost:8081/actuator/health` com HTTP 200:
 
@@ -309,7 +312,7 @@ O serviço responde em `http://localhost:8081/actuator/health` com HTTP 200:
 }
 ```
 
-Para compilar e rodar os testes: `./mvnw verify`.
+Para compilar e rodar os testes: `./mvnw verify`. O Docker precisa estar em execução: os testes sobem um PostgreSQL próprio, num contêiner descartável, sem tocar no banco do Compose.
 
 No PowerShell, utilize `.\mvnw.cmd` no lugar de `./mvnw`. No Prompt de Comando, utilize `mvnw.cmd`.
 

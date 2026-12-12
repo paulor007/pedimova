@@ -1,0 +1,31 @@
+# Infrastructure for running the services on a developer's machine. Nothing
+# here is meant for production: the ports answer only on this computer and
+# the passwords are not secret.
+name: pedimova
+
+services:
+  # The database of the masterdata service, and of no other service.
+  masterdata-db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: masterdata
+      POSTGRES_USER: masterdata
+      POSTGRES_PASSWORD: masterdata
+    # 5433 on this computer, so it does not clash with a PostgreSQL that is
+    # already using the default 5432; 127.0.0.1 keeps it off the network.
+    ports:
+      - "127.0.0.1:5433:5432"
+    # The data lives in a named volume: it survives removing the container.
+    # Since PostgreSQL 18, the image keeps its data under /var/lib/postgresql.
+    volumes:
+      - masterdata-db:/var/lib/postgresql
+    # Healthy only once PostgreSQL accepts connections, not when the
+    # container has merely started.
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "masterdata", "-d", "masterdata"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  masterdata-db:

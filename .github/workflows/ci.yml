@@ -115,6 +115,7 @@ jobs:
           cache-dependency-path: backend/masterdata-service/pom.xml
 
       # verify compiles, runs the tests and packages the jar; -B (batch mode)
-      # prints plain logs, without the progress meant for a terminal.
+      # prints plain logs, without the progress meant for a terminal, and
+      # -ntp (no transfer progress) leaves out the progress of each download.
       - name: Build and tests
-        run: ./mvnw -B verify
+        run: ./mvnw -B -ntp verify

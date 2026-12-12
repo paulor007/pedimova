@@ -4,13 +4,14 @@ Cada arquivo desta pasta registra uma decisão que muda a forma do sistema ou do
 
 Um registro aceito não é editado depois. Se a decisão mudar, um registro novo a substitui, e o antigo passa a indicar qual o substituiu.
 
-| Registro                                                 | Decisão                                                           | Situação |
-| -------------------------------------------------------- | ----------------------------------------------------------------- | -------- |
-| [0001](0001-entregas-em-fatias-verticais.md)             | Entregas em fatias verticais, com o backend desde a E1            | Aceita   |
-| [0002](0002-contratos-de-servico-como-ponto-de-troca.md) | Contratos de serviço como ponto de troca entre demonstração e API | Aceita   |
-| [0003](0003-primeira-publicacao-ao-fim-do-m2.md)         | Primeira publicação pública ao fim do M2                          | Aceita   |
-| [0004](0004-base-do-backend.md)                          | Base do backend: Java 25, Spring Boot 4.2 e Maven                 | Aceita   |
-| [0005](0005-publicacao-por-pull-request.md)              | Publicação por pull request com verificações obrigatórias         | Aceita   |
+| Registro                                                 | Decisão                                                                        | Situação |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------ | -------- |
+| [0001](0001-entregas-em-fatias-verticais.md)             | Entregas em fatias verticais, com o backend desde a E1                         | Aceita   |
+| [0002](0002-contratos-de-servico-como-ponto-de-troca.md) | Contratos de serviço como ponto de troca entre demonstração e API              | Aceita   |
+| [0003](0003-primeira-publicacao-ao-fim-do-m2.md)         | Primeira publicação pública ao fim do M2                                       | Aceita   |
+| [0004](0004-base-do-backend.md)                          | Base do backend: Java 25, Spring Boot 4.2 e Maven                              | Aceita   |
+| [0005](0005-publicacao-por-pull-request.md)              | Publicação por pull request com verificações obrigatórias                      | Aceita   |
+| [0006](0006-banco-de-dados-do-servico-de-cadastros.md)   | Banco de dados do serviço de cadastros: PostgreSQL 18, Flyway e Testcontainers | Aceita   |
 
 ## Modelo
 
