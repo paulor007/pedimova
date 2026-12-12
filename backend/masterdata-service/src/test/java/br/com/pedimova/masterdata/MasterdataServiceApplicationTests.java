@@ -28,11 +28,10 @@ class MasterdataServiceApplicationTests {
 	// means that the database answers.
 	@Test
 	void answersThatItIsUp() {
-		assertThat(mvc.get().uri("/actuator/health"))
-				.hasStatusOk()
-				.bodyJson()
-				.extractingPath("$.status")
-				.isEqualTo("UP");
+		assertThat(mvc.get().uri("/actuator/health")).hasStatusOk()
+			.bodyJson()
+			.extractingPath("$.status")
+			.isEqualTo("UP");
 	}
 
 }
