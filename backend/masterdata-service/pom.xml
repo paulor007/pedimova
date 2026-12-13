@@ -28,6 +28,7 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
+		<spring-javaformat.version>0.0.48</spring-javaformat.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -85,8 +86,24 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
+			<!-- One format for all the Java code, the same one Spring uses. The
+				 build stops on a file out of format; spring-javaformat:apply
+				 fixes it. -->
+			<plugin>
+				<groupId>io.spring.javaformat</groupId>
+				<artifactId>spring-javaformat-maven-plugin</artifactId>
+				<version>${spring-javaformat.version}</version>
+				<executions>
+					<execution>
+						<phase>validate</phase>
+						<goals>
+							<goal>validate</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
 			<!-- Publishes the path of every dependency jar as a property, such as
-                 ${org.mockito:mockito-core:jar}, read by Surefire below. -->
+			     ${org.mockito:mockito-core:jar}, read by Surefire below. -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-dependency-plugin</artifactId>
