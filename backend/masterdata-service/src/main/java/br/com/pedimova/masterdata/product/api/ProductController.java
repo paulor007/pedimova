@@ -2,12 +2,18 @@ package br.com.pedimova.masterdata.product.api;
 
 import java.util.UUID;
 
+import br.com.pedimova.masterdata.common.PageResponse;
+import br.com.pedimova.masterdata.product.domain.ProductCategory;
+import br.com.pedimova.masterdata.product.domain.ProductQuery;
 import br.com.pedimova.masterdata.product.domain.ProductService;
+import br.com.pedimova.masterdata.product.domain.ProductSortColumn;
 
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -25,6 +31,15 @@ class ProductController {
 
 	ProductController(ProductService products) {
 		this.products = products;
+	}
+
+	@GetMapping
+	PageResponse<ProductSummary> list(@RequestParam(required = false) String search,
+			@RequestParam(required = false) ProductCategory category, @RequestParam(required = false) Boolean active,
+			@RequestParam(defaultValue = "SKU") ProductSortColumn sortColumn,
+			@RequestParam(defaultValue = "ASC") Sort.Direction direction, @RequestParam(defaultValue = "1") int page) {
+		ProductQuery query = new ProductQuery(search, category, active, sortColumn, direction, page);
+		return PageResponse.of(this.products.list(query).map(ProductSummary::from));
 	}
 
 	@GetMapping("/{id}")
