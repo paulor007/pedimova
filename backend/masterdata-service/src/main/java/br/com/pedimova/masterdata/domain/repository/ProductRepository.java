@@ -1,6 +1,8 @@
-package br.com.pedimova.masterdata.product.domain;
+package br.com.pedimova.masterdata.domain.repository;
 
 import java.util.UUID;
+
+import br.com.pedimova.masterdata.domain.model.Product;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -10,6 +12,6 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
  * the two interfaces. JpaSpecificationExecutor adds the queries built from filters at run
  * time.
  */
-interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpecificationExecutor<Product> {
+public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpecificationExecutor<Product> {
 
 }

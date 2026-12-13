@@ -1,4 +1,4 @@
-package br.com.pedimova.masterdata.product;
+package br.com.pedimova.masterdata.domain.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

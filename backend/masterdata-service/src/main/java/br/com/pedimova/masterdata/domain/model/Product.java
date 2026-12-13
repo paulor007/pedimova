@@ -1,4 +1,4 @@
-package br.com.pedimova.masterdata.product.domain;
+package br.com.pedimova.masterdata.domain.model;
 
 import java.time.Instant;
 import java.util.UUID;

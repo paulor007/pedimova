@@ -1,9 +1,11 @@
-package br.com.pedimova.masterdata.product.domain;
+package br.com.pedimova.masterdata.domain.repository;
 
 import java.text.Normalizer;
-import java.util.List;
 import java.util.Locale;
 
+import br.com.pedimova.masterdata.domain.filter.ProductFilter;
+import br.com.pedimova.masterdata.domain.model.Product;
+import br.com.pedimova.masterdata.domain.model.ProductCategory;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;
 
@@ -11,15 +13,17 @@ import org.springframework.data.jpa.domain.Specification;
 
 /**
  * The filters of the product list, as Specifications: pieces of a WHERE clause that
- * Spring Data joins with AND. A filter left empty adds nothing.
+ * Spring Data joins with AND. A filter left empty adds nothing. They stay in the domain,
+ * next to the repository: the service uses them, and Specification is a pattern of
+ * domain-driven design itself.
  */
-final class ProductFilters {
+public final class ProductSpecs {
 
-	private ProductFilters() {
+	private ProductSpecs() {
 	}
 
-	static Specification<Product> of(ProductQuery query) {
-		return Specification.allOf(List.of(text(query.search()), category(query.category()), active(query.active())));
+	public static Specification<Product> usingFilter(ProductFilter filter) {
+		return Specification.allOf(text(filter.search()), category(filter.category()), active(filter.active()));
 	}
 
 	// Part of the name or of the SKU, accents and capitals aside, as the

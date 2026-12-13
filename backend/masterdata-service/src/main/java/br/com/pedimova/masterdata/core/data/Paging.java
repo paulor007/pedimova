@@ -1,4 +1,4 @@
-package br.com.pedimova.masterdata.common;
+package br.com.pedimova.masterdata.core.data;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;

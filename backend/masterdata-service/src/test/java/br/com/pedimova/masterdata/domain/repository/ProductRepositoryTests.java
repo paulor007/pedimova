@@ -1,10 +1,12 @@
-package br.com.pedimova.masterdata.product.domain;
+package br.com.pedimova.masterdata.domain.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.UUID;
 
 import br.com.pedimova.masterdata.PostgresTestConfiguration;
+import br.com.pedimova.masterdata.domain.model.Product;
+import br.com.pedimova.masterdata.domain.model.ProductCategory;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
