@@ -28,11 +28,21 @@ class MasterdataServiceApplicationTests {
 	// means that the database answers.
 	@Test
 	void answersThatItIsUp() {
-		assertThat(mvc.get().uri("/actuator/health"))
-				.hasStatusOk()
-				.bodyJson()
-				.extractingPath("$.status")
-				.isEqualTo("UP");
+		assertThat(mvc.get().uri("/actuator/health")).hasStatusOk()
+			.bodyJson()
+			.extractingPath("$.status")
+			.isEqualTo("UP");
+	}
+
+	// The description of the API that springdoc builds from the controllers;
+	// the frontend will take the types of its calls from it.
+	@Test
+	void describesTheProductRoutes() {
+		assertThat(mvc.get().uri("/v3/api-docs")).hasStatusOk()
+			.bodyJson()
+			.extractingPath("$.paths")
+			.asMap()
+			.containsKeys("/products", "/products/{id}");
 	}
 
 }

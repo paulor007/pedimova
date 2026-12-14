@@ -17,12 +17,12 @@ import org.testcontainers.utility.DockerImageName;
 @TestConfiguration(proxyBeanMethods = false)
 public class PostgresTestConfiguration {
 
-    // @ServiceConnection hands the address, user and password of the
-    // container to the application, in place of spring.datasource.*.
-    @Bean
-    @ServiceConnection
-    PostgreSQLContainer postgres() {
-        return new PostgreSQLContainer(DockerImageName.parse("postgres:18.7"));
-    }
+	// @ServiceConnection hands the address, user and password of the
+	// container to the application, in place of spring.datasource.*.
+	@Bean
+	@ServiceConnection
+	PostgreSQLContainer postgres() {
+		return new PostgreSQLContainer(DockerImageName.parse("postgres:18.7"));
+	}
 
 }

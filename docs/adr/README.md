@@ -12,6 +12,10 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0004](0004-base-do-backend.md)                          | Base do backend: Java 25, Spring Boot 4.2 e Maven                              | Aceita   |
 | [0005](0005-publicacao-por-pull-request.md)              | Publicação por pull request com verificações obrigatórias                      | Aceita   |
 | [0006](0006-banco-de-dados-do-servico-de-cadastros.md)   | Banco de dados do serviço de cadastros: PostgreSQL 18, Flyway e Testcontainers | Aceita   |
+| [0007](0007-organizacao-do-codigo-dos-servicos.md)       | Organização do código dos serviços: por camadas                                | Aceita   |
+| [0008](0008-acesso-a-dados-com-spring-data-jpa.md)       | Acesso a dados com Spring Data JPA                                             | Aceita   |
+| [0009](0009-contrato-http-do-servico-de-cadastros.md)    | Contrato HTTP do serviço de cadastros                                          | Aceita   |
+| [0010](0010-formatacao-do-codigo-java.md)                | Formatação do código Java                                                      | Aceita   |
 
 ## Modelo
 

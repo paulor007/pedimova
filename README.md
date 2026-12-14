@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis de demonstração, biblioteca de componentes, dados de demonstração e uma camada de serviços pronta para receber as APIs. A E1 — Cadastros está em andamento: o serviço de cadastros, em Java, já tem o seu banco PostgreSQL, com a estrutura dos produtos versionada, e as rotas de produtos e clientes vêm nas próximas atividades. Daí em diante, cada entrega liga um serviço às suas telas. As prévias apresentadas utilizam dados ilustrativos.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis de demonstração, biblioteca de componentes, dados de demonstração e uma camada de serviços pronta para receber as APIs. A E1 — Cadastros está em andamento: o serviço de cadastros, em Java, já lista e mostra produtos por uma API documentada em OpenAPI, e o cadastro de produtos e os clientes vêm nas próximas atividades. Daí em diante, cada entrega liga um serviço às suas telas. As prévias apresentadas utilizam dados ilustrativos.
 
 ## O que é
 
@@ -129,18 +129,18 @@ Esses indicadores representam o escopo planejado e não funcionalidades já conc
 
 ### Tecnologias
 
-| Camada              | Tecnologias                                                                   | Situação           |
-| ------------------- | ----------------------------------------------------------------------------- | ------------------ |
-| Frontend            | React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router e Lucide           | Em uso             |
-| Qualidade de código | ESLint, Prettier                                                              | Em uso             |
-| Testes do frontend  | Vitest, no Node e no navegador (Playwright)                                   | Em uso             |
-| Integração contínua | GitHub Actions                                                                | Em uso             |
-| Backend             | Java 25, Spring Boot 4.2, Spring Data JPA, Spring Cloud Gateway, Resilience4j | Em construção (E1) |
-| Banco de dados      | PostgreSQL 18, Flyway, Testcontainers nos testes                              | Em construção (E1) |
-| Execução            | Docker Compose                                                                | Em construção (E1) |
-| Segurança           | Keycloak                                                                      | A partir da E2     |
-| Mensageria          | RabbitMQ                                                                      | A partir da E3     |
-| Observabilidade     | OpenTelemetry, Jaeger, Prometheus, Grafana                                    | A partir da E4     |
+| Camada              | Tecnologias                                                                                      | Situação           |
+| ------------------- | ------------------------------------------------------------------------------------------------ | ------------------ |
+| Frontend            | React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router e Lucide                              | Em uso             |
+| Qualidade de código | ESLint, Prettier                                                                                 | Em uso             |
+| Testes do frontend  | Vitest, no Node e no navegador (Playwright)                                                      | Em uso             |
+| Integração contínua | GitHub Actions                                                                                   | Em uso             |
+| Backend             | Java 25, Spring Boot 4.2, Spring Data JPA, springdoc-openapi, Spring Cloud Gateway, Resilience4j | Em construção (E1) |
+| Banco de dados      | PostgreSQL 18, Flyway, Testcontainers nos testes                                                 | Em construção (E1) |
+| Execução            | Docker Compose                                                                                   | Em construção (E1) |
+| Segurança           | Keycloak                                                                                         | A partir da E2     |
+| Mensageria          | RabbitMQ                                                                                         | A partir da E3     |
+| Observabilidade     | OpenTelemetry, Jaeger, Prometheus, Grafana                                                       | A partir da E4     |
 
 ### Decisões técnicas do frontend
 
@@ -315,6 +315,17 @@ O serviço responde em `http://localhost:8081/actuator/health` com HTTP 200:
 Para compilar e rodar os testes: `./mvnw verify`. O Docker precisa estar em execução: os testes sobem um PostgreSQL próprio, num contêiner descartável, sem tocar no banco do Compose.
 
 No PowerShell, utilize `.\mvnw.cmd` no lugar de `./mvnw`. No Prompt de Comando, utilize `mvnw.cmd`.
+
+As rotas de leitura de produtos:
+
+- `GET /products`: a lista, em páginas de 20, com os parâmetros `search` (parte do nome ou do SKU), `category`, `active`, `sortColumn` (`SKU`, `NAME` ou `PRICE`), `direction` (`ASC` ou `DESC`) e `page`, a partir de 1;
+- `GET /products/{id}`: um produto, ou 404 quando ele não existe.
+
+Com o serviço rodando, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`.
+
+O código do serviço é organizado em camadas: `api` (entrada HTTP), `domain` (regras e acesso ao banco) e `core` (configuração e apoio técnico), mais `infrastructure` quando houver um adaptador técnico. Um teste de arquitetura confere as regras entre elas a cada build.
+
+O código Java segue o Spring Java Format: `./mvnw spring-javaformat:apply` formata os arquivos, e o build recusa código fora do formato.
 
 ### Sobre o nome
 
