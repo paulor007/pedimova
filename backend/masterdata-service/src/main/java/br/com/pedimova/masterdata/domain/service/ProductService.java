@@ -1,9 +1,9 @@
 package br.com.pedimova.masterdata.domain.service;
 
-import java.util.Optional;
 import java.util.UUID;
 
 import br.com.pedimova.masterdata.core.data.Paging;
+import br.com.pedimova.masterdata.domain.exception.ProductNotFoundException;
 import br.com.pedimova.masterdata.domain.filter.ProductFilter;
 import br.com.pedimova.masterdata.domain.filter.ProductSortColumn;
 import br.com.pedimova.masterdata.domain.model.Product;
@@ -31,8 +31,8 @@ public class ProductService {
 		this.productRepository = productRepository;
 	}
 
-	public Optional<Product> find(UUID id) {
-		return this.productRepository.findById(id);
+	public Product findOrFail(UUID id) {
+		return this.productRepository.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
 	}
 
 	// Count first, so that a page outside the list reads the nearest one.

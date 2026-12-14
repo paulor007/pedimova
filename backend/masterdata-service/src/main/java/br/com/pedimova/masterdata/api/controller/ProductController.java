@@ -15,13 +15,11 @@ import br.com.pedimova.masterdata.domain.service.ProductService;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The HTTP routes of products. Spring turns the parameters of the address into Java
@@ -58,9 +56,7 @@ class ProductController {
 
 	@GetMapping("/{id}")
 	ProductModel get(@PathVariable UUID id) {
-		return this.productService.find(id)
-			.map(this.productModelAssembler::toModel)
-			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "There is no product with id " + id));
+		return this.productModelAssembler.toModel(this.productService.findOrFail(id));
 	}
 
 }
