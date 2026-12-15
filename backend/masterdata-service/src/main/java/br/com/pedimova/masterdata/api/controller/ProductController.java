@@ -19,6 +19,7 @@ import jakarta.validation.Valid;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -72,8 +74,11 @@ class ProductController {
 	}
 
 	// 201 Created, with the address of the new product in Location and the
-	// product in the body, as the edit screen will show it.
+	// product in the body, as the edit screen will show it. @ResponseStatus
+	// repeats the 201 for springdoc, which does not read it from the code and
+	// would describe the route as 200.
 	@PostMapping
+	@ResponseStatus(HttpStatus.CREATED)
 	ResponseEntity<ProductModel> create(@RequestBody @Valid ProductInput input) {
 		Product product = this.productService.create(this.productInputDisassembler.toDomainObject(input));
 		URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
