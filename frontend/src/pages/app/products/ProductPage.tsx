@@ -254,6 +254,11 @@ function ProductEditor({ product, onOutdated, situation }: ProductEditorProps) {
           </h2>
           {editor.base && <SituationBadge active={editor.base.active} />}
         </div>
+        {!editor.base && (
+          <p className="text-sm text-fg-muted">
+            O produto novo começa com estoque zero.
+          </p>
+        )}
         {editor.base && (
           <p className="text-sm text-fg-muted">
             <span className="font-mono">{editor.base.sku}</span> · atualizado em{" "}
