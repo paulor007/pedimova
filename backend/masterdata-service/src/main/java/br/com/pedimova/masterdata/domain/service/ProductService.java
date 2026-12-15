@@ -72,6 +72,23 @@ public class ProductService {
 		return product;
 	}
 
+	// Products are deactivated, never deleted (RN17): the orders that have one
+	// keep it. Repeating either is harmless: a product already in that state
+	// is not written again, and keeps its version. The write goes now, as in
+	// the other changes, so that losing to another one at the same instant
+	// is refused inside the method.
+	@Transactional
+	public void activate(UUID id) {
+		findOrFail(id).activate();
+		this.productRepository.flush();
+	}
+
+	@Transactional
+	public void deactivate(UUID id) {
+		findOrFail(id).deactivate();
+		this.productRepository.flush();
+	}
+
 	// The database has the last word on a repeated SKU: two requests with the
 	// same SKU could both pass a check made before writing. Sending the change
 	// now, inside the method, turns the refusal into an answer.

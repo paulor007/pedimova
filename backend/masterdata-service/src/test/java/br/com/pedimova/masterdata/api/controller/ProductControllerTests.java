@@ -18,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -399,6 +400,70 @@ class ProductControllerTests {
 		assertThat(row(id)).containsEntry("name", "Grampeador").containsEntry("version", 0L);
 	}
 
+	// The product stays, inactive: the list and the edit screen still show it.
+	// The second request finds it inactive and changes nothing.
+	@Test
+	void deactivatesAProductWithoutDeletingIt() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(this.mvc.delete().uri("/products/{id}/active", id)).hasStatus(HttpStatus.NO_CONTENT)
+			.bodyText()
+			.isEmpty();
+		assertThat(this.mvc.delete().uri("/products/{id}/active", id)).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(row(id)).containsEntry("active", false).containsEntry("version", 1L);
+		assertThat(this.mvc.get().uri("/products/{id}", id)).hasStatusOk()
+			.hasHeader(HttpHeaders.ETAG, "\"1\"")
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "sku": "ESC-010", "name": "Grampeador", "active": false, "version": 1 }
+					""");
+		assertThat(this.mvc.get().uri("/products?active=false")).bodyJson()
+			.extractingPath("$.items[*].sku")
+			.asArray()
+			.containsExactly("ESC-010");
+	}
+
+	@Test
+	void activatesAProductAgain() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, false);
+
+		assertThat(this.mvc.put().uri("/products/{id}/active", id)).hasStatus(HttpStatus.NO_CONTENT)
+			.bodyText()
+			.isEmpty();
+		assertThat(this.mvc.put().uri("/products/{id}/active", id)).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(row(id)).containsEntry("active", true).containsEntry("version", 1L);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "PUT", "DELETE" })
+	void answersNotFoundForTheSituationOfAnUnknownProduct(String method) {
+		assertThat(this.mvc.method(HttpMethod.valueOf(method)).uri("/products/{id}/active", UUID.randomUUID()))
+			.hasStatus(HttpStatus.NOT_FOUND)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+	}
+
+	// RN17: a product is deactivated, never deleted, and no route deletes one.
+	@Test
+	void neverDeletesAProduct() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(this.mvc.delete().uri("/products/{id}", id)).hasStatus(HttpStatus.METHOD_NOT_ALLOWED)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(row(id)).containsEntry("active", true).containsEntry("version", 0L);
+	}
+
+	// Only the two routes above change the situation: the body of a change has
+	// no field for it, and an inactive product stays inactive.
+	@Test
+	void keepsTheSituationWhenTheDataChanges() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, false);
+
+		assertThat(putProduct(id, "\"0\"", product("ESC-010", "Grampeador de mesa"))).hasStatusOk()
+			.bodyJson()
+			.extractingPath("$.active")
+			.isEqualTo(false);
+	}
+
 	private UUID insert(String sku, String name, ProductCategory category, long priceCents, boolean active) {
 		return this.jdbc.sql("""
 				INSERT INTO product (sku, name, description, category, price_cents, minimum_stock, active)
@@ -443,7 +508,7 @@ class ProductControllerTests {
 
 	// What the table holds, read with SQL: a refused change leaves it as it was.
 	private Map<String, Object> row(UUID id) {
-		return this.jdbc.sql("SELECT sku, name, version FROM product WHERE id = :id")
+		return this.jdbc.sql("SELECT sku, name, active, version FROM product WHERE id = :id")
 			.param("id", id)
 			.query()
 			.singleRow();

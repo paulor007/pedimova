@@ -23,6 +23,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -104,6 +105,23 @@ class ProductController {
 		Product product = this.productService.update(id, EntityTags.versionIn(ifMatch),
 				this.productInputDisassembler.toDomainObject(input));
 		return withVersion(ResponseEntity.ok(), product);
+	}
+
+	// The situation of a product is a resource of its own: PUT puts the product
+	// in the active state, DELETE takes it out. 204, also for a product already
+	// in that state, and the product itself is never deleted (RN17). The
+	// answer has no ETag, since it is not about the product as a whole: the
+	// edit screen reads the product again for the new version.
+	@PutMapping("/{id}/active")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void activate(@PathVariable UUID id) {
+		this.productService.activate(id);
+	}
+
+	@DeleteMapping("/{id}/active")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void deactivate(@PathVariable UUID id) {
+		this.productService.deactivate(id);
 	}
 
 	private ResponseEntity<ProductModel> withVersion(ResponseEntity.BodyBuilder response, Product product) {
