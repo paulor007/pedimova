@@ -191,6 +191,10 @@ describe("the product list (T09)", () => {
     await userEvent.clear(box);
     await userEvent.type(box, "caf");
     await expect.poll(() => router.state.location.search).toBe("?busca=caf");
+    // As a person would, Back comes after the list shows the new search.
+    await expect
+      .element(table().getByRole("row").nth(1))
+      .toMatchTextContent(/Cafeteira/);
     await router.navigate(-1);
 
     await expect.element(box).toHaveValue("garrafa");
