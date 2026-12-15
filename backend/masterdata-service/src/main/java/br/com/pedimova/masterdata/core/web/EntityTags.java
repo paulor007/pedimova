@@ -32,7 +32,9 @@ public final class EntityTags {
 	/**
 	 * The version an If-Match header names. 428 when it names none: blank, or *, which
 	 * would let the change through over any version. 412 when it holds a tag that this
-	 * service never gives out, such as a weak one, since it cannot match any version.
+	 * service never gives out, such as a weak one, since it cannot match any version, and
+	 * when it holds more than one tag: RFC 9110 allows a list, but the contract of
+	 * Pedimova takes exactly one, the version the change was made over.
 	 */
 	public static long versionIn(String ifMatch) {
 		String tag = ifMatch.strip();

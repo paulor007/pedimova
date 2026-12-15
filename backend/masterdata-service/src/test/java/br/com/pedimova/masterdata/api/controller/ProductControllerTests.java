@@ -339,6 +339,22 @@ class ProductControllerTests {
 		assertThat(row(id)).containsEntry("name", "Grampeador").containsEntry("version", 0L);
 	}
 
+	// RFC 9110 lets If-Match hold a list of tags; the contract of Pedimova takes
+	// exactly one, the version read. A list is refused, in one line or in two,
+	// even with the current version in it.
+	@Test
+	void takesASingleVersion() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(putProduct(id, "\"0\", \"1\"", product("ESC-010", "Grampeador de mesa")))
+			.hasStatus(HttpStatus.PRECONDITION_FAILED)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(
+				putProduct(id, "\"0\"", product("ESC-010", "Grampeador de mesa")).header(HttpHeaders.IF_MATCH, "\"1\""))
+			.hasStatus(HttpStatus.PRECONDITION_FAILED);
+		assertThat(row(id)).containsEntry("name", "Grampeador").containsEntry("version", 0L);
+	}
+
 	@Test
 	void refusesTheSkuOfAnotherProduct() {
 		insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
