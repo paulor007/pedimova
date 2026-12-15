@@ -342,7 +342,7 @@ As rotas de clientes seguem as mesmas convenções:
 
 Um cliente nunca é excluído, só desativado: os pedidos dele continuam apontando para ele, e nenhuma rota o exclui.
 
-O tipo (`kind`) decide o documento. `PERSON` tem um CPF, com 11 números, e `COMPANY`, um CNPJ, com 12 letras maiúsculas ou números seguidos de 2 números, o que inclui o CNPJ alfanumérico. O documento vai sem pontuação (`52998224725`, e não `529.982.247-25`) e com dígitos verificadores válidos. A API e o banco conferem esses dígitos, e o banco garante que dois clientes nunca tenham o mesmo documento. Um documento fora dessas regras responde 400, com `#/document` e o código `ValidDocument`. Um documento repetido responde 409, com o código `Unique`, e a mensagem não repete o documento.
+O tipo (`kind`) decide o documento. `PERSON` tem um CPF, com 11 números, e `COMPANY`, um CNPJ, com 12 letras maiúsculas ou números seguidos de 2 números, o que inclui o CNPJ alfanumérico. O documento vai sem pontuação (`52998224725`, e não `529.982.247-25`) e com dígitos verificadores válidos. A API e o banco conferem esses dígitos, e o banco garante que dois clientes nunca tenham o mesmo documento. Um documento fora dessas regras responde 400, com `#/document` e o código `ValidDocument`. Um documento repetido responde 409, com o código `Unique`. Nem a mensagem nem o log do serviço repetem o documento.
 
 Os demais campos:
 

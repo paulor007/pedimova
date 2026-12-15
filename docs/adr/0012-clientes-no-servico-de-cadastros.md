@@ -23,6 +23,7 @@ A gravação de produtos (registro 0011) já resolveu a validação em duas barr
   - na API, `CustomerKind.acceptsDocument` é a regra e a anotação `@ValidDocument` a aplica ao corpo, que responde 400 com `#/document` e o código `ValidDocument`;
   - no banco, as funções `cpf_is_valid` e `cnpj_is_valid` sustentam a restrição `customer_document_valid`. Um número com todos os dígitos iguais é recusado nas duas.
 - **Documento único decidido pelo banco**, pela restrição `customer_document_unique`. A violação vira 409, com `#/document` e o código `Unique`, na criação e na alteração. A mensagem não repete o documento: ele é um dado pessoal, e quem o enviou sabe qual é.
+- **O log do serviço também não repete o documento.** O PostgreSQL descreve uma gravação recusada com os valores da linha (`Key (document)=(...) already exists`), e o driver colocava esse detalhe na mensagem que o Hibernate registra. Com `logServerErrorDetail=false`, o log guarda o erro e o nome da restrição, o que basta para achar a causa, sem os valores. A configuração vale para todas as tabelas do serviço.
 - **O e-mail é obrigatório, mas não único.** A especificação não pede unicidade. O formato é o do `@Email` do Bean Validation, somado ao da tabela: um único `@`, sem espaços. Com isso, nenhum e-mail aceito pela API é recusado pelo banco.
 - **Os demais campos seguem formatos fixos:**
   - o telefone tem só números, com o DDD (10 ou 11);
@@ -57,6 +58,7 @@ A gravação de produtos (registro 0011) já resolveu a validação em duas barr
   - duas alterações sobre a mesma versão, em que a segunda responde 409 e não 500, o que prova que o dialeto também vale aqui;
   - duas criações com o mesmo documento, em que só a restrição do banco decide.
 - Como nos produtos, depois de um documento repetido numa alteração, o Hibernate registra no log um aviso `25P02`, e a resposta continua 409.
+- Para investigar uma gravação recusada, o valor vem da requisição ou do banco, e não do log do serviço. O log do próprio PostgreSQL ainda registra o detalhe: ele é do servidor do banco, e a sua configuração é do ambiente.
 - Um CEP ou um telefone com pontuação é recusado. O frontend os formata enquanto a pessoa digita (`lib/masks.ts`) e precisa enviá-los só com números, como os tipos `Customer` e `Address` descrevem.
 - Continuam para a E1.6, antes da geração dos tipos do frontend, as mesmas pendências do registro 0011, agora também para os clientes:
   - os tipos de conteúdo e as respostas de erro na descrição OpenAPI;
