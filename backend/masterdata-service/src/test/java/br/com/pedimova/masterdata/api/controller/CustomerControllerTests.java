@@ -8,6 +8,7 @@ import java.util.UUID;
 import br.com.pedimova.masterdata.PostgresTestConfiguration;
 import br.com.pedimova.masterdata.domain.repository.CustomerRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
@@ -15,6 +16,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
@@ -37,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 @AutoConfigureMockMvc
 @Import(PostgresTestConfiguration.class)
 @Transactional
+@ExtendWith(OutputCaptureExtension.class)
 class CustomerControllerTests {
 
 	@Autowired
@@ -266,6 +270,17 @@ class CustomerControllerTests {
 					{ "errors": [ { "pointer": "#/document", "code": "Unique" } ] }
 					""");
 		assertThat(refused).bodyText().doesNotContain("52998224725");
+	}
+
+	// The log names the constraint that refused the write, but not the values
+	// of the row: PostgreSQL puts the document in the detail of its error,
+	// which the driver leaves out (logServerErrorDetail=false).
+	@Test
+	void leavesARepeatedDocumentOutOfTheLog(CapturedOutput output) {
+		insert("PERSON", "Maria da Silva", "52998224725", false);
+
+		assertThat(postCustomer(customer("PERSON", "Maria Souza", "52998224725"))).hasStatus(HttpStatus.CONFLICT);
+		assertThat(output).contains("customer_document_unique").doesNotContain("52998224725");
 	}
 
 	@Test
