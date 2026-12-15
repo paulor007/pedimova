@@ -2,14 +2,19 @@ package br.com.pedimova.masterdata.domain.service;
 
 import java.util.UUID;
 
+import br.com.pedimova.masterdata.core.data.DatabaseConstraints;
 import br.com.pedimova.masterdata.core.data.Paging;
 import br.com.pedimova.masterdata.domain.exception.CustomerNotFoundException;
+import br.com.pedimova.masterdata.domain.exception.DocumentInUseException;
+import br.com.pedimova.masterdata.domain.exception.OutdatedVersionException;
 import br.com.pedimova.masterdata.domain.filter.CustomerFilter;
 import br.com.pedimova.masterdata.domain.filter.CustomerSortColumn;
 import br.com.pedimova.masterdata.domain.model.Customer;
+import br.com.pedimova.masterdata.domain.model.CustomerData;
 import br.com.pedimova.masterdata.domain.repository.CustomerRepository;
 import br.com.pedimova.masterdata.domain.repository.CustomerSpecs;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -23,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class CustomerService {
+
+	private static final String DOCUMENT_UNIQUE = "customer_document_unique";
 
 	private final CustomerRepository customerRepository;
 
@@ -40,6 +47,41 @@ public class CustomerService {
 		Specification<Customer> specification = CustomerSpecs.usingFilter(filter);
 		long total = this.customerRepository.count(specification);
 		return this.customerRepository.findAll(specification, Paging.request(page, total, sortColumn.sort(direction)));
+	}
+
+	@Transactional
+	public Customer create(CustomerData data) {
+		Customer customer = this.customerRepository.save(new Customer(data));
+		flush();
+		return customer;
+	}
+
+	// The client says which version it read; a change over an older one is
+	// refused, and @Version refuses the second of two changes made at the
+	// same instant over the same version, as with products.
+	@Transactional
+	public Customer update(UUID id, long versionRead, CustomerData data) {
+		Customer customer = findOrFail(id);
+		if (customer.getVersion() != versionRead) {
+			throw new OutdatedVersionException(versionRead, customer.getVersion());
+		}
+		customer.update(data);
+		flush();
+		return customer;
+	}
+
+	// The database has the last word on a repeated document (RN17): two
+	// requests with the same one could both pass a check made before writing.
+	private void flush() {
+		try {
+			this.customerRepository.flush();
+		}
+		catch (DataIntegrityViolationException ex) {
+			if (DatabaseConstraints.violated(ex, DOCUMENT_UNIQUE)) {
+				throw new DocumentInUseException();
+			}
+			throw ex;
+		}
 	}
 
 }

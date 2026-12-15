@@ -54,6 +54,25 @@ class MasterdataServiceApplicationTests {
 			.containsKeys("/customers", "/customers/{id}");
 	}
 
+	@Test
+	void describesTheCreationOfACustomerAsCreated() {
+		assertThat(mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.paths['/customers'].post.responses")
+			.asMap()
+			.containsKey("201")
+			.doesNotContainKey("200");
+	}
+
+	// The edit screen has to send the version it read: the description says
+	// that the change of a customer needs If-Match.
+	@Test
+	void describesIfMatchAsRequiredToChangeACustomer() {
+		assertThat(mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.paths['/customers/{id}'].put.parameters[?(@.name == 'If-Match')].required")
+			.asArray()
+			.containsExactly(true);
+	}
+
 	// The frontend reads the status of each call from the description: the
 	// creation has to say 201, the status the route answers.
 	@Test

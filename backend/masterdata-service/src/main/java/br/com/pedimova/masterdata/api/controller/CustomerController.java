@@ -1,26 +1,38 @@
 package br.com.pedimova.masterdata.api.controller;
 
+import java.net.URI;
 import java.util.UUID;
 
+import br.com.pedimova.masterdata.api.assembler.CustomerInputDisassembler;
 import br.com.pedimova.masterdata.api.assembler.CustomerModelAssembler;
 import br.com.pedimova.masterdata.api.assembler.CustomerSummaryModelAssembler;
 import br.com.pedimova.masterdata.api.model.CustomerModel;
 import br.com.pedimova.masterdata.api.model.CustomerSummaryModel;
 import br.com.pedimova.masterdata.api.model.PageModel;
+import br.com.pedimova.masterdata.api.model.input.CustomerInput;
 import br.com.pedimova.masterdata.core.web.EntityTags;
 import br.com.pedimova.masterdata.domain.filter.CustomerFilter;
 import br.com.pedimova.masterdata.domain.filter.CustomerSortColumn;
 import br.com.pedimova.masterdata.domain.model.Customer;
 import br.com.pedimova.masterdata.domain.service.CustomerService;
+import jakarta.validation.Valid;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
  * The HTTP routes of customers, with the same conventions as those of products: pages of
@@ -36,11 +48,15 @@ class CustomerController {
 
 	private final CustomerSummaryModelAssembler customerSummaryModelAssembler;
 
+	private final CustomerInputDisassembler customerInputDisassembler;
+
 	CustomerController(CustomerService customerService, CustomerModelAssembler customerModelAssembler,
-			CustomerSummaryModelAssembler customerSummaryModelAssembler) {
+			CustomerSummaryModelAssembler customerSummaryModelAssembler,
+			CustomerInputDisassembler customerInputDisassembler) {
 		this.customerService = customerService;
 		this.customerModelAssembler = customerModelAssembler;
 		this.customerSummaryModelAssembler = customerSummaryModelAssembler;
+		this.customerInputDisassembler = customerInputDisassembler;
 	}
 
 	@GetMapping
@@ -58,6 +74,30 @@ class CustomerController {
 	@GetMapping("/{id}")
 	ResponseEntity<CustomerModel> get(@PathVariable UUID id) {
 		return withVersion(ResponseEntity.ok(), this.customerService.findOrFail(id));
+	}
+
+	// 201 Created, with the address of the new customer in Location, the
+	// version in the ETag and the customer in the body. @ResponseStatus
+	// repeats the 201 for springdoc, as in ProductController.
+	@PostMapping
+	@ResponseStatus(HttpStatus.CREATED)
+	ResponseEntity<CustomerModel> create(@RequestBody @Valid CustomerInput input) {
+		Customer customer = this.customerService.create(this.customerInputDisassembler.toDomainObject(input));
+		URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
+			.path("/{id}")
+			.buildAndExpand(customer.getId())
+			.toUri();
+		return withVersion(ResponseEntity.created(location), customer);
+	}
+
+	// A change over the version in If-Match: without it, 428; over a version
+	// someone changed since, 412; the fields follow the rules of the creation.
+	@PutMapping("/{id}")
+	ResponseEntity<CustomerModel> update(@PathVariable UUID id, @RequestBody @Valid CustomerInput input,
+			@RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
+		Customer customer = this.customerService.update(id, EntityTags.versionIn(ifMatch),
+				this.customerInputDisassembler.toDomainObject(input));
+		return withVersion(ResponseEntity.ok(), customer);
 	}
 
 	private ResponseEntity<CustomerModel> withVersion(ResponseEntity.BodyBuilder response, Customer customer) {

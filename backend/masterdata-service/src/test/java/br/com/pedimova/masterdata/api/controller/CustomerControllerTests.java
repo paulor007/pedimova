@@ -2,11 +2,15 @@ package br.com.pedimova.masterdata.api.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Map;
 import java.util.UUID;
 
 import br.com.pedimova.masterdata.PostgresTestConfiguration;
+import br.com.pedimova.masterdata.domain.repository.CustomerRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +22,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MockMvcTester.MockMvcRequestBuilder;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Transactional;
 
 /*
@@ -37,6 +43,9 @@ class CustomerControllerTests {
 
 	@Autowired
 	private JdbcClient jdbc;
+
+	@Autowired
+	private CustomerRepository repository;
 
 	@Test
 	void showsEveryFieldOfACustomer() {
@@ -205,6 +214,287 @@ class CustomerControllerTests {
 			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
 	}
 
+	// The spaces around the texts and a complement with nothing written are
+	// left out, as the entity stores them.
+	@Test
+	void createsACustomerAndAnswersWhereItIs() {
+		String body = customer("PERSON", " Maria da Silva ", "52998224725").replace("Apto 301", " ");
+
+		MvcTestResult created = postCustomer(body).exchange();
+
+		assertThat(created).hasStatus(HttpStatus.CREATED)
+			.hasHeader(HttpHeaders.ETAG, "\"0\"")
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "kind": "PERSON", "name": "Maria da Silva", "document": "52998224725",
+					  "address": { "postalCode": "30130010", "complement": null, "state": "MG" },
+					  "active": true, "version": 0 }
+					""");
+		String location = created.getResponse().getHeader(HttpHeaders.LOCATION);
+		assertThat(location).matches("http://localhost/customers/[0-9a-f-]{36}");
+		assertThat(this.mvc.get().uri(location)).hasStatusOk()
+			.bodyJson()
+			.extractingPath("$.document")
+			.isEqualTo("52998224725");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "11222333000181", "12ABC34501DE35" })
+	void createsACompanyWithANumericOrAlphanumericCnpj(String cnpj) {
+		assertThat(postCustomer(customer("COMPANY", "Comercial Horizonte Ltda", cnpj))).hasStatus(HttpStatus.CREATED)
+			.bodyJson()
+			.extractingPath("$.document")
+			.isEqualTo(cnpj);
+	}
+
+	// RN17: a document once. The message does not repeat it: it is personal
+	// data, and the client knows which one it sent. The table is not read
+	// afterwards: the refused INSERT ends the transaction of the test, which
+	// the request joined. CustomerConcurrencyTests reads it, with requests
+	// that commit.
+	@Test
+	void refusesARepeatedDocument() {
+		insert("PERSON", "Maria da Silva", "52998224725", false);
+
+		MvcTestResult refused = postCustomer(customer("PERSON", "Maria Souza", "52998224725")).exchange();
+
+		assertThat(refused).hasStatus(HttpStatus.CONFLICT)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "errors": [ { "pointer": "#/document", "code": "Unique" } ] }
+					""");
+		assertThat(refused).bodyText().doesNotContain("52998224725");
+	}
+
+	@Test
+	void listsEveryFieldLeftOut() {
+		assertThat(postCustomer("{}")).hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson()
+			.extractingPath("$.errors[*].pointer")
+			.asArray()
+			.containsExactly("#/address", "#/document", "#/email", "#/kind", "#/name", "#/phone");
+	}
+
+	// The fields of the address get a pointer of their own (RFC 6901).
+	@Test
+	void listsEveryFieldOfTheAddressLeftOut() {
+		String body = customer("PERSON", "Maria da Silva", "52998224725").replaceAll("(?s)\"address\": \\{.*?\\}",
+				"\"address\": {}");
+
+		assertThat(postCustomer(body)).hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson()
+			.extractingPath("$.errors[*].pointer")
+			.asArray()
+			.containsExactly("#/address/city", "#/address/district", "#/address/number", "#/address/postalCode",
+					"#/address/state", "#/address/street");
+	}
+
+	@Test
+	void checksTheFormatOfEachField() {
+		String body = customer("PERSON", "a".repeat(151), "52998224724").replace("maria@example.com", "maria")
+			.replace("31998765432", "(31) 99876-5432")
+			.replace("30130010", "30130-010")
+			.replace("Apto 301", "a".repeat(61));
+
+		assertThat(postCustomer(body)).hasStatus(HttpStatus.BAD_REQUEST).bodyJson().isLenientlyEqualTo("""
+				{ "errors": [
+				  { "pointer": "#/address/complement", "code": "Size" },
+				  { "pointer": "#/address/postalCode", "code": "Pattern" },
+				  { "pointer": "#/document", "code": "ValidDocument" },
+				  { "pointer": "#/email", "code": "Email" },
+				  { "pointer": "#/name", "code": "Size" },
+				  { "pointer": "#/phone", "code": "Pattern" } ] }
+				""");
+		assertThat(count()).isZero();
+	}
+
+	// A wrong check digit, the document of the other kind, punctuation and the
+	// letters of a CNPJ in lowercase: the document goes as it is stored.
+	@ParameterizedTest
+	@CsvSource({ "PERSON, 52998224724", "PERSON, 11111111111", "PERSON, 11222333000181", "PERSON, 529.982.247-25",
+			"COMPANY, 11222333000182", "COMPANY, 52998224725", "COMPANY, 11.222.333/0001-81",
+			"COMPANY, 12abc34501de35" })
+	void refusesADocumentThatIsNotOfTheKind(String kind, String document) {
+		assertThat(postCustomer(customer(kind, "Maria da Silva", document))).hasStatus(HttpStatus.BAD_REQUEST)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "errors": [ { "pointer": "#/document", "code": "ValidDocument" } ] }
+					""");
+	}
+
+	// Formats that Bean Validation alone would take, but the table would not:
+	// the API refuses them first, field by field.
+	@ParameterizedTest
+	@ValueSource(strings = { "\\\"maria silva\\\"@example.com", "maria silva@example.com" })
+	void refusesAnEmailTheTableWouldRefuse(String email) {
+		String body = customer("PERSON", "Maria da Silva", "52998224725").replace("maria@example.com", email);
+
+		assertThat(postCustomer(body)).hasStatus(HttpStatus.BAD_REQUEST).bodyJson().isLenientlyEqualTo("""
+				{ "errors": [ { "pointer": "#/email", "code": "Email" } ] }
+				""");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "\"kind\": \"PERSON\"", "\"state\": \"MG\"" })
+	void refusesAValueOutsideTheList(String field) {
+		String body = customer("PERSON", "Maria da Silva", "52998224725").replace(field,
+				field.replaceAll("\"[A-Z]+\"$", "\"XX\""));
+
+		assertThat(postCustomer(body)).hasStatus(HttpStatus.BAD_REQUEST)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(count()).isZero();
+	}
+
+	@Test
+	void updatesOverTheVersionRead() {
+		UUID id = insert("PERSON", "Maria da Silva", "52998224725", true);
+		String body = customer("PERSON", " Maria da Silva Souza ", "11144477735").replace("Belo Horizonte", "Contagem");
+
+		assertThat(putCustomer(id, "\"0\"", body)).hasStatusOk()
+			.hasHeader(HttpHeaders.ETAG, "\"1\"")
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "id": "%s", "name": "Maria da Silva Souza", "document": "11144477735",
+					  "email": "maria@example.com", "address": { "city": "Contagem", "complement": "Apto 301" },
+					  "active": true, "version": 1 }
+					""".formatted(id));
+		assertThat(row(id)).containsEntry("name", "Maria da Silva Souza")
+			.containsEntry("document", "11144477735")
+			.containsEntry("city", "Contagem")
+			.containsEntry("version", 1L);
+	}
+
+	// The document of a customer is its own: keeping it is no repetition.
+	@Test
+	void keepsTheDocumentOfTheSameCustomer() {
+		UUID id = insert("PERSON", "Maria da Silva", "52998224725", true);
+
+		assertThat(putCustomer(id, "\"0\"", customer("PERSON", "Maria Souza", "52998224725"))).hasStatusOk();
+	}
+
+	@Test
+	void refusesTheDocumentOfAnotherCustomer() {
+		insert("PERSON", "Maria da Silva", "52998224725", true);
+		UUID id = insert("PERSON", "Carla Mendes", "11144477735", true);
+
+		assertThat(putCustomer(id, "\"0\"", customer("PERSON", "Carla Mendes", "52998224725")))
+			.hasStatus(HttpStatus.CONFLICT)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "errors": [ { "pointer": "#/document", "code": "Unique" } ] }
+					""");
+	}
+
+	// A change of kind takes a document of the new kind.
+	@Test
+	void checksTheDocumentAgainstTheNewKind() {
+		UUID id = insert("PERSON", "Maria da Silva", "52998224725", true);
+
+		assertThat(putCustomer(id, "\"0\"", customer("COMPANY", "Maria da Silva", "52998224725")))
+			.hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "errors": [ { "pointer": "#/document", "code": "ValidDocument" } ] }
+					""");
+		assertThat(row(id)).containsEntry("kind", "PERSON").containsEntry("version", 0L);
+	}
+
+	@Test
+	void refusesToUpdateAnOldVersion() {
+		UUID id = insert("PERSON", "Maria da Silva", "52998224725", true);
+		assertThat(putCustomer(id, "\"0\"", customer("PERSON", "Maria Souza", "52998224725"))).hasStatusOk();
+
+		assertThat(putCustomer(id, "\"0\"", customer("PERSON", "Maria Lima", "52998224725")))
+			.hasStatus(HttpStatus.PRECONDITION_FAILED)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(row(id)).containsEntry("name", "Maria Souza").containsEntry("version", 1L);
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = "*")
+	void requiresTheVersionRead(String ifMatch) {
+		UUID id = insert("PERSON", "Maria da Silva", "52998224725", true);
+
+		assertThat(putCustomer(id, ifMatch, customer("PERSON", "Maria Souza", "52998224725")))
+			.hasStatus(HttpStatus.PRECONDITION_REQUIRED)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(row(id)).containsEntry("name", "Maria da Silva").containsEntry("version", 0L);
+	}
+
+	// A weak tag, what is not a tag of this service and a list of tags, even
+	// with the current version in it: If-Match takes exactly the version read.
+	@ParameterizedTest
+	@ValueSource(strings = { "W/\"0\"", "\"abc\"", "0", "\"0\", \"1\"" })
+	void refusesATagThatIsNotAVersion(String ifMatch) {
+		UUID id = insert("PERSON", "Maria da Silva", "52998224725", true);
+
+		assertThat(putCustomer(id, ifMatch, customer("PERSON", "Maria Souza", "52998224725")))
+			.hasStatus(HttpStatus.PRECONDITION_FAILED)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(row(id)).containsEntry("name", "Maria da Silva").containsEntry("version", 0L);
+	}
+
+	// Another request saved the customer between the read and the write of
+	// this one, both over version 0, as in ProductControllerTests.
+	// CustomerConcurrencyTests runs the same with two real transactions.
+	@Test
+	void answersConflictForAChangeMadeAtTheSameTime() {
+		UUID id = insert("PERSON", "Maria da Silva", "52998224725", true);
+		this.repository.findById(id).orElseThrow();
+		this.jdbc.sql("UPDATE customer SET name = 'Maria Souza', version = 1 WHERE id = :id").param("id", id).update();
+
+		assertThat(putCustomer(id, "\"0\"", customer("PERSON", "Maria Lima", "52998224725")))
+			.hasStatus(HttpStatus.CONFLICT)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(row(id)).containsEntry("name", "Maria Souza").containsEntry("version", 1L);
+	}
+
+	@Test
+	void keepsTheVersionWhenNothingChanges() {
+		UUID id = insert("PERSON", "Maria da Silva", "52998224725", true);
+		String body = customer("PERSON", "Maria da Silva", "52998224725");
+		assertThat(putCustomer(id, "\"0\"", body)).hasHeader(HttpHeaders.ETAG, "\"1\"");
+
+		assertThat(putCustomer(id, "\"1\"", body.replace("Centro", " Centro "))).hasStatusOk()
+			.hasHeader(HttpHeaders.ETAG, "\"1\"");
+		assertThat(row(id)).containsEntry("version", 1L);
+	}
+
+	@Test
+	void answersNotFoundForAChangeToAnUnknownCustomer() {
+		assertThat(putCustomer(UUID.randomUUID(), "\"0\"", customer("PERSON", "Maria da Silva", "52998224725")))
+			.hasStatus(HttpStatus.NOT_FOUND)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+	}
+
+	@Test
+	void checksTheFieldsOfAChange() {
+		UUID id = insert("PERSON", "Maria da Silva", "52998224725", true);
+
+		assertThat(putCustomer(id, "\"0\"", "{}")).hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson()
+			.extractingPath("$.errors[*].pointer")
+			.asArray()
+			.containsExactly("#/address", "#/document", "#/email", "#/kind", "#/name", "#/phone");
+		assertThat(row(id)).containsEntry("name", "Maria da Silva").containsEntry("version", 0L);
+	}
+
+	// Only the routes of the situation change it: the body of a change has no
+	// field for it, and an inactive customer stays inactive.
+	@Test
+	void keepsTheSituationWhenTheDataChanges() {
+		UUID id = insert("PERSON", "Maria da Silva", "52998224725", false);
+
+		assertThat(putCustomer(id, "\"0\"", customer("PERSON", "Maria Souza", "52998224725"))).hasStatusOk()
+			.bodyJson()
+			.extractingPath("$.active")
+			.isEqualTo(false);
+	}
+
 	// A customer with the address of every test; the kind, the name, the
 	// document and the situation vary.
 	private UUID insert(String kind, String name, String document, boolean active) {
@@ -239,6 +529,54 @@ class CustomerControllerTests {
 				     LATERAL (SELECT partial || document_check_digit(partial,
 				              ARRAY[11, 10, 9, 8, 7, 6, 5, 4, 3, 2]) AS cpf) AS c
 				""").param("count", count).update();
+	}
+
+	// The body of a create or of a change; the tests vary the kind, the name
+	// and the document.
+	private static String customer(String kind, String name, String document) {
+		return """
+				{
+				  "kind": "%s",
+				  "name": "%s",
+				  "document": "%s",
+				  "email": "maria@example.com",
+				  "phone": "31998765432",
+				  "address": {
+				    "postalCode": "30130010",
+				    "street": "Avenida Afonso Pena",
+				    "number": "1500",
+				    "complement": "Apto 301",
+				    "district": "Centro",
+				    "city": "Belo Horizonte",
+				    "state": "MG"
+				  }
+				}
+				""".formatted(kind, name, document);
+	}
+
+	private MockMvcRequestBuilder postCustomer(String body) {
+		return this.mvc.post().uri("/customers").contentType(MediaType.APPLICATION_JSON).content(body);
+	}
+
+	// A change over the version in ifMatch; null sends no If-Match at all.
+	private MockMvcRequestBuilder putCustomer(UUID id, String ifMatch, String body) {
+		MockMvcRequestBuilder request = this.mvc.put()
+			.uri("/customers/{id}", id)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(body);
+		return (ifMatch != null) ? request.header(HttpHeaders.IF_MATCH, ifMatch) : request;
+	}
+
+	// What the table holds, read with SQL: a refused change leaves it as it was.
+	private Map<String, Object> row(UUID id) {
+		return this.jdbc.sql("SELECT kind, name, document, city, active, version FROM customer WHERE id = :id")
+			.param("id", id)
+			.query()
+			.singleRow();
+	}
+
+	private long count() {
+		return this.jdbc.sql("SELECT count(*) FROM customer").query(Long.class).single();
 	}
 
 }

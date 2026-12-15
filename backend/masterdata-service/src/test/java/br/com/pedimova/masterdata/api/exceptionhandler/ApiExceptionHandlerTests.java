@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 
 import java.util.UUID;
 
+import br.com.pedimova.masterdata.api.assembler.CustomerInputDisassembler;
 import br.com.pedimova.masterdata.api.assembler.CustomerModelAssembler;
 import br.com.pedimova.masterdata.api.assembler.CustomerSummaryModelAssembler;
 import br.com.pedimova.masterdata.api.assembler.ProductInputDisassembler;
@@ -30,7 +31,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
  */
 @WebMvcTest
 @Import({ ProductModelAssembler.class, ProductSummaryModelAssembler.class, ProductInputDisassembler.class,
-		CustomerModelAssembler.class, CustomerSummaryModelAssembler.class })
+		CustomerModelAssembler.class, CustomerSummaryModelAssembler.class, CustomerInputDisassembler.class })
 class ApiExceptionHandlerTests {
 
 	@Autowired
