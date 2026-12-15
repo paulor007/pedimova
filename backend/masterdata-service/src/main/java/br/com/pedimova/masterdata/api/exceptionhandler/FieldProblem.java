@@ -8,7 +8,14 @@ package br.com.pedimova.masterdata.api.exceptionhandler;
 public record FieldProblem(String pointer, String code, String detail) {
 
 	static FieldProblem of(String field, String code, String detail) {
-		return new FieldProblem("#/" + field, code, detail);
+		return new FieldProblem(pointerTo(field), code, detail);
+	}
+
+	// Bean Validation names a nested field with dots and indexes, as in
+	// address.postalCode or items[0].sku; a JSON Pointer (RFC 6901) separates
+	// every step with a slash: #/address/postalCode, #/items/0/sku.
+	static String pointerTo(String field) {
+		return "#/" + field.replace("[", ".").replace("]", "").replace('.', '/');
 	}
 
 }

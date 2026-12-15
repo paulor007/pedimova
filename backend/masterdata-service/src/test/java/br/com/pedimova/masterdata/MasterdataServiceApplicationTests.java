@@ -45,6 +45,53 @@ class MasterdataServiceApplicationTests {
 			.containsKeys("/products", "/products/{id}");
 	}
 
+	@Test
+	void describesTheCustomerRoutes() {
+		assertThat(mvc.get().uri("/v3/api-docs")).hasStatusOk()
+			.bodyJson()
+			.extractingPath("$.paths")
+			.asMap()
+			.containsKeys("/customers", "/customers/{id}");
+	}
+
+	@Test
+	void describesTheCreationOfACustomerAsCreated() {
+		assertThat(mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.paths['/customers'].post.responses")
+			.asMap()
+			.containsKey("201")
+			.doesNotContainKey("200");
+	}
+
+	// The situation of a customer, as that of a product: both routes answer
+	// 204 with no body, and no route deletes the customer itself.
+	@Test
+	void describesTheSituationOfACustomer() {
+		assertThat(mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.paths['/customers/{id}/active']")
+			.asMap()
+			.containsOnlyKeys("put", "delete");
+		assertThat(mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.paths['/customers/{id}/active'].delete.responses")
+			.asMap()
+			.containsKey("204")
+			.doesNotContainKey("200");
+		assertThat(mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.paths['/customers/{id}']")
+			.asMap()
+			.doesNotContainKey("delete");
+	}
+
+	// The edit screen has to send the version it read: the description says
+	// that the change of a customer needs If-Match.
+	@Test
+	void describesIfMatchAsRequiredToChangeACustomer() {
+		assertThat(mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.paths['/customers/{id}'].put.parameters[?(@.name == 'If-Match')].required")
+			.asArray()
+			.containsExactly(true);
+	}
+
 	// The frontend reads the status of each call from the description: the
 	// creation has to say 201, the status the route answers.
 	@Test

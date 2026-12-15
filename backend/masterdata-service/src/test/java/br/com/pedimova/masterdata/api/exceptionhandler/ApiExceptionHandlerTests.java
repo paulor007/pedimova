@@ -6,9 +6,13 @@ import static org.mockito.BDDMockito.given;
 
 import java.util.UUID;
 
+import br.com.pedimova.masterdata.api.assembler.CustomerInputDisassembler;
+import br.com.pedimova.masterdata.api.assembler.CustomerModelAssembler;
+import br.com.pedimova.masterdata.api.assembler.CustomerSummaryModelAssembler;
 import br.com.pedimova.masterdata.api.assembler.ProductInputDisassembler;
 import br.com.pedimova.masterdata.api.assembler.ProductModelAssembler;
 import br.com.pedimova.masterdata.api.assembler.ProductSummaryModelAssembler;
+import br.com.pedimova.masterdata.domain.service.CustomerService;
 import br.com.pedimova.masterdata.domain.service.ProductService;
 import org.junit.jupiter.api.Test;
 
@@ -22,11 +26,12 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /*
  * The web layer alone (@WebMvcTest): controllers, this handler and JSON,
- * with no database. The service is a stand-in made by Mockito and told to
- * fail in a way the handler does not know.
+ * with no database. The services are stand-ins made by Mockito, and the one
+ * of products is told to fail in a way the handler does not know.
  */
 @WebMvcTest
-@Import({ ProductModelAssembler.class, ProductSummaryModelAssembler.class, ProductInputDisassembler.class })
+@Import({ ProductModelAssembler.class, ProductSummaryModelAssembler.class, ProductInputDisassembler.class,
+		CustomerModelAssembler.class, CustomerSummaryModelAssembler.class, CustomerInputDisassembler.class })
 class ApiExceptionHandlerTests {
 
 	@Autowired
@@ -34,6 +39,9 @@ class ApiExceptionHandlerTests {
 
 	@MockitoBean
 	private ProductService productService;
+
+	@MockitoBean
+	private CustomerService customerService;
 
 	@Test
 	void hidesTheCauseOfAnUnexpectedError() {

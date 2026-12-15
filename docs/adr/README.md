@@ -17,6 +17,7 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0009](0009-contrato-http-do-servico-de-cadastros.md)    | Contrato HTTP do serviço de cadastros                                          | Aceita   |
 | [0010](0010-formatacao-do-codigo-java.md)                | Formatação do código Java                                                      | Aceita   |
 | [0011](0011-gravacao-no-servico-de-cadastros.md)         | Gravação no serviço de cadastros: validação, concorrência e desativação        | Aceita   |
+| [0012](0012-clientes-no-servico-de-cadastros.md)         | Clientes no serviço de cadastros: documento, endereço e busca                  | Aceita   |
 
 ## Modelo
 
