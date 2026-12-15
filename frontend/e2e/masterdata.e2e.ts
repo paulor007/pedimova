@@ -569,6 +569,29 @@ for (const browserName of CHOSEN) {
       await page.context().close();
     });
 
+    it("cabe na largura da tela, sem rolagem lateral", async () => {
+      for (const width of [1024, 1280, 1440]) {
+        const page = await newPage(width);
+        await signIn(page, "Administrador");
+        for (const list of ["clientes", "produtos"]) {
+          await page.goto(`${APP_URL}/app/${list}`);
+          await page.getByText(/^Mostrando /).waitFor();
+          // A string, since this file has no types of the page (DOM).
+          const overflow = await page.evaluate<number>(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+          );
+          assert.equal(overflow, 0, `${list} em ${width}px rola ${overflow}px`);
+          // The main action stays on the screen.
+          const action = page.getByRole("link", {
+            name: list === "clientes" ? "Novo cliente" : "Novo produto",
+          });
+          const box = await action.boundingBox();
+          assert.ok(box && box.x + box.width <= width, `${list} em ${width}px`);
+        }
+        await page.context().close();
+      }
+    });
+
     it("mostra a lista em cartões num celular", async () => {
       const page = await newPage(390);
       await signIn(page, "Atendente");
