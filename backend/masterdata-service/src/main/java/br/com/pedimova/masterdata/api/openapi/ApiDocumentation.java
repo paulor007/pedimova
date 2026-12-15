@@ -1,5 +1,6 @@
 package br.com.pedimova.masterdata.api.openapi;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -7,6 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import br.com.pedimova.masterdata.api.model.input.AddressInput;
+import br.com.pedimova.masterdata.api.model.input.CustomerInput;
+import br.com.pedimova.masterdata.api.model.input.ProductInput;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem.HttpMethod;
@@ -19,6 +23,7 @@ import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
+import jakarta.validation.constraints.NotBlank;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 
 import org.springframework.context.annotation.Bean;
@@ -53,6 +58,10 @@ class ApiDocumentation {
 			+ "number made of one repeated digit is refused. A document out of this rule answers 400 with the rule "
 			+ "ValidDocument; a document of another customer answers 409 with the rule Unique.";
 
+	// The bodies a client sends, with the classes that hold their rules.
+	private static final Map<String, Class<?>> INPUTS = Map.of("ProductInput", ProductInput.class, "CustomerInput",
+			CustomerInput.class, "AddressInput", AddressInput.class);
+
 	static final String DOCUMENT_PATTERN = "^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})$";
 
 	@Bean
@@ -83,6 +92,8 @@ class ApiDocumentation {
 			describeDocument(schemas.get("CustomerInput"));
 			describeDocument(schemas.get("CustomerModel"));
 			describeDocument(schemas.get("CustomerSummaryModel"));
+			INPUTS.forEach((name, type) -> refuseBlank(schemas.get(name), type));
+			schemas.values().forEach(ApiDocumentation::anchorPatterns);
 		};
 	}
 
@@ -189,6 +200,34 @@ class ApiDocumentation {
 			.description("A field of a request that a rule refused")
 			.properties(properties)
 			.required(List.of("pointer", "code", "detail"));
+	}
+
+	// @NotBlank refuses an empty value, but springdoc writes the minLength of
+	// @Size, 0, over the 1 it reads from @NotBlank.
+	private static void refuseBlank(Schema<?> schema, Class<?> type) {
+		if (schema == null || schema.getProperties() == null) {
+			return;
+		}
+		for (Field field : type.getDeclaredFields()) {
+			Schema<?> property = schema.getProperties().get(field.getName());
+			if (property != null && field.isAnnotationPresent(NotBlank.class)) {
+				property.setMinLength(1);
+			}
+		}
+	}
+
+	// Bean Validation matches @Pattern against the whole value, but a pattern
+	// of JSON Schema matches any part of it unless it is anchored.
+	private static void anchorPatterns(Schema<?> schema) {
+		if (schema.getProperties() == null) {
+			return;
+		}
+		schema.getProperties().values().forEach((property) -> {
+			String pattern = property.getPattern();
+			if (pattern != null && !(pattern.startsWith("^") && pattern.endsWith("$"))) {
+				property.setPattern("^(" + pattern + ")$");
+			}
+		});
 	}
 
 	private static void allowNull(Schema<?> schema, String property) {

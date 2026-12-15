@@ -124,6 +124,33 @@ class ApiDocumentationTests {
 		assertThat(document).doesNotMatch(ApiDocumentation.DOCUMENT_PATTERN);
 	}
 
+	// The limits of each field are those the API checks: a field that may not
+	// be blank has at least one character, and a pattern covers the whole value.
+	@Test
+	void describesTheLimitsOfEachFieldAsTheApiChecksThem() {
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.ProductInput.properties")
+			.isEqualTo(Map.of("sku",
+					Map.of("type", "string", "maxLength", 32, "minLength", 0, "pattern", "^([A-Z0-9]+(-[A-Z0-9]+)*)$"),
+					"name", Map.of("type", "string", "maxLength", 120, "minLength", 1), "description",
+					Map.of("type", "string", "maxLength", 2000, "minLength", 0), "category",
+					Map.of("type", "string", "enum", java.util.List.of("KITCHEN", "OFFICE", "CLEANING", "APPLIANCES")),
+					"priceCents", Map.of("type", "integer", "format", "int64", "minimum", 0), "minimumStock",
+					Map.of("type", "integer", "format", "int32", "minimum", 0)));
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.AddressInput.properties.postalCode.pattern")
+			.isEqualTo("^([0-9]{8})$");
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.CustomerInput.properties.phone.pattern")
+			.isEqualTo("^([0-9]{10,11})$");
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.AddressInput.properties.complement.minLength")
+			.isEqualTo(0);
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.AddressInput.properties.street.minLength")
+			.isEqualTo(1);
+	}
+
 	// Every field of an answer is always there, so the generated types make
 	// none of them optional; the complement of an address may be null.
 	@Test

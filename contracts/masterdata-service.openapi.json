@@ -5,7 +5,7 @@
         "properties" : {
           "city" : {
             "maxLength" : 80,
-            "minLength" : 0,
+            "minLength" : 1,
             "type" : "string"
           },
           "complement" : {
@@ -18,16 +18,16 @@
           },
           "district" : {
             "maxLength" : 80,
-            "minLength" : 0,
+            "minLength" : 1,
             "type" : "string"
           },
           "number" : {
             "maxLength" : 20,
-            "minLength" : 0,
+            "minLength" : 1,
             "type" : "string"
           },
           "postalCode" : {
-            "pattern" : "[0-9]{8}",
+            "pattern" : "^([0-9]{8})$",
             "type" : "string"
           },
           "state" : {
@@ -64,7 +64,7 @@
           },
           "street" : {
             "maxLength" : 120,
-            "minLength" : 0,
+            "minLength" : 1,
             "type" : "string"
           }
         },
@@ -159,7 +159,7 @@
           "email" : {
             "format" : "email",
             "maxLength" : 254,
-            "minLength" : 0,
+            "minLength" : 1,
             "type" : "string"
           },
           "kind" : {
@@ -171,11 +171,11 @@
           },
           "name" : {
             "maxLength" : 150,
-            "minLength" : 0,
+            "minLength" : 1,
             "type" : "string"
           },
           "phone" : {
-            "pattern" : "[0-9]{10,11}",
+            "pattern" : "^([0-9]{10,11})$",
             "type" : "string"
           }
         },
@@ -451,7 +451,7 @@
           },
           "name" : {
             "maxLength" : 120,
-            "minLength" : 0,
+            "minLength" : 1,
             "type" : "string"
           },
           "priceCents" : {
@@ -462,7 +462,7 @@
           "sku" : {
             "maxLength" : 32,
             "minLength" : 0,
-            "pattern" : "[A-Z0-9]+(-[A-Z0-9]+)*",
+            "pattern" : "^([A-Z0-9]+(-[A-Z0-9]+)*)$",
             "type" : "string"
           }
         },
