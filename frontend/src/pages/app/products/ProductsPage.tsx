@@ -273,7 +273,7 @@ export function ProductsPage() {
         )}
       </div>
 
-      <Card className="grid gap-5">
+      <Card className="grid min-w-0 gap-5">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-48 flex-1 lg:max-w-sm">
             <TextField
@@ -328,7 +328,7 @@ export function ProductsPage() {
           )}
         </div>
 
-        <div aria-busy={list.status === "loading"}>
+        <div aria-busy={list.status === "loading"} className="min-w-0">
           {list.status === "loading" && <ListSkeleton />}
 
           {list.status === "error" && (
