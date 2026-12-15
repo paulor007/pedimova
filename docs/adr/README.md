@@ -16,6 +16,7 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0008](0008-acesso-a-dados-com-spring-data-jpa.md)       | Acesso a dados com Spring Data JPA                                             | Aceita   |
 | [0009](0009-contrato-http-do-servico-de-cadastros.md)    | Contrato HTTP do serviço de cadastros                                          | Aceita   |
 | [0010](0010-formatacao-do-codigo-java.md)                | Formatação do código Java                                                      | Aceita   |
+| [0011](0011-gravacao-no-servico-de-cadastros.md)         | Gravação no serviço de cadastros: validação, concorrência e desativação        | Aceita   |
 
 ## Modelo
 
