@@ -23,7 +23,11 @@ export type RecordEditorConfig<
   order: readonly Field[];
   validate: (fields: Fields) => Partial<Record<Field, string>>;
   differentFields: (one: Fields, other: Fields) => Field[];
-  errorsFromApi: (problems: readonly FieldProblem[]) => Readonly<{
+  /** The errors of the API placed in the fields, for the fields sent */
+  errorsFromApi: (
+    problems: readonly FieldProblem[],
+    sent: Fields,
+  ) => Readonly<{
     errors: Partial<Record<Field, string>>;
     unplaced: boolean;
   }>;
@@ -179,7 +183,7 @@ export function useRecordEditor<
     }
     switch (error.kind) {
       case "INVALID": {
-        const placed = config.errorsFromApi(error.fields);
+        const placed = config.errorsFromApi(error.fields, fields);
         setApiErrors(placed.errors);
         setSubmitted(true);
         const first = config.order.find((field) => placed.errors[field]);

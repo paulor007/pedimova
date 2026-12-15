@@ -1,6 +1,7 @@
 import type { Customer, CustomerKind } from "../domain/customer";
 import type { CustomerId } from "../domain/ids";
 import type { Page } from "../lib/pagination";
+import { masterdataInputRules } from "./masterdataApi";
 import type { OrderSummary } from "./orderService";
 import type { CallOptions, ListQuery } from "./serviceCall";
 
@@ -45,6 +46,14 @@ export type CustomerDetail = Readonly<{
   /** What the paid orders add up to, or null with the orders */
   totalBoughtCents: number | null;
 }>;
+
+/**
+ * The limits of each field of a customer and of its address, as the API
+ * checks them, read from its contract: the form helps to fill within them,
+ * and the API decides.
+ */
+export const CUSTOMER_FIELD_RULES = masterdataInputRules.CustomerInput;
+export const ADDRESS_FIELD_RULES = masterdataInputRules.AddressInput;
 
 /** What T08 sends to create or change a customer. */
 export type CustomerDraft = Readonly<

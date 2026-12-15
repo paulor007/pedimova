@@ -9,6 +9,11 @@ import { PublicLayout } from "./layouts/PublicLayout";
 import { AppErrorPage } from "./pages/app/AppErrorPage";
 import { AppNotFoundPage } from "./pages/app/AppNotFoundPage";
 import { DashboardPage } from "./pages/app/DashboardPage";
+import {
+  CustomerPage,
+  NewCustomerPage,
+} from "./pages/app/customers/CustomerPage";
+import { CustomersPage } from "./pages/app/customers/CustomersPage";
 import { NewProductPage, ProductPage } from "./pages/app/products/ProductPage";
 import { ProductsPage } from "./pages/app/products/ProductsPage";
 import { UpcomingModulePage } from "./pages/app/UpcomingModulePage";
@@ -114,8 +119,18 @@ export const routes: RouteObject[] = [
           },
           {
             path: "clientes",
-            Component: UpcomingModulePage,
+            Component: CustomersPage,
             ...moduleScreen("customers"),
+          },
+          {
+            path: "clientes/novo",
+            Component: NewCustomerPage,
+            ...recordScreen("customers", "Novo cliente", "customers:manage"),
+          },
+          {
+            path: "clientes/:id",
+            Component: CustomerPage,
+            ...recordScreen("customers", "Cliente"),
           },
           {
             path: "produtos",

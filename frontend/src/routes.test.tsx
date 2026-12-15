@@ -7,6 +7,7 @@ import { ToastProvider } from "./components/ui/toast/ToastProvider";
 import type { ProductId } from "./domain/ids";
 import type { UserProfile } from "./domain/userProfile";
 import { servicesWith } from "./pages/app/records/screenHarness";
+import type { CustomerService } from "./services/customerService";
 import type { ProductService } from "./services/productService";
 import { ServicesContext } from "./services/servicesContext";
 import { endDemoSession, startDemoSession } from "./session/demoSession";
@@ -50,12 +51,37 @@ function someProducts(): ProductService {
   };
 }
 
+/** Customers that answer an empty list. */
+function someCustomers(): CustomerService {
+  const never = () => Promise.reject(new Error("not in this test"));
+  return {
+    list: vi.fn(async () => ({
+      items: [],
+      page: 1,
+      pageCount: 1,
+      first: 0,
+      last: 0,
+      total: 0,
+    })),
+    get: vi.fn(async () => null),
+    create: never,
+    update: never,
+    activate: never,
+    deactivate: never,
+  };
+}
+
 /** The routes of the application, opened at the address, in a session. */
 async function openApp(path: string, profile: UserProfile) {
   startDemoSession(profile);
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   await render(
-    <ServicesContext value={servicesWith({ products: someProducts() })}>
+    <ServicesContext
+      value={servicesWith({
+        products: someProducts(),
+        customers: someCustomers(),
+      })}
+    >
       <ToastProvider>
         <RouterProvider router={router} />
       </ToastProvider>
@@ -113,4 +139,64 @@ describe("the routes of products", () => {
       expect(page.getByRole("form").elements()).toEqual([]);
     },
   );
+});
+
+describe("the routes of customers", () => {
+  it.each<UserProfile>(["ADMIN", "ATTENDANT", "FINANCE"])(
+    "list the customers to %s",
+    async (profile) => {
+      await openApp("/app/clientes", profile);
+
+      await expect
+        .element(page.getByRole("heading", { level: 1, name: "Clientes" }))
+        .toBeVisible();
+      await expect
+        .element(page.getByText("Nenhum cliente cadastrado ainda"))
+        .toBeVisible();
+    },
+  );
+
+  it("refuse the customers to STOCK_CLERK", async () => {
+    await openApp("/app/clientes", "STOCK_CLERK");
+
+    await expect
+      .element(page.getByText("Seu perfil não tem acesso a esta área"))
+      .toBeVisible();
+  });
+
+  it.each<UserProfile>(["ADMIN", "ATTENDANT"])(
+    "open the form of a new customer to %s",
+    async (profile) => {
+      await openApp("/app/clientes/novo", profile);
+
+      await expect
+        .element(page.getByRole("heading", { level: 1, name: "Novo cliente" }))
+        .toBeVisible();
+      await expect
+        .element(page.getByRole("form", { name: "Novo cliente" }))
+        .toBeVisible();
+    },
+  );
+
+  it("refuse the form of a new customer to FINANCE", async () => {
+    await openApp("/app/clientes/novo", "FINANCE");
+
+    await expect
+      .element(page.getByText("Seu perfil não tem acesso a esta área"))
+      .toBeVisible();
+  });
+
+  it("open a customer at its own address, titled Cliente", async () => {
+    await openApp(
+      "/app/clientes/0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f0101",
+      "FINANCE",
+    );
+
+    await expect
+      .element(page.getByRole("heading", { level: 1, name: "Cliente" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByText("Não encontramos este cliente"))
+      .toBeVisible();
+  });
 });

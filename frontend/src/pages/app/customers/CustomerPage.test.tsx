@@ -1,0 +1,537 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+import type { Customer } from "../../../domain/customer";
+import type { CustomerId, OrderId } from "../../../domain/ids";
+import type { UserProfile } from "../../../domain/userProfile";
+import type {
+  CustomerDetail,
+  CustomerDraft,
+  CustomerService,
+} from "../../../services/customerService";
+import { ServiceError } from "../../../services/serviceCall";
+import { deferred, renderScreen } from "../records/screenHarness";
+import { CustomerPage, NewCustomerPage } from "./CustomerPage";
+
+const ANA_ID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f0101" as CustomerId;
+
+/** Fictitious data: the documents only have valid check digits. */
+const ANA: Customer = {
+  id: ANA_ID,
+  kind: "PERSON",
+  name: "Ana Souza",
+  document: "52998224725",
+  email: "ana.souza@exemplo.com.br",
+  phone: "31987654321",
+  address: {
+    postalCode: "30140071",
+    street: "Rua dos Exemplos",
+    number: "120",
+    complement: null,
+    district: "Centro",
+    city: "Belo Horizonte",
+    state: "MG",
+  },
+  active: true,
+  createdAt: "2026-11-02T13:00:00Z",
+  updatedAt: "2026-11-02T13:00:00Z",
+  version: 2,
+};
+
+/** What the API of customers answers: no orders, which come in E4. */
+function detailOf(customer: Customer): CustomerDetail {
+  return { customer, orders: null, totalBoughtCents: null };
+}
+
+/**
+ * A substitute of the contract that behaves as the API does: versions,
+ * a document only one customer has, and a conflict for a change over an
+ * old version. Someone else can change a customer in the middle of a test.
+ */
+function customersApi(initial: readonly Customer[] = [ANA]) {
+  const saved = new Map(initial.map((customer) => [customer.id, customer]));
+  let next = 200;
+
+  function taken(document: string, except?: CustomerId) {
+    return [...saved.values()].some(
+      (customer) => customer.document === document && customer.id !== except,
+    );
+  }
+
+  function documentTaken() {
+    return new ServiceError("INVALID", "Confira os campos destacados.", {
+      fields: [{ field: "document", rule: "Unique" }],
+    });
+  }
+
+  function change(id: CustomerId, changes: Partial<Customer>) {
+    const current = saved.get(id);
+    if (!current) throw new Error(`No customer ${id}`);
+    const changed: Customer = {
+      ...current,
+      ...changes,
+      version: current.version + 1,
+      updatedAt: "2026-12-15T15:30:00Z",
+    };
+    saved.set(id, changed);
+    return changed;
+  }
+
+  const service = {
+    list: vi.fn<CustomerService["list"]>(() =>
+      Promise.reject(new Error("not in this test")),
+    ),
+    get: vi.fn<CustomerService["get"]>(async (id) => {
+      const customer = saved.get(id);
+      return customer ? detailOf(customer) : null;
+    }),
+    create: vi.fn<CustomerService["create"]>(async (draft) => {
+      if (taken(draft.document)) throw documentTaken();
+      const id =
+        `0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f${String(next++).padStart(4, "0")}` as CustomerId;
+      const customer: Customer = {
+        id,
+        ...draft,
+        active: true,
+        createdAt: "2026-12-15T15:00:00Z",
+        updatedAt: "2026-12-15T15:00:00Z",
+        version: 0,
+      };
+      saved.set(id, customer);
+      return customer;
+    }),
+    update: vi.fn<CustomerService["update"]>(async ({ id, version }, draft) => {
+      const current = saved.get(id);
+      if (!current) {
+        throw new ServiceError("NOT_FOUND", "Este cliente não existe mais.");
+      }
+      if (current.version !== version) {
+        throw new ServiceError(
+          "OUTDATED",
+          "Este cliente mudou depois que você o abriu. Confira a versão atual antes de salvar.",
+        );
+      }
+      if (taken(draft.document, id)) throw documentTaken();
+      return change(id, draft);
+    }),
+    activate: vi.fn<CustomerService["activate"]>(async (id) => {
+      change(id, { active: true });
+    }),
+    deactivate: vi.fn<CustomerService["deactivate"]>(async (id) => {
+      change(id, { active: false });
+    }),
+  } satisfies CustomerService;
+
+  return { service, saved, changeBySomeoneElse: change };
+}
+
+async function openCustomer(
+  customers: CustomerService,
+  path: string,
+  profile: UserProfile = "ATTENDANT",
+) {
+  return renderScreen({
+    path,
+    profile,
+    services: { customers },
+    routes: [
+      { path: "clientes", element: <h1>Lista de clientes</h1> },
+      { path: "clientes/novo", Component: NewCustomerPage },
+      { path: "clientes/:id", Component: CustomerPage },
+      { path: "pedidos/:id", element: <h1>Um pedido</h1> },
+    ],
+  });
+}
+
+const field = (name: string) => page.getByRole("textbox", { name });
+const select = (name: string) => page.getByRole("combobox", { name });
+const save = () => page.getByRole("button", { name: "Salvar cliente" });
+
+async function fillNewCompany() {
+  await userEvent.selectOptions(select("Tipo de cliente"), "Pessoa jurídica");
+  await userEvent.type(field("Razão social"), "Papelaria Modelo Ltda");
+  await userEvent.type(field("CNPJ"), "12abc34501de35");
+  await userEvent.type(field("E-mail"), "compras@exemplo.com.br");
+  await userEvent.type(field("Telefone"), "3133334444");
+  await userEvent.type(field("CEP"), "30140071");
+  await userEvent.type(field("Rua"), "Avenida dos Exemplos");
+  await userEvent.type(field("Número"), "S/N");
+  await userEvent.type(field("Complemento"), "Loja 2");
+  await userEvent.type(field("Bairro"), "Funcionários");
+  await userEvent.type(field("Cidade"), "Belo Horizonte");
+  await userEvent.selectOptions(select("UF"), "MG");
+}
+
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+});
+
+describe("a new customer (T08)", () => {
+  it("is saved without punctuation, announced and opened", async () => {
+    const api = customersApi();
+    const { router } = await openCustomer(api.service, "/app/clientes/novo");
+
+    await fillNewCompany();
+    await expect.element(field("CNPJ")).toHaveValue("12.ABC.345/01DE-35");
+    await expect.element(field("Telefone")).toHaveValue("(31) 3333-4444");
+    await expect.element(field("CEP")).toHaveValue("30140-071");
+    await userEvent.click(save());
+
+    await expect
+      .element(page.getByText("Cliente Papelaria Modelo Ltda cadastrado."))
+      .toBeVisible();
+    expect(api.service.create.mock.calls[0][0]).toEqual({
+      kind: "COMPANY",
+      name: "Papelaria Modelo Ltda",
+      document: "12ABC34501DE35",
+      email: "compras@exemplo.com.br",
+      phone: "3133334444",
+      address: {
+        postalCode: "30140071",
+        street: "Avenida dos Exemplos",
+        number: "S/N",
+        complement: "Loja 2",
+        district: "Funcionários",
+        city: "Belo Horizonte",
+        state: "MG",
+      },
+    } satisfies CustomerDraft);
+    await expect
+      .element(page.getByRole("heading", { name: "Papelaria Modelo Ltda" }))
+      .toBeVisible();
+    expect(router.state.location.pathname).toMatch(/^\/app\/clientes\/0190/);
+    expect(router.state.historyAction).toBe("REPLACE");
+  });
+
+  it("swaps the labels of name and document with the kind", async () => {
+    await openCustomer(customersApi().service, "/app/clientes/novo");
+
+    await expect.element(field("Nome")).toBeVisible();
+    await userEvent.type(field("CPF"), "52998224725");
+    await userEvent.selectOptions(select("Tipo de cliente"), "Pessoa jurídica");
+
+    await expect.element(field("Razão social")).toBeVisible();
+    // The digits stay, with the punctuation of a CNPJ.
+    await expect.element(field("CNPJ")).toHaveValue("52.998.224/725");
+    expect(page.getByRole("textbox", { name: "CPF" }).elements()).toEqual([]);
+  });
+
+  it("says at each field what is missing, and focuses the first", async () => {
+    const api = customersApi();
+    await openCustomer(api.service, "/app/clientes/novo");
+
+    await userEvent.click(save());
+
+    await expect
+      .element(field("Nome"))
+      .toHaveAccessibleDescription(/Informe o nome\./);
+    await expect.element(field("Nome")).toHaveFocus();
+    await expect
+      .element(field("CPF"))
+      .toHaveAccessibleDescription(/Informe o CPF\./);
+    await expect
+      .element(field("E-mail"))
+      .toHaveAccessibleDescription(/Informe o e-mail, que recebe os avisos/);
+    await expect
+      .element(field("CEP"))
+      .toHaveAccessibleDescription(/Informe o CEP\./);
+    await expect
+      .element(select("UF"))
+      .toHaveAccessibleDescription(/Escolha a UF\./);
+    expect(api.service.create).not.toHaveBeenCalled();
+  });
+
+  it("checks the check digits of the CPF when the person leaves it", async () => {
+    await openCustomer(customersApi().service, "/app/clientes/novo");
+
+    await userEvent.type(field("CPF"), "52998224726");
+    await userEvent.tab();
+
+    await expect
+      .element(field("CPF"))
+      .toHaveAccessibleDescription(/CPF inválido\. Confira os 11 dígitos\./);
+  });
+
+  it("points at a document another customer has, as the API answers", async () => {
+    const api = customersApi([
+      { ...ANA, kind: "COMPANY", document: "12ABC34501DE35" },
+    ]);
+    await openCustomer(api.service, "/app/clientes/novo");
+
+    await fillNewCompany();
+    await userEvent.click(save());
+
+    await expect
+      .element(field("CNPJ"))
+      .toHaveAccessibleDescription(/Já existe um cliente com este CNPJ\./);
+    await expect.element(field("CNPJ")).toHaveFocus();
+  });
+
+  it("points at a field of the address the API refused", async () => {
+    const api = customersApi();
+    api.service.create.mockRejectedValueOnce(
+      new ServiceError("INVALID", "Confira os campos destacados.", {
+        fields: [{ field: "address.city", rule: "Size" }],
+      }),
+    );
+    await openCustomer(api.service, "/app/clientes/novo");
+
+    await fillNewCompany();
+    await userEvent.click(save());
+
+    await expect
+      .element(field("Cidade"))
+      .toHaveAccessibleDescription(/Use no máximo 80 caracteres\./);
+    await expect.element(field("Cidade")).toHaveFocus();
+  });
+
+  it("saves once, however many times the button is pressed", async () => {
+    const api = customersApi();
+    const answer = deferred<Customer>();
+    api.service.create.mockImplementationOnce(() => answer.promise);
+    await openCustomer(api.service, "/app/clientes/novo");
+
+    await fillNewCompany();
+    await userEvent.click(save());
+    await userEvent.click(page.getByRole("button", { name: "Salvando…" }), {
+      force: true,
+    });
+    await userEvent.click(field("Rua"));
+    await userEvent.keyboard("{Enter}");
+
+    answer.resolve({ ...ANA, name: "Papelaria Modelo Ltda" });
+    await expect
+      .element(page.getByText("Cliente Papelaria Modelo Ltda cadastrado."))
+      .toBeVisible();
+    expect(api.service.create).toHaveBeenCalledOnce();
+  });
+
+  it("keeps what was typed when the API cannot be reached", async () => {
+    const api = customersApi();
+    api.service.create.mockRejectedValueOnce(
+      new ServiceError(
+        "UNAVAILABLE",
+        "Não foi possível salvar o cliente agora.",
+      ),
+    );
+    await openCustomer(api.service, "/app/clientes/novo");
+
+    await fillNewCompany();
+    await userEvent.click(save());
+
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent(
+        "Não foi possível salvar o cliente agora. Os dados continuam no formulário.",
+      );
+    await expect.element(field("CNPJ")).toHaveValue("12.ABC.345/01DE-35");
+  });
+});
+
+describe("a customer already saved (T08)", () => {
+  it("opens with its values and saves a change over the version read", async () => {
+    const api = customersApi();
+    await openCustomer(api.service, `/app/clientes/${ANA_ID}`);
+
+    await expect.element(field("CPF")).toHaveValue("529.982.247-25");
+    await expect.element(field("Telefone")).toHaveValue("(31) 98765-4321");
+    await expect.element(field("CEP")).toHaveValue("30140-071");
+    await expect.element(select("UF")).toHaveValue("MG");
+    await userEvent.type(field("Complemento"), "Apto 302");
+    await userEvent.click(save());
+
+    await expect
+      .element(page.getByText("Cliente Ana Souza salvo."))
+      .toBeVisible();
+    expect(api.service.update).toHaveBeenCalledWith(
+      { id: ANA_ID, version: 2 },
+      expect.objectContaining({
+        document: "52998224725",
+        address: expect.objectContaining({ complement: "Apto 302" }),
+      }),
+    );
+  });
+
+  it("leaves out the order history, which the API does not have yet", async () => {
+    await openCustomer(customersApi().service, `/app/clientes/${ANA_ID}`);
+
+    await expect.element(field("Nome")).toHaveValue("Ana Souza");
+    expect(page.getByText("Histórico de pedidos").elements()).toEqual([]);
+  });
+
+  it("shows the order history and the total bought when the service has them", async () => {
+    const api = customersApi();
+    api.service.get.mockResolvedValueOnce({
+      customer: ANA,
+      orders: [
+        {
+          id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f0901" as OrderId,
+          number: 1042,
+          createdAt: "2026-12-01T12:00:00Z",
+          customer: { id: ANA_ID, name: ANA.name },
+          itemCount: 3,
+          totalCents: 25980,
+          paymentMethod: "PIX",
+          status: "PAID",
+        },
+      ],
+      totalBoughtCents: 25980,
+    });
+    await openCustomer(api.service, `/app/clientes/${ANA_ID}`);
+
+    await expect
+      .element(page.getByRole("heading", { name: "Histórico de pedidos" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByText(/Total comprado/))
+      .toMatchTextContent(/R\$\s259,80/);
+    await userEvent.click(page.getByRole("link", { name: "Pedido 1042" }));
+    await expect
+      .element(page.getByRole("heading", { name: "Um pedido" }))
+      .toBeVisible();
+  });
+
+  it("says it does not exist, for an address of no customer", async () => {
+    await openCustomer(
+      customersApi().service,
+      "/app/clientes/0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f9999",
+    );
+
+    await expect
+      .element(
+        page.getByRole("heading", { name: "Não encontramos este cliente" }),
+      )
+      .toBeVisible();
+  });
+
+  it("says when it could not be read, and reads it again", async () => {
+    const api = customersApi();
+    api.service.get.mockRejectedValueOnce(
+      new ServiceError(
+        "UNAVAILABLE",
+        "Não foi possível carregar o cliente agora.",
+      ),
+    );
+    await openCustomer(api.service, `/app/clientes/${ANA_ID}`);
+
+    await expect
+      .element(page.getByRole("alert"))
+      .toMatchTextContent(/^Não foi possível carregar o cliente agora\./);
+    await userEvent.click(page.getByRole("button", { name: "Tentar de novo" }));
+
+    await expect.element(field("Nome")).toHaveValue("Ana Souza");
+  });
+});
+
+describe("a customer changed by someone else meanwhile", () => {
+  it("saves nothing until the person chooses, then keeps both changes", async () => {
+    const api = customersApi();
+    await openCustomer(api.service, `/app/clientes/${ANA_ID}`);
+    await expect.element(field("Nome")).toHaveValue("Ana Souza");
+
+    api.changeBySomeoneElse(ANA_ID, { email: "ana@exemplo.com.br" });
+    await userEvent.clear(field("Telefone"));
+    await userEvent.type(field("Telefone"), "31912345678");
+    await userEvent.click(save());
+
+    const alert = page.getByRole("alert");
+    await expect
+      .element(alert)
+      .toMatchTextContent(/Este cliente mudou depois que você o abriu/);
+    await expect.element(alert).toMatchTextContent(/Mudaram: E-mail\./);
+    await expect
+      .element(field("E-mail"))
+      .toHaveAccessibleDescription(/Valor atual: ana@exemplo\.com\.br/);
+    await expect.element(save()).toBeDisabled();
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Manter minhas alterações" }),
+    );
+    await expect.element(field("E-mail")).toHaveValue("ana@exemplo.com.br");
+    await expect.element(field("Telefone")).toHaveValue("(31) 91234-5678");
+    await userEvent.click(save());
+
+    await expect
+      .element(page.getByText("Cliente Ana Souza salvo."))
+      .toBeVisible();
+    expect(api.saved.get(ANA_ID)).toMatchObject({
+      email: "ana@exemplo.com.br",
+      phone: "31912345678",
+      version: 4,
+    });
+  });
+
+  it("takes the current version when asked", async () => {
+    const api = customersApi();
+    await openCustomer(api.service, `/app/clientes/${ANA_ID}`);
+    await expect.element(field("Nome")).toHaveValue("Ana Souza");
+
+    api.changeBySomeoneElse(ANA_ID, { name: "Ana Souza Lima" });
+    await userEvent.clear(field("Nome"));
+    await userEvent.type(field("Nome"), "Ana S.");
+    await userEvent.click(save());
+    await userEvent.click(
+      page.getByRole("button", { name: "Usar a versão atual" }),
+    );
+
+    await expect.element(field("Nome")).toHaveValue("Ana Souza Lima");
+    expect(api.service.update).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the situation of a customer", () => {
+  it("is deactivated after a confirmation that names the customer", async () => {
+    const api = customersApi();
+    await openCustomer(api.service, `/app/clientes/${ANA_ID}`);
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Desativar cliente" }),
+    );
+    const dialog = page.getByRole("dialog", {
+      name: "Desativar o cliente Ana Souza?",
+    });
+    await expect
+      .element(dialog)
+      .toMatchTextContent(
+        /O cadastro e os pedidos já feitos continuam guardados/,
+      );
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Desativar cliente" }),
+    );
+
+    await expect.element(page.getByText("Cliente desativado.")).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Ativar cliente" }))
+      .toBeVisible();
+    expect(api.service.deactivate).toHaveBeenCalledExactlyOnceWith(ANA_ID);
+    expect(api.saved.get(ANA_ID)?.active).toBe(false);
+  });
+
+  it("is activated again without a confirmation", async () => {
+    const api = customersApi([{ ...ANA, active: false }]);
+    await openCustomer(api.service, `/app/clientes/${ANA_ID}`);
+
+    await userEvent.click(page.getByRole("button", { name: "Ativar cliente" }));
+
+    await expect.element(page.getByText("Cliente ativado.")).toBeVisible();
+    expect(api.service.activate).toHaveBeenCalledExactlyOnceWith(ANA_ID);
+  });
+});
+
+describe("a customer for who only views customers", () => {
+  it("shows its values to FINANCE, without a form or actions", async () => {
+    await openCustomer(
+      customersApi().service,
+      `/app/clientes/${ANA_ID}`,
+      "FINANCE",
+    );
+
+    await expect
+      .element(page.getByRole("heading", { name: "Ana Souza" }))
+      .toBeVisible();
+    await expect.element(page.getByText("529.982.247-25")).toBeVisible();
+    await expect.element(page.getByText(/CEP 30140-071/)).toBeVisible();
+    expect(page.getByRole("textbox").elements()).toEqual([]);
+    expect(page.getByRole("button").elements()).toEqual([]);
+  });
+});
