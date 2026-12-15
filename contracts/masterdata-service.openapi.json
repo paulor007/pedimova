@@ -1,0 +1,1439 @@
+{
+  "components" : {
+    "schemas" : {
+      "AddressInput" : {
+        "properties" : {
+          "city" : {
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "complement" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "district" : {
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "number" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "postalCode" : {
+            "pattern" : "[0-9]{8}",
+            "type" : "string"
+          },
+          "state" : {
+            "enum" : [
+              "AC",
+              "AL",
+              "AM",
+              "AP",
+              "BA",
+              "CE",
+              "DF",
+              "ES",
+              "GO",
+              "MA",
+              "MG",
+              "MS",
+              "MT",
+              "PA",
+              "PB",
+              "PE",
+              "PI",
+              "PR",
+              "RJ",
+              "RN",
+              "RO",
+              "RR",
+              "RS",
+              "SC",
+              "SE",
+              "SP",
+              "TO"
+            ],
+            "type" : "string"
+          },
+          "street" : {
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "city",
+          "district",
+          "number",
+          "postalCode",
+          "state",
+          "street"
+        ],
+        "type" : "object"
+      },
+      "AddressModel" : {
+        "properties" : {
+          "city" : {
+            "type" : "string"
+          },
+          "complement" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "district" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "postalCode" : {
+            "type" : "string"
+          },
+          "state" : {
+            "enum" : [
+              "AC",
+              "AL",
+              "AM",
+              "AP",
+              "BA",
+              "CE",
+              "DF",
+              "ES",
+              "GO",
+              "MA",
+              "MG",
+              "MS",
+              "MT",
+              "PA",
+              "PB",
+              "PE",
+              "PI",
+              "PR",
+              "RJ",
+              "RN",
+              "RO",
+              "RR",
+              "RS",
+              "SC",
+              "SE",
+              "SP",
+              "TO"
+            ],
+            "type" : "string"
+          },
+          "street" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "city",
+          "complement",
+          "district",
+          "number",
+          "postalCode",
+          "state",
+          "street"
+        ],
+        "type" : "object"
+      },
+      "CustomerInput" : {
+        "properties" : {
+          "address" : {
+            "$ref" : "#/components/schemas/AddressInput"
+          },
+          "document" : {
+            "description" : "CPF of a PERSON or CNPJ of a COMPANY, without punctuation: 11 digits for a CPF; 12 capital letters or digits followed by 2 digits for a CNPJ, which may be alphanumeric. The check digits must add up (modulo 11, each character worth its code minus that of '0'), and a number made of one repeated digit is refused. A document out of this rule answers 400 with the rule ValidDocument; a document of another customer answers 409 with the rule Unique.",
+            "minLength" : 1,
+            "pattern" : "^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})$",
+            "type" : "string"
+          },
+          "email" : {
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [
+              "PERSON",
+              "COMPANY"
+            ],
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 150,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "phone" : {
+            "pattern" : "[0-9]{10,11}",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "address",
+          "document",
+          "email",
+          "kind",
+          "name",
+          "phone"
+        ],
+        "type" : "object"
+      },
+      "CustomerModel" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "address" : {
+            "$ref" : "#/components/schemas/AddressModel"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "document" : {
+            "description" : "CPF of a PERSON or CNPJ of a COMPANY, without punctuation: 11 digits for a CPF; 12 capital letters or digits followed by 2 digits for a CNPJ, which may be alphanumeric. The check digits must add up (modulo 11, each character worth its code minus that of '0'), and a number made of one repeated digit is refused. A document out of this rule answers 400 with the rule ValidDocument; a document of another customer answers 409 with the rule Unique.",
+            "pattern" : "^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})$",
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [
+              "PERSON",
+              "COMPANY"
+            ],
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "active",
+          "address",
+          "createdAt",
+          "document",
+          "email",
+          "id",
+          "kind",
+          "name",
+          "phone",
+          "updatedAt",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "CustomerSummaryModel" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "document" : {
+            "description" : "CPF of a PERSON or CNPJ of a COMPANY, without punctuation: 11 digits for a CPF; 12 capital letters or digits followed by 2 digits for a CNPJ, which may be alphanumeric. The check digits must add up (modulo 11, each character worth its code minus that of '0'), and a number made of one repeated digit is refused. A document out of this rule answers 400 with the rule ValidDocument; a document of another customer answers 409 with the rule Unique.",
+            "pattern" : "^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})$",
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [
+              "PERSON",
+              "COMPANY"
+            ],
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "active",
+          "document",
+          "email",
+          "id",
+          "kind",
+          "name",
+          "phone"
+        ],
+        "type" : "object"
+      },
+      "FieldProblem" : {
+        "description" : "A field of a request that a rule refused",
+        "properties" : {
+          "code" : {
+            "description" : "The rule that refused the field, such as NotBlank, Size, Pattern, Unique, ValidDocument, Enum or Type",
+            "type" : "string"
+          },
+          "detail" : {
+            "description" : "What the rule asks, in English, for developers; never the value sent",
+            "type" : "string"
+          },
+          "pointer" : {
+            "description" : "JSON Pointer (RFC 6901) to the field, such as #/address/postalCode",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "detail",
+          "pointer"
+        ],
+        "type" : "object"
+      },
+      "PageModelCustomerSummaryModel" : {
+        "properties" : {
+          "first" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CustomerSummaryModel"
+            },
+            "type" : "array"
+          },
+          "last" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pageCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "first",
+          "items",
+          "last",
+          "page",
+          "pageCount",
+          "total"
+        ],
+        "type" : "object"
+      },
+      "PageModelProductSummaryModel" : {
+        "properties" : {
+          "first" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProductSummaryModel"
+            },
+            "type" : "array"
+          },
+          "last" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pageCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "first",
+          "items",
+          "last",
+          "page",
+          "pageCount",
+          "total"
+        ],
+        "type" : "object"
+      },
+      "Problem" : {
+        "description" : "An error, in the format of RFC 9457",
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "errors" : {
+            "description" : "Each field out of its rules; only in errors about fields",
+            "items" : {
+              "$ref" : "#/components/schemas/FieldProblem"
+            },
+            "type" : "array"
+          },
+          "instance" : {
+            "format" : "uri",
+            "type" : "string"
+          },
+          "status" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "format" : "uri",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "status",
+          "title"
+        ],
+        "type" : "object"
+      },
+      "ProductInput" : {
+        "properties" : {
+          "category" : {
+            "enum" : [
+              "KITCHEN",
+              "OFFICE",
+              "CLEANING",
+              "APPLIANCES"
+            ],
+            "type" : "string"
+          },
+          "description" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "minimumStock" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "name" : {
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "priceCents" : {
+            "format" : "int64",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "sku" : {
+            "maxLength" : 32,
+            "minLength" : 0,
+            "pattern" : "[A-Z0-9]+(-[A-Z0-9]+)*",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "category",
+          "description",
+          "minimumStock",
+          "name",
+          "priceCents",
+          "sku"
+        ],
+        "type" : "object"
+      },
+      "ProductModel" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "category" : {
+            "enum" : [
+              "KITCHEN",
+              "OFFICE",
+              "CLEANING",
+              "APPLIANCES"
+            ],
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "minimumStock" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "priceCents" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "active",
+          "category",
+          "createdAt",
+          "description",
+          "id",
+          "minimumStock",
+          "name",
+          "priceCents",
+          "sku",
+          "updatedAt",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "ProductSummaryModel" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "category" : {
+            "enum" : [
+              "KITCHEN",
+              "OFFICE",
+              "CLEANING",
+              "APPLIANCES"
+            ],
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "priceCents" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sku" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "active",
+          "category",
+          "id",
+          "name",
+          "priceCents",
+          "sku"
+        ],
+        "type" : "object"
+      }
+    }
+  },
+  "info" : {
+    "description" : "Products and customers of Pedimova. Lists come in pages of 20, numbered from 1; errors follow RFC 9457 (application/problem+json); a change sends the version it read in If-Match.",
+    "title" : "Pedimova masterdata service",
+    "version" : "1"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/customers" : {
+      "get" : {
+        "operationId" : "list_1",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "search",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "active",
+            "required" : false,
+            "schema" : {
+              "type" : "boolean"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "sortColumn",
+            "required" : false,
+            "schema" : {
+              "default" : "NAME",
+              "enum" : [
+                "NAME"
+              ],
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "direction",
+            "required" : false,
+            "schema" : {
+              "default" : "ASC",
+              "enum" : [
+                "ASC",
+                "DESC"
+              ],
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : false,
+            "schema" : {
+              "default" : 1,
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageModelCustomerSummaryModel"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          }
+        },
+        "tags" : [
+          "customer-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CustomerInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerModel"
+                }
+              }
+            },
+            "description" : "Created",
+            "headers" : {
+              "ETag" : {
+                "description" : "The version of the record, such as \"3\"; a change sends it in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              },
+              "Location" : {
+                "description" : "Address of the new record",
+                "schema" : {
+                  "format" : "uri",
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A unique value, such as the SKU or the document, is taken (errors points at it, rule Unique); or another change of the same version came first"
+          }
+        },
+        "tags" : [
+          "customer-controller"
+        ]
+      }
+    },
+    "/customers/{id}" : {
+      "get" : {
+        "operationId" : "get_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The ETag of a read already made; the same version answers 304, without the body",
+            "in" : "header",
+            "name" : "If-None-Match",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerModel"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "ETag" : {
+                "description" : "The version of the record, such as \"3\"; a change sends it in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "304" : {
+            "description" : "Not Modified: the version in If-None-Match is the current one",
+            "headers" : {
+              "ETag" : {
+                "description" : "The version of the record, such as \"3\"; a change sends it in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "There is no record with this id"
+          }
+        },
+        "tags" : [
+          "customer-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CustomerInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomerModel"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "ETag" : {
+                "description" : "The version of the record, such as \"3\"; a change sends it in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "There is no record with this id"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A unique value, such as the SKU or the document, is taken (errors points at it, rule Unique); or another change of the same version came first"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The version in If-Match is not the current one: read the record again; a weak tag, a list of tags or a value that is not a version also answers 412"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "If-Match is missing, or is *: the change must name the version it was made over"
+          }
+        },
+        "tags" : [
+          "customer-controller"
+        ]
+      }
+    },
+    "/customers/{id}/active" : {
+      "delete" : {
+        "operationId" : "deactivate_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "There is no record with this id"
+          }
+        },
+        "tags" : [
+          "customer-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "activate_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "There is no record with this id"
+          }
+        },
+        "tags" : [
+          "customer-controller"
+        ]
+      }
+    },
+    "/products" : {
+      "get" : {
+        "operationId" : "list",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "search",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "category",
+            "required" : false,
+            "schema" : {
+              "enum" : [
+                "KITCHEN",
+                "OFFICE",
+                "CLEANING",
+                "APPLIANCES"
+              ],
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "active",
+            "required" : false,
+            "schema" : {
+              "type" : "boolean"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "sortColumn",
+            "required" : false,
+            "schema" : {
+              "default" : "SKU",
+              "enum" : [
+                "SKU",
+                "NAME",
+                "PRICE"
+              ],
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "direction",
+            "required" : false,
+            "schema" : {
+              "default" : "ASC",
+              "enum" : [
+                "ASC",
+                "DESC"
+              ],
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "page",
+            "required" : false,
+            "schema" : {
+              "default" : 1,
+              "format" : "int32",
+              "type" : "integer"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageModelProductSummaryModel"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          }
+        },
+        "tags" : [
+          "product-controller"
+        ]
+      },
+      "post" : {
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductModel"
+                }
+              }
+            },
+            "description" : "Created",
+            "headers" : {
+              "ETag" : {
+                "description" : "The version of the record, such as \"3\"; a change sends it in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              },
+              "Location" : {
+                "description" : "Address of the new record",
+                "schema" : {
+                  "format" : "uri",
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A unique value, such as the SKU or the document, is taken (errors points at it, rule Unique); or another change of the same version came first"
+          }
+        },
+        "tags" : [
+          "product-controller"
+        ]
+      }
+    },
+    "/products/{id}" : {
+      "get" : {
+        "operationId" : "get",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The ETag of a read already made; the same version answers 304, without the body",
+            "in" : "header",
+            "name" : "If-None-Match",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductModel"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "ETag" : {
+                "description" : "The version of the record, such as \"3\"; a change sends it in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "304" : {
+            "description" : "Not Modified: the version in If-None-Match is the current one",
+            "headers" : {
+              "ETag" : {
+                "description" : "The version of the record, such as \"3\"; a change sends it in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "There is no record with this id"
+          }
+        },
+        "tags" : [
+          "product-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "update",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductModel"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "ETag" : {
+                "description" : "The version of the record, such as \"3\"; a change sends it in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "There is no record with this id"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A unique value, such as the SKU or the document, is taken (errors points at it, rule Unique); or another change of the same version came first"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The version in If-Match is not the current one: read the record again; a weak tag, a list of tags or a value that is not a version also answers 412"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "If-Match is missing, or is *: the change must name the version it was made over"
+          }
+        },
+        "tags" : [
+          "product-controller"
+        ]
+      }
+    },
+    "/products/{id}/active" : {
+      "delete" : {
+        "operationId" : "deactivate",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "There is no record with this id"
+          }
+        },
+        "tags" : [
+          "product-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "activate",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "There is no record with this id"
+          }
+        },
+        "tags" : [
+          "product-controller"
+        ]
+      }
+    }
+  }
+}

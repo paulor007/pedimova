@@ -1,0 +1,217 @@
+package br.com.pedimova.masterdata.api.openapi;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+
+import br.com.pedimova.masterdata.PostgresTestConfiguration;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.core.util.DefaultIndenter;
+import tools.jackson.core.util.DefaultPrettyPrinter;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+
+/*
+ * The description of the API, as the frontend reads it to generate its
+ * types: the type of each answer, the errors of each route, the headers of
+ * the versions and the rule of the documents.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresTestConfiguration.class)
+class ApiDocumentationTests {
+
+	// The contract the frontend generates its types from, at the root of the
+	// repository. Rewrite it with -Dopenapi.contract.update=true.
+	static final Path CONTRACT = Path.of("../../contracts/masterdata-service.openapi.json");
+
+	@Autowired
+	private MockMvcTester mvc;
+
+	@Test
+	void describesEveryAnswerWithItsType() {
+		assertThat(apiDocs()).doesNotContain("*/*");
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.paths['/products/{id}'].get.responses['200'].content")
+			.asMap()
+			.containsOnlyKeys("application/json");
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.paths['/customers'].post.responses['409'].content")
+			.asMap()
+			.containsOnlyKeys("application/problem+json");
+	}
+
+	@Test
+	void describesTheErrorsOfEachRoute() {
+		assertThat(responsesOf("/products", "get")).containsOnlyKeys("200", "400");
+		assertThat(responsesOf("/products", "post")).containsOnlyKeys("201", "400", "409");
+		assertThat(responsesOf("/products/{id}", "get")).containsOnlyKeys("200", "304", "400", "404");
+		assertThat(responsesOf("/products/{id}", "put")).containsOnlyKeys("200", "400", "404", "409", "412", "428");
+		assertThat(responsesOf("/products/{id}/active", "put")).containsOnlyKeys("204", "400", "404");
+		assertThat(responsesOf("/products/{id}/active", "delete")).containsOnlyKeys("204", "400", "404");
+		assertThat(responsesOf("/customers", "get")).containsOnlyKeys("200", "400");
+		assertThat(responsesOf("/customers", "post")).containsOnlyKeys("201", "400", "409");
+		assertThat(responsesOf("/customers/{id}", "get")).containsOnlyKeys("200", "304", "400", "404");
+		assertThat(responsesOf("/customers/{id}", "put")).containsOnlyKeys("200", "400", "404", "409", "412", "428");
+		assertThat(responsesOf("/customers/{id}/active", "put")).containsOnlyKeys("204", "400", "404");
+		assertThat(responsesOf("/customers/{id}/active", "delete")).containsOnlyKeys("204", "400", "404");
+	}
+
+	@Test
+	void describesTheProblemWithItsFields() {
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.Problem.properties")
+			.asMap()
+			.containsOnlyKeys("type", "title", "status", "detail", "instance", "errors");
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.FieldProblem.required")
+			.asArray()
+			.containsExactlyInAnyOrder("pointer", "code", "detail");
+	}
+
+	@Test
+	void describesTheHeadersOfTheVersions() {
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.paths['/customers'].post.responses['201'].headers")
+			.asMap()
+			.containsOnlyKeys("Location", "ETag");
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.paths['/products/{id}'].put.responses['200'].headers")
+			.asMap()
+			.containsOnlyKeys("ETag");
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.paths['/customers/{id}'].get.parameters[*].name")
+			.asArray()
+			.containsExactly("id", "If-None-Match");
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.paths['/customers/{id}'].put.parameters[?(@.name == 'If-Match')].required")
+			.asArray()
+			.containsExactly(true);
+	}
+
+	@Test
+	void describesTheRuleOfTheDocument() {
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.CustomerInput.properties.document")
+			.asMap()
+			.containsEntry("pattern", ApiDocumentation.DOCUMENT_PATTERN)
+			.containsEntry("description", ApiDocumentation.DOCUMENT_RULE);
+	}
+
+	// The pattern of the description takes the documents the API takes,
+	// alphanumeric CNPJ included, and refuses the shapes it refuses.
+	@ParameterizedTest
+	@ValueSource(strings = { "52998224725", "11444777000161", "12ABC34501DE35" })
+	void describesAPatternThatTakesTheDocumentsOfTheApi(String document) {
+		assertThat(document).matches(ApiDocumentation.DOCUMENT_PATTERN);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "529.982.247-25", "12abc34501de35", "5299822472", "12ABC34501DE3A" })
+	void describesAPatternThatRefusesOtherShapes(String document) {
+		assertThat(document).doesNotMatch(ApiDocumentation.DOCUMENT_PATTERN);
+	}
+
+	// Every field of an answer is always there, so the generated types make
+	// none of them optional; the complement of an address may be null.
+	@Test
+	void describesEveryFieldOfAnAnswerAsPresent() {
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.CustomerModel.required")
+			.asArray()
+			.contains("id", "kind", "name", "document", "email", "phone", "address", "active", "createdAt", "updatedAt",
+					"version");
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.AddressModel.properties.complement.type")
+			.asArray()
+			.containsExactlyInAnyOrder("string", "null");
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.PageModelProductSummaryModel.required")
+			.asArray()
+			.containsExactlyInAnyOrder("items", "page", "pageCount", "first", "last", "total");
+	}
+
+	// The frontend generates its types from the file in contracts/, so the
+	// file has to be the description of this code. Sorted keys keep a change
+	// in the code a small change in the file.
+	@Test
+	void keepsTheContractOfTheFrontendEqualToTheCode() throws IOException {
+		String current = ContractFile.format(apiDocs());
+		if (Boolean.getBoolean("openapi.contract.update")) {
+			Files.writeString(CONTRACT, current, StandardCharsets.UTF_8);
+		}
+		assertThat(Files.readString(CONTRACT, StandardCharsets.UTF_8).replace("\r\n", "\n"))
+			.as("contracts/masterdata-service.openapi.json is out of date: run "
+					+ "./mvnw test -Dtest=ApiDocumentationTests -Dopenapi.contract.update=true, "
+					+ "then npm run api:types in frontend")
+			.isEqualTo(current);
+	}
+
+	private String apiDocs() {
+		try {
+			return this.mvc.get()
+				.uri("/v3/api-docs")
+				.exchange()
+				.getResponse()
+				.getContentAsString(StandardCharsets.UTF_8);
+		}
+		catch (IOException ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
+	private Map<String, Object> responsesOf(String path, String method) {
+		return JsonPaths.read(apiDocs(), "$.paths['" + path + "']." + method + ".responses");
+	}
+
+	/** The description as it goes to the file: sorted, indented, without the server. */
+	static final class ContractFile {
+
+		private static final JsonMapper MAPPER = JsonMapper.builder()
+			.enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+			.build();
+
+		// Two spaces and a line feed on every system: Jackson would end the
+		// lines with \r\n on Windows, and the file would change with the machine.
+		private static final DefaultIndenter LINES = new DefaultIndenter("  ", "\n");
+
+		private ContractFile() {
+		}
+
+		// The server is the address of the request, which changes with the
+		// machine; the frontend chooses its own address.
+		@SuppressWarnings("unchecked")
+		static String format(String apiDocs) {
+			Map<String, Object> description = MAPPER.readValue(apiDocs, Map.class);
+			description.remove("servers");
+			DefaultPrettyPrinter printer = new DefaultPrettyPrinter().withObjectIndenter(LINES)
+				.withArrayIndenter(LINES);
+			return MAPPER.writer().with(printer).writeValueAsString(description) + "\n";
+		}
+
+	}
+
+	static final class JsonPaths {
+
+		private JsonPaths() {
+		}
+
+		static <T> T read(String json, String path) {
+			return com.jayway.jsonpath.JsonPath.read(json, path);
+		}
+
+	}
+
+}
