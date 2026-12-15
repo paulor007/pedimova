@@ -45,6 +45,15 @@ class MasterdataServiceApplicationTests {
 			.containsKeys("/products", "/products/{id}");
 	}
 
+	@Test
+	void describesTheCustomerRoutes() {
+		assertThat(mvc.get().uri("/v3/api-docs")).hasStatusOk()
+			.bodyJson()
+			.extractingPath("$.paths")
+			.asMap()
+			.containsKeys("/customers", "/customers/{id}");
+	}
+
 	// The frontend reads the status of each call from the description: the
 	// creation has to say 201, the status the route answers.
 	@Test
