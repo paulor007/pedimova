@@ -217,12 +217,16 @@ describe("the product list (T09)", () => {
       "Inativos",
     );
 
+    // The only product of cleaning is inactive: the table is the same
+    // after each filter, so the test waits for the query of both.
+    await expect
+      .poll(() => queries.at(-1))
+      .toMatchObject({
+        category: "CLEANING",
+        active: false,
+        page: 1,
+      });
     await expect.element(table().getByRole("row")).toHaveLength(2);
-    expect(queries.at(-1)).toMatchObject({
-      category: "CLEANING",
-      active: false,
-      page: 1,
-    });
     expect(router.state.location.search).toBe(
       "?categoria=CLEANING&situacao=inativo",
     );

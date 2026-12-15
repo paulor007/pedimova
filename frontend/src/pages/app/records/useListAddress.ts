@@ -1,4 +1,4 @@
-import { useLocation, useSearchParams } from "react-router";
+import { useLocation, useNavigation, useSearchParams } from "react-router";
 
 /** What every list keeps in the address, besides its own filters. */
 export type ListAddress = Readonly<{ search: string; page: number }>;
@@ -14,15 +14,23 @@ export function useListAddress<Filters extends ListAddress>(
   read: (params: URLSearchParams) => Filters,
   write: (filters: Filters) => URLSearchParams,
 ) {
-  const [params, setParams] = useSearchParams();
+  const [, setParams] = useSearchParams();
   const location = useLocation();
+  const navigation = useNavigation();
 
   // Marks the history entries written by typing in the search.
   const isTypingEntry =
     (location.state as { searchTyping?: boolean } | null)?.searchTyping ===
     true;
 
-  const filters = read(params);
+  // The router changes the address only after the loaders run. A change
+  // made meanwhile, such as a second filter chosen at once, starts from
+  // the address on its way; from the old one, it would undo the first.
+  const current =
+    navigation.location?.pathname === location.pathname
+      ? navigation.location
+      : location;
+  const filters = read(new URLSearchParams(current.search));
 
   /**
    * Writes the changes to the address. Letters typed in a row share one
