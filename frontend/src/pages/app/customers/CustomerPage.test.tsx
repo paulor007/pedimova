@@ -298,6 +298,9 @@ describe("a new customer (T08)", () => {
     });
     await userEvent.click(field("Rua"));
     await userEvent.keyboard("{Enter}");
+    // A submit that reaches the form without the button, as a script
+    // would send it, meets the guard of the form itself.
+    document.querySelector("form")?.requestSubmit();
 
     answer.resolve({ ...ANA, name: "Papelaria Modelo Ltda" });
     await expect

@@ -276,6 +276,9 @@ describe("a new product (T10)", () => {
     });
     await userEvent.click(field("Nome"));
     await userEvent.keyboard("{Enter}");
+    // A submit that reaches the form without the button, as a script
+    // would send it, meets the guard of the form itself.
+    document.querySelector("form")?.requestSubmit();
 
     answer.resolve({ ...STAPLER, id: BOTTLE_ID, sku: "ESC-010" });
     await expect
