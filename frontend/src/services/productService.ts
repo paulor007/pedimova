@@ -1,6 +1,7 @@
 import type { ProductId } from "../domain/ids";
 import type { Product, ProductCategory } from "../domain/product";
 import type { Page } from "../lib/pagination";
+import { masterdataInputRules } from "./masterdataApi";
 import type { CallOptions, ListQuery } from "./serviceCall";
 
 export const PRODUCT_SORT_COLUMNS = ["sku", "name", "price"] as const;
@@ -32,6 +33,12 @@ export type ProductSummary = Readonly<{
   available: number | null;
   active: boolean;
 }>;
+
+/**
+ * The limits of each field of a product, as the API checks them, read from
+ * its contract: the form helps to fill within them, and the API decides.
+ */
+export const PRODUCT_FIELD_RULES = masterdataInputRules.ProductInput;
 
 /** What T10 sends to create or change a product. */
 export type ProductDraft = Readonly<
