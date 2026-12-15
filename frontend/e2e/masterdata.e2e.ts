@@ -1,0 +1,553 @@
+/*
+ * Products and customers from end to end: the screens in Chromium, Firefox
+ * and WebKit, over the API of the masterdata service and its PostgreSQL.
+ * Nothing here is simulated; the stack runs apart, as the README tells:
+ *
+ *   E2E_APP_URL=http://127.0.0.1:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e
+ *
+ * E2E_BROWSERS picks the browsers (all three by default) and
+ * E2E_SCREENSHOTS, a folder, keeps a picture of each step. Every run makes
+ * records of its own, with SKUs and documents no other run has: it needs a
+ * database of its own, never one with data that matters.
+ */
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { after, before, describe, it } from "node:test";
+
+import {
+  chromium,
+  firefox,
+  request,
+  webkit,
+  type APIRequestContext,
+  type Browser,
+  type BrowserType,
+  type Page,
+} from "playwright";
+
+const APP_URL = process.env.E2E_APP_URL ?? "http://127.0.0.1:5173";
+const API_URL = process.env.E2E_API_URL ?? "http://127.0.0.1:8081";
+const SCREENSHOTS = process.env.E2E_SCREENSHOTS;
+const BROWSERS: Record<string, BrowserType> = { chromium, firefox, webkit };
+const CHOSEN = (process.env.E2E_BROWSERS ?? "chromium,firefox,webkit").split(
+  ",",
+);
+
+/** A part of every SKU and name of this run, so runs never meet. */
+const RUN = Date.now().toString(36).toUpperCase().slice(-6);
+
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+// ---------------------------------------------------------------------------
+// Documents with valid check digits, made for this run (fictitious data).
+
+function checkDigit(characters: string, weights: readonly number[]): number {
+  const sum = weights.reduce(
+    (total, weight, index) =>
+      total + (characters.charCodeAt(index) - 48) * weight,
+    0,
+  );
+  const remainder = sum % 11;
+  return remainder < 2 ? 0 : 11 - remainder;
+}
+
+function randomDigits(length: number): string {
+  let digits = "";
+  while (digits.length < length) {
+    digits += String(Math.floor(Math.random() * 10));
+  }
+  return /^(\d)\1+$/.test(digits) ? randomDigits(length) : digits;
+}
+
+function newCpf(): string {
+  const base = randomDigits(9);
+  const first = checkDigit(base, [10, 9, 8, 7, 6, 5, 4, 3, 2]);
+  const second = checkDigit(
+    `${base}${first}`,
+    [11, 10, 9, 8, 7, 6, 5, 4, 3, 2],
+  );
+  return `${base}${first}${second}`;
+}
+
+/** An alphanumeric CNPJ: letters among the first twelve characters. */
+function newAlphanumericCnpj(): string {
+  const base = `${randomDigits(2)}AB${randomDigits(4)}C${randomDigits(3)}`;
+  const first = checkDigit(base, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  const second = checkDigit(
+    `${base}${first}`,
+    [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2],
+  );
+  return `${base}${first}${second}`;
+}
+
+function maskCpf(cpf: string): string {
+  return `${cpf.slice(0, 3)}.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-${cpf.slice(9)}`;
+}
+
+function maskCnpj(cnpj: string): string {
+  return `${cnpj.slice(0, 2)}.${cnpj.slice(2, 5)}.${cnpj.slice(5, 8)}/${cnpj.slice(8, 12)}-${cnpj.slice(12)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Steps the tests share.
+
+type Profile = "Administrador" | "Atendente" | "Estoquista" | "Financeiro";
+
+async function signIn(page: Page, profile: Profile) {
+  await page.goto(`${APP_URL}/entrar`);
+  await page.getByRole("button", { name: `Entrar como ${profile}` }).click();
+  await page.waitForURL(/\/app$/);
+}
+
+async function picture(page: Page, browser: string, name: string) {
+  if (!SCREENSHOTS) return;
+  await mkdir(SCREENSHOTS, { recursive: true });
+  await page.screenshot({
+    path: `${SCREENSHOTS}/${browser}-${name}.png`,
+    fullPage: true,
+  });
+}
+
+/** Waits for the accessible description of a field to hold the text. */
+async function expectFieldMessage(
+  page: Page,
+  role: "textbox" | "combobox",
+  name: string,
+  text: string,
+) {
+  const field = page.getByRole(role, { name, exact: true });
+  const deadline = Date.now() + 10_000;
+  let description = "";
+  while (Date.now() < deadline) {
+    const ids = (await field.getAttribute("aria-describedby")) ?? "";
+    const parts = await Promise.all(
+      ids
+        .split(" ")
+        .filter((id) => id !== "")
+        .map((id) => page.locator(`[id="${id}"]`).textContent()),
+    );
+    description = parts.join(" ");
+    if (description.includes(text)) return;
+    await page.waitForTimeout(100);
+  }
+  assert.fail(`${name} says "${description}", not "${text}"`);
+}
+
+function textbox(page: Page, name: string) {
+  return page.getByRole("textbox", { name, exact: true });
+}
+
+async function readProduct(api: APIRequestContext, id: string) {
+  const answer = await api.get(`/products/${id}`);
+  assert.equal(answer.status(), 200);
+  return answer.json();
+}
+
+// ---------------------------------------------------------------------------
+
+for (const browserName of CHOSEN) {
+  const type = BROWSERS[browserName];
+  if (!type) {
+    throw new Error(`E2E_BROWSERS has an unknown browser: ${browserName}`);
+  }
+  const tag = `${RUN}${browserName.slice(0, 1).toUpperCase()}`;
+
+  describe(`Pedimova em ${browserName}`, () => {
+    let browser: Browser;
+    let api: APIRequestContext;
+
+    before(async () => {
+      browser = await type.launch();
+      api = await request.newContext({ baseURL: API_URL });
+    });
+
+    after(async () => {
+      await api?.dispose();
+      await browser?.close();
+    });
+
+    async function newPage(width = 1280) {
+      const context = await browser.newContext({
+        locale: "pt-BR",
+        timezoneId: "America/Sao_Paulo",
+        viewport: { width, height: 900 },
+      });
+      return context.newPage();
+    }
+
+    it("cadastra, encontra, altera, desativa e reativa um produto", async () => {
+      const page = await newPage();
+      const sku = `E2E-${tag}-1`;
+      await signIn(page, "Administrador");
+
+      await page.goto(`${APP_URL}/app/produtos/novo`);
+      await textbox(page, "SKU").fill(sku.toLowerCase());
+      await textbox(page, "Nome").fill(`Caderno universitário ${tag}`);
+      await page.getByRole("combobox", { name: "Categoria" }).selectOption({
+        label: "Escritório",
+      });
+      await textbox(page, "Preço").fill("2590");
+      await textbox(page, "Estoque mínimo").fill("12");
+      await picture(page, browserName, "produto-novo");
+      await page.getByRole("button", { name: "Salvar produto" }).click();
+
+      await page.getByText(`Produto ${sku} cadastrado.`).waitFor();
+      await page.waitForURL(new RegExp(`/app/produtos/${UUID}$`));
+      const id = page.url().split("/").at(-1) as string;
+
+      // What the API keeps is what the form showed.
+      const saved = await readProduct(api, id);
+      assert.equal(saved.sku, sku);
+      assert.equal(saved.priceCents, 2590);
+      assert.equal(saved.minimumStock, 12);
+      assert.equal(saved.version, 0);
+
+      // The record survives a new page.
+      await page.reload();
+      assert.equal(await textbox(page, "Preço").inputValue(), "R$ 25,90");
+      await textbox(page, "Nome").fill(
+        `Caderno universitário 200 folhas ${tag}`,
+      );
+      await page.getByRole("button", { name: "Salvar produto" }).click();
+      await page.getByText(`Produto ${sku} salvo.`).waitFor();
+      assert.equal((await readProduct(api, id)).version, 1);
+
+      await page.goto(`${APP_URL}/app/produtos`);
+      await page
+        .getByRole("searchbox", { name: "Buscar produto" })
+        .fill(sku.toLowerCase());
+      await page.waitForURL(/busca=/);
+      const row = page
+        .getByRole("table", { name: "Produtos" })
+        .getByRole("row", { name: new RegExp(sku) });
+      await row.waitFor();
+      await picture(page, browserName, "produto-busca");
+      await row.getByRole("link").click();
+      await page.waitForURL(new RegExp(`/app/produtos/${id}$`));
+
+      await page.getByRole("button", { name: "Desativar produto" }).click();
+      const dialog = page.getByRole("dialog", {
+        name: `Desativar o produto ${sku}?`,
+      });
+      await dialog.waitFor();
+      await picture(page, browserName, "produto-desativar");
+      await dialog.getByRole("button", { name: "Desativar produto" }).click();
+      await page.getByText("Produto desativado.").waitFor();
+      await page.getByRole("button", { name: "Ativar produto" }).waitFor();
+      assert.equal((await readProduct(api, id)).active, false);
+
+      await page.reload();
+      await page.getByRole("button", { name: "Ativar produto" }).click();
+      await page.getByText("Produto ativado.").waitFor();
+      assert.equal((await readProduct(api, id)).active, true);
+      await page.context().close();
+    });
+
+    it("aponta um SKU que outro produto já tem, e os campos fora da regra", async () => {
+      const page = await newPage();
+      const sku = `E2E-${tag}-2`;
+      const created = await api.post("/products", {
+        data: {
+          sku,
+          name: `Pasta sanfonada ${tag}`,
+          description: "",
+          category: "OFFICE",
+          priceCents: 1990,
+          minimumStock: 5,
+        },
+      });
+      assert.equal(created.status(), 201);
+      await signIn(page, "Administrador");
+
+      await page.goto(`${APP_URL}/app/produtos/novo`);
+      await page.getByRole("button", { name: "Salvar produto" }).click();
+      await expectFieldMessage(page, "textbox", "SKU", "Informe o SKU.");
+      await textbox(page, "SKU").fill(sku);
+      await textbox(page, "Nome").fill("Outra pasta");
+      await page.getByRole("combobox", { name: "Categoria" }).selectOption({
+        label: "Escritório",
+      });
+      await page.getByRole("button", { name: "Salvar produto" }).click();
+
+      await expectFieldMessage(
+        page,
+        "textbox",
+        "SKU",
+        "Já existe um produto com este SKU.",
+      );
+      await picture(page, browserName, "produto-sku-repetido");
+      await page.context().close();
+    });
+
+    it("mostra a versão atual quando outra aba salvou antes, sem sobrescrever", async () => {
+      const created = await api.post("/products", {
+        data: {
+          sku: `E2E-${tag}-3`,
+          name: `Garrafa térmica ${tag}`,
+          description: "",
+          category: "KITCHEN",
+          priceCents: 8990,
+          minimumStock: 5,
+        },
+      });
+      const { id } = await created.json();
+      const first = await newPage();
+      await signIn(first, "Administrador");
+      const second = await first.context().newPage();
+
+      await first.goto(`${APP_URL}/app/produtos/${id}`);
+      await second.goto(`${APP_URL}/app/produtos/${id}`);
+      await textbox(first, "Preço").waitFor();
+      await textbox(second, "Preço").waitFor();
+
+      await textbox(first, "Preço").fill("9490");
+      await first.getByRole("button", { name: "Salvar produto" }).click();
+      await first.getByText(/Produto .* salvo\./).waitFor();
+
+      await textbox(second, "Nome").fill(`Garrafa térmica inox ${tag}`);
+      await second.getByRole("button", { name: "Salvar produto" }).click();
+      const alert = second.getByRole("alert").filter({
+        hasText: "Este produto mudou depois que você o abriu",
+      });
+      await alert.waitFor();
+      assert.match(await alert.innerText(), /Mudaram: Preço\./);
+      await picture(second, browserName, "produto-conflito");
+      // Nothing was saved over the other change.
+      assert.equal((await readProduct(api, id)).name, `Garrafa térmica ${tag}`);
+
+      await second
+        .getByRole("button", { name: "Manter minhas alterações" })
+        .click();
+      assert.equal(await textbox(second, "Preço").inputValue(), "R$ 94,90");
+      await second.getByRole("button", { name: "Salvar produto" }).click();
+      await second.getByText(/Produto .* salvo\./).waitFor();
+
+      const saved = await readProduct(api, id);
+      assert.equal(saved.name, `Garrafa térmica inox ${tag}`);
+      assert.equal(saved.priceCents, 9490);
+      assert.equal(saved.version, 2);
+      await first.context().close();
+    });
+
+    it("filtra, ordena e pagina os produtos na API", async () => {
+      const prefix = `PG${tag}`;
+      for (let n = 1; n <= 21; n++) {
+        const answer = await api.post("/products", {
+          data: {
+            sku: `${prefix}-${String(n).padStart(2, "0")}`,
+            name: `Esponja ${prefix} ${n}`,
+            description: "",
+            category: n % 2 === 0 ? "CLEANING" : "KITCHEN",
+            priceCents: 100 * n,
+            minimumStock: 0,
+          },
+        });
+        assert.equal(answer.status(), 201);
+      }
+      const page = await newPage();
+      await signIn(page, "Estoquista");
+
+      await page.goto(`${APP_URL}/app/produtos?busca=${prefix}`);
+      await page.getByText("Mostrando 1–20 de 21 produtos").waitFor();
+      await page.getByRole("button", { name: /próxima/i }).click();
+      await page.getByText("Mostrando 21–21 de 21 produtos").waitFor();
+      await picture(page, browserName, "produtos-pagina-2");
+
+      await page
+        .getByRole("combobox", { name: "Categoria" })
+        .selectOption({ label: "Limpeza" });
+      await page.getByText("Mostrando 1–10 de 10 produtos").waitFor();
+      await page.getByRole("button", { name: "Preço" }).click();
+      await page.getByRole("button", { name: "Preço" }).click();
+      await page.waitForURL(/sentido=desc/);
+      const firstRow = page
+        .getByRole("table", { name: "Produtos" })
+        .getByRole("row")
+        .nth(1);
+      await firstRow.filter({ hasText: `${prefix}-20` }).waitFor();
+      assert.match(page.url(), /categoria=CLEANING/);
+      // Who only views products has no form.
+      assert.equal(
+        await page.getByRole("link", { name: "Novo produto" }).count(),
+        0,
+      );
+      await page.context().close();
+    });
+
+    it("cadastra uma pessoa física e uma jurídica, e aponta o documento repetido", async () => {
+      const page = await newPage();
+      const cpf = newCpf();
+      const cnpj = newAlphanumericCnpj();
+      await signIn(page, "Atendente");
+
+      await page.goto(`${APP_URL}/app/clientes/novo`);
+      await textbox(page, "Nome").fill(`Pessoa de teste ${tag}`);
+      await textbox(page, "CPF").fill(
+        cpf.slice(0, 10) + ((Number(cpf[10]) + 1) % 10),
+      );
+      await textbox(page, "E-mail").click();
+      await expectFieldMessage(
+        page,
+        "textbox",
+        "CPF",
+        "CPF inválido. Confira os 11 dígitos.",
+      );
+      await textbox(page, "CPF").fill(cpf);
+      assert.equal(await textbox(page, "CPF").inputValue(), maskCpf(cpf));
+      await textbox(page, "E-mail").fill(
+        `pessoa.${tag.toLowerCase()}@exemplo.com.br`,
+      );
+      await textbox(page, "Telefone").fill("31987654321");
+      await textbox(page, "CEP").fill("30140071");
+      await textbox(page, "Rua").fill("Rua dos Exemplos");
+      await textbox(page, "Número").fill("120");
+      await textbox(page, "Bairro").fill("Centro");
+      await textbox(page, "Cidade").fill("Belo Horizonte");
+      await page.getByRole("combobox", { name: "UF" }).selectOption("MG");
+      await picture(page, browserName, "cliente-novo");
+      await page.getByRole("button", { name: "Salvar cliente" }).click();
+      await page
+        .getByText(`Cliente Pessoa de teste ${tag} cadastrado.`)
+        .waitFor();
+      await page.waitForURL(new RegExp(`/app/clientes/${UUID}$`));
+      const personId = page.url().split("/").at(-1) as string;
+      const person = await (await api.get(`/customers/${personId}`)).json();
+      assert.equal(person.document, cpf);
+      assert.equal(person.phone, "31987654321");
+      assert.equal(person.address.postalCode, "30140071");
+      assert.equal(person.address.complement, null);
+
+      // The same CPF again.
+      await page.goto(`${APP_URL}/app/clientes/novo`);
+      await textbox(page, "Nome").fill("Outra pessoa");
+      await textbox(page, "CPF").fill(cpf);
+      await textbox(page, "E-mail").fill("outra@exemplo.com.br");
+      await textbox(page, "Telefone").fill("3133334444");
+      await textbox(page, "CEP").fill("30140071");
+      await textbox(page, "Rua").fill("Rua dos Exemplos");
+      await textbox(page, "Número").fill("S/N");
+      await textbox(page, "Bairro").fill("Centro");
+      await textbox(page, "Cidade").fill("Belo Horizonte");
+      await page.getByRole("combobox", { name: "UF" }).selectOption("MG");
+      await page.getByRole("button", { name: "Salvar cliente" }).click();
+      await expectFieldMessage(
+        page,
+        "textbox",
+        "CPF",
+        "Já existe um cliente com este CPF.",
+      );
+      await picture(page, browserName, "cliente-cpf-repetido");
+
+      // A company, with an alphanumeric CNPJ typed in small letters.
+      await page
+        .getByRole("combobox", { name: "Tipo de cliente" })
+        .selectOption({ label: "Pessoa jurídica" });
+      await textbox(page, "Razão social").fill(`Papelaria Modelo ${tag} Ltda`);
+      await textbox(page, "CNPJ").fill(cnpj.toLowerCase());
+      assert.equal(await textbox(page, "CNPJ").inputValue(), maskCnpj(cnpj));
+      await page.getByRole("button", { name: "Salvar cliente" }).click();
+      await page
+        .getByText(`Cliente Papelaria Modelo ${tag} Ltda cadastrado.`)
+        .waitFor();
+
+      // Found by the document with its punctuation, and by the name.
+      await page.goto(`${APP_URL}/app/clientes`);
+      await page
+        .getByRole("searchbox", { name: "Buscar cliente" })
+        .fill(maskCpf(cpf));
+      await page
+        .getByRole("table", { name: "Clientes" })
+        .getByRole("row", { name: new RegExp(`Pessoa de teste ${tag}`) })
+        .waitFor();
+      await picture(page, browserName, "cliente-busca-cpf");
+      await page.context().close();
+    });
+
+    it("desativa e reativa um cliente, que o Financeiro só vê", async () => {
+      const cpf = newCpf();
+      const created = await api.post("/customers", {
+        data: {
+          kind: "PERSON",
+          name: `Cliente situação ${tag}`,
+          document: cpf,
+          email: `situacao.${tag.toLowerCase()}@exemplo.com.br`,
+          phone: "31987654321",
+          address: {
+            postalCode: "30140071",
+            street: "Rua dos Exemplos",
+            number: "10",
+            complement: null,
+            district: "Centro",
+            city: "Belo Horizonte",
+            state: "MG",
+          },
+        },
+      });
+      assert.equal(created.status(), 201);
+      const { id } = await created.json();
+      const page = await newPage();
+      await signIn(page, "Administrador");
+
+      await page.goto(`${APP_URL}/app/clientes/${id}`);
+      await page.getByRole("button", { name: "Desativar cliente" }).click();
+      const dialog = page.getByRole("dialog", {
+        name: `Desativar o cliente Cliente situação ${tag}?`,
+      });
+      await dialog.getByRole("button", { name: "Desativar cliente" }).click();
+      await page.getByText("Cliente desativado.").waitFor();
+      await page.goto(`${APP_URL}/app/clientes?situacao=inativo&busca=${cpf}`);
+      await page
+        .getByRole("table", { name: "Clientes" })
+        .getByRole("row", {
+          name: new RegExp(`Cliente situação ${tag}.*Inativo`),
+        })
+        .waitFor();
+      await page.goto(`${APP_URL}/app/clientes/${id}`);
+      await page.getByRole("button", { name: "Ativar cliente" }).click();
+      await page.getByText("Cliente ativado.").waitFor();
+      await page.context().close();
+
+      const viewer = await newPage();
+      await signIn(viewer, "Financeiro");
+      await viewer.goto(`${APP_URL}/app/clientes/${id}`);
+      await viewer
+        .getByRole("heading", { name: `Cliente situação ${tag}` })
+        .waitFor();
+      assert.equal(await viewer.getByRole("textbox").count(), 0);
+      await viewer.goto(`${APP_URL}/app/clientes/novo`);
+      await viewer.getByText("Seu perfil não tem acesso a esta área").waitFor();
+      await viewer.context().close();
+    });
+
+    it("diz que não carregou quando a API não responde, e tenta de novo", async () => {
+      const page = await newPage();
+      await signIn(page, "Administrador");
+      await page.route("**/api/**", (route) => route.abort());
+
+      await page.goto(`${APP_URL}/app/produtos?situacao=ativo`);
+      await page
+        .getByText("Não foi possível carregar os produtos agora.")
+        .waitFor();
+      await picture(page, browserName, "api-indisponivel");
+
+      await page.unroute("**/api/**");
+      await page.getByRole("button", { name: "Tentar de novo" }).click();
+      await page.getByRole("table", { name: "Produtos" }).waitFor();
+      assert.match(page.url(), /situacao=ativo/);
+      await page.context().close();
+    });
+
+    it("mostra a lista em cartões num celular", async () => {
+      const page = await newPage(390);
+      await signIn(page, "Atendente");
+      await page.goto(`${APP_URL}/app/clientes`);
+      await page.getByRole("list", { name: "Clientes" }).waitFor();
+      assert.equal(
+        await page.getByRole("table", { name: "Clientes" }).isVisible(),
+        false,
+      );
+      await picture(page, browserName, "clientes-celular");
+      await page.context().close();
+    });
+  });
+}
