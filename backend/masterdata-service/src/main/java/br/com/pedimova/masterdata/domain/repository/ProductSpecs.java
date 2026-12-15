@@ -1,13 +1,8 @@
 package br.com.pedimova.masterdata.domain.repository;
 
-import java.text.Normalizer;
-import java.util.Locale;
-
 import br.com.pedimova.masterdata.domain.filter.ProductFilter;
 import br.com.pedimova.masterdata.domain.model.Product;
 import br.com.pedimova.masterdata.domain.model.ProductCategory;
-import jakarta.persistence.criteria.CriteriaBuilder;
-import jakarta.persistence.criteria.Expression;
 
 import org.springframework.data.jpa.domain.Specification;
 
@@ -32,9 +27,9 @@ public final class ProductSpecs {
 		if (search == null || search.isBlank()) {
 			return Specification.unrestricted();
 		}
-		String pattern = "%" + escapeWildcards(fold(search.strip())) + "%";
-		return (root, query, cb) -> cb.or(cb.like(folded(cb, root.<String>get("name")), pattern, '\\'),
-				cb.like(folded(cb, root.<String>get("sku")), pattern, '\\'));
+		String pattern = TextSearch.pattern(search);
+		return (root, query, cb) -> cb.or(TextSearch.matches(cb, root.get("name"), pattern),
+				TextSearch.matches(cb, root.get("sku"), pattern));
 	}
 
 	private static Specification<Product> category(ProductCategory category) {
@@ -49,24 +44,6 @@ public final class ProductSpecs {
 			return Specification.unrestricted();
 		}
 		return (root, query, cb) -> cb.equal(root.get("active"), active);
-	}
-
-	// In the database: lower(unaccent(column)). unaccent comes from the V2
-	// migration; Hibernate passes the call on to PostgreSQL as it is.
-	private static Expression<String> folded(CriteriaBuilder cb, Expression<String> column) {
-		return cb.lower(cb.function("unaccent", String.class, column));
-	}
-
-	// The same change on the text typed: no accents, no capitals.
-	private static String fold(String text) {
-		String decomposed = Normalizer.normalize(text, Normalizer.Form.NFD);
-		return decomposed.replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
-	}
-
-	// In LIKE, % and _ stand for any text and any character. A search for
-	// "50%" means those characters themselves, so they go escaped.
-	private static String escapeWildcards(String text) {
-		return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
 	}
 
 }

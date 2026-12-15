@@ -2,6 +2,7 @@ package br.com.pedimova.masterdata.domain.service;
 
 import java.util.UUID;
 
+import br.com.pedimova.masterdata.core.data.DatabaseConstraints;
 import br.com.pedimova.masterdata.core.data.Paging;
 import br.com.pedimova.masterdata.domain.exception.OutdatedVersionException;
 import br.com.pedimova.masterdata.domain.exception.ProductNotFoundException;
@@ -12,7 +13,6 @@ import br.com.pedimova.masterdata.domain.model.Product;
 import br.com.pedimova.masterdata.domain.model.ProductData;
 import br.com.pedimova.masterdata.domain.repository.ProductRepository;
 import br.com.pedimova.masterdata.domain.repository.ProductSpecs;
-import org.hibernate.exception.ConstraintViolationException;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -97,16 +97,11 @@ public class ProductService {
 			this.productRepository.flush();
 		}
 		catch (DataIntegrityViolationException ex) {
-			if (violates(ex, SKU_UNIQUE)) {
+			if (DatabaseConstraints.violated(ex, SKU_UNIQUE)) {
 				throw new SkuInUseException(product.getSku());
 			}
 			throw ex;
 		}
-	}
-
-	private static boolean violates(DataIntegrityViolationException ex, String constraint) {
-		return ex.getCause() instanceof ConstraintViolationException violation
-				&& constraint.equals(violation.getConstraintName());
 	}
 
 }
