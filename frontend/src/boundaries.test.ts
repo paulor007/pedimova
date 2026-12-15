@@ -31,6 +31,17 @@ describe("the layers of src", () => {
     ["src/pages/app/ProductsPage.tsx", "../../services/httpClient"],
     ["src/pages/app/ProductsPage.tsx", "../../services/masterdataApi"],
     ["src/pages/app/ProductsPage.tsx", "../../services/fakeApi"],
+    // The screens of products and customers live one folder deeper.
+    [
+      "src/pages/app/products/ProductPage.tsx",
+      "../../../services/httpProductService",
+    ],
+    ["src/pages/app/products/ProductPage.tsx", "../../../services/httpClient"],
+    [
+      "src/pages/app/records/useRecordEditor.ts",
+      "../../../services/masterdataApi",
+    ],
+    ["src/pages/app/records/useLoad.ts", "../../../demo/scenario"],
   ])("keep %s away from %s", async (file, path) => {
     const problems = await boundaryProblems(file, `import "${path}";`);
 
@@ -46,6 +57,10 @@ describe("the layers of src", () => {
     ["src/services/demoOrderService.ts", "../storage/platformStore"],
     ["src/pages/app/ProductsPage.tsx", "../../services/productService"],
     ["src/pages/app/ProductsPage.tsx", "../../services/servicesContext"],
+    [
+      "src/pages/app/products/ProductPage.tsx",
+      "../../../services/productService",
+    ],
     ["src/services/httpProductService.ts", "./masterdataApi"],
     // Tests use the scenario of the demonstration as data.
     ["src/domain/invariants.test.ts", "../demo/scenario"],
@@ -56,6 +71,7 @@ describe("the layers of src", () => {
   // Lazy routes load their screens with import(): the same layers apply.
   it.each([
     ["src/router.ts", "./demo/scenario", 1],
+    ["src/routes.ts", "./services/demoProductService", 1],
     ["src/router.ts", "./services/demoOrderService", 1],
     ["src/domain/order.ts", "../services/platformServices", 1],
     ["src/router.ts", "./pages/app/OrdersPage", 0],
