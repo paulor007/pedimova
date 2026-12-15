@@ -326,9 +326,11 @@ class CustomerControllerTests {
 	}
 
 	// Formats that Bean Validation alone would take, but the table would not:
-	// the API refuses them first, field by field.
+	// the API refuses them first, field by field. A quoted local part may
+	// have a space or an @, and \u00a0 is a space that does not break.
 	@ParameterizedTest
-	@ValueSource(strings = { "\\\"maria silva\\\"@example.com", "maria silva@example.com" })
+	@ValueSource(strings = { "\\\"maria silva\\\"@example.com", "\\\"maria@silva\\\"@example.com",
+			"maria\u00a0silva@example.com" })
 	void refusesAnEmailTheTableWouldRefuse(String email) {
 		String body = customer("PERSON", "Maria da Silva", "52998224725").replace("maria@example.com", email);
 
