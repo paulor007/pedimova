@@ -185,9 +185,11 @@ O comportamento dos componentes é testado num navegador de verdade: janelas mod
 
 **Dados de demonstração e serviços**
 
-As telas pedem dados a contratos de serviço, um por área (pedidos, clientes, produtos, estoque e pagamentos), com busca, filtros, ordenação e páginas de 20 linhas. Hoje esses contratos são cumpridos por uma demonstração que gera um cenário coerente e o guarda no navegador, restaurado todo dia às 3h.
+As telas pedem dados a contratos de serviço, um por área (pedidos, clientes, produtos, estoque e pagamentos), com busca, filtros, ordenação e páginas de 20 linhas. Produtos e clientes já vêm do serviço de cadastros, em Java, com PostgreSQL. As demais áreas continuam numa demonstração que gera um cenário coerente e o guarda no navegador, restaurado todo dia às 3h.
 
-A cada entrega, a área ganha uma implementação que chama a API Java, e as telas passam a usá-la sem precisar mudar enquanto o contrato for preservado. As regras de negócio ficam no backend; a demonstração continua para os testes e para o uso sem o backend.
+A cada entrega, a área ganha uma implementação que chama a API Java, e as telas passam a usá-la sem precisar mudar enquanto o contrato for preservado. As regras de negócio ficam no backend; a demonstração continua para os testes e para o uso sem o backend, só para leitura: ela recusa gravações com uma mensagem, sem simular que gravou.
+
+Os tipos que o frontend usa para falar com a API são gerados da descrição OpenAPI do serviço, guardada em [`contracts`](contracts/README.md), e a CI falha quando o código, a descrição e os tipos divergem. O que a API ainda não tem, como o estoque disponível de um produto (E3) e os pedidos de um cliente (E4), não aparece nas telas, em vez de aparecer com um número inventado.
 
 **Organização do domínio**
 
@@ -227,7 +229,7 @@ frontend/src/
 ├── layouts/      # Estruturas da área pública e da área interna
 ├── lib/          # Utilitários, hooks e funções de formatação, validação, ordenação e paginação, com seus testes
 ├── pages/        # Páginas públicas, as telas internas (app/) e o catálogo (design-system/)
-├── services/     # Contratos de serviço de cada área e a implementação de demonstração
+├── services/     # Contratos de serviço, as implementações HTTP, a de demonstração e os tipos gerados da API
 ├── session/      # Sessão de demonstração e verificações das rotas
 └── storage/      # Registro da demonstração no IndexedDB do navegador
 ```
@@ -270,6 +272,8 @@ A aplicação poderá ser acessada em:
 
 Para conhecer a área interna, use **Acessar Plataforma** e escolha um dos perfis.
 
+As telas de produtos e de clientes precisam do serviço de cadastros rodando (veja [Serviço de cadastros](#serviço-de-cadastros-backend)). Em desenvolvimento e na prévia, o Vite repassa os endereços `/api` para `http://127.0.0.1:8081`; outro endereço pode ser indicado em `PEDIMOVA_API_TARGET` ao iniciar o Vite. Uma build que fale com a API em outro endereço usa `VITE_API_URL` (veja `.env.example`). Sem o serviço, as duas telas mostram que não conseguiram carregar e oferecem tentar de novo; as demais áreas continuam funcionando com a demonstração.
+
 O catálogo de componentes, disponível apenas em desenvolvimento, fica em:
 
 `http://localhost:5173/design-system`
@@ -286,8 +290,19 @@ O catálogo de componentes, disponível apenas em desenvolvimento, fica em:
 | `npm run format:check` | Verifica a formatação sem modificar os arquivos  |
 | `npm test`             | Executa os testes uma vez, no Node e no Chromium |
 | `npm run test:watch`   | Executa os testes a cada arquivo salvo           |
+| `npm run api:types`    | Gera os tipos da API a partir de `contracts`     |
+| `npm run api:types:check` | Confere se os tipos da API estão em dia       |
+| `npm run e2e`          | Executa o teste de ponta a ponta (veja abaixo)   |
 
 Para rodar os testes de componentes em outros navegadores, instale-os com `npx playwright install firefox webkit` e indique quais usar: `TEST_BROWSERS=firefox,webkit npx vitest run --project browser`.
+
+O teste de ponta a ponta (`e2e/masterdata.e2e.ts`) usa as telas de produtos e de clientes no Chromium, no Firefox e no WebKit, sobre a API e um PostgreSQL. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam. Ele não roda na CI; com o frontend e o serviço de pé, rode:
+
+```bash
+E2E_APP_URL=http://127.0.0.1:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e
+```
+
+`E2E_BROWSERS` escolhe os navegadores (por padrão, os três) e `E2E_SCREENSHOTS`, uma pasta, guarda uma captura de cada passo.
 
 ### Serviço de cadastros (backend)
 
@@ -330,7 +345,7 @@ Os limites de cada campo são os mesmos da tabela: SKU com até 32 caracteres, d
 
 A alteração usa controle de concorrência otimista. Cada produto tem uma versão, que muda a cada gravação, inclusive na ativação e na desativação. O `If-Match` leva uma única etiqueta forte, a da versão lida (`"3"`): é uma restrição deliberada do contrato, mais estrita que a RFC 9110, que admite uma lista. Sem `If-Match`, ou com `*`, a alteração responde 428. Sobre uma versão que outra pessoa já alterou, responde 412: basta ler o produto de novo e refazer a alteração. Uma etiqueta fraca (`W/"3"`), uma lista de etiquetas ou algo que não seja uma versão também responde 412. Se duas alterações sobre a mesma versão chegam no mesmo instante, a segunda responde 409.
 
-Os erros seguem a RFC 9457 (`application/problem+json`). Um campo fora das regras responde 400, e um SKU repetido, na criação ou na alteração, 409; nos dois casos, a lista `errors` traz o campo em `pointer` (como `#/sku`) e a regra em `code` (como `NotBlank` ou `Unique`). Um corpo que não pode ser lido, como uma categoria desconhecida, também responde 400, mas sem essa lista. O mesmo vale para um número com casas decimais em `priceCents` ou `minimumStock`: o serviço recusa a fração em vez de cortá-la (`spring.jackson.deserialization.accept-float-as-int=false`), para que 25.90 enviado no lugar de 2590 não vire 25 centavos.
+Os erros seguem a RFC 9457 (`application/problem+json`). Um campo fora das regras responde 400, e um SKU repetido, na criação ou na alteração, 409; nos dois casos, a lista `errors` traz o campo em `pointer` (como `#/sku`) e a regra em `code` (como `NotBlank` ou `Unique`). Um valor que não pode ser lido também responde 400 com a lista: uma categoria desconhecida tem o código `Enum`, com os valores aceitos no detalhe, e um texto onde vai um número, o código `Type`. O detalhe nunca repete o valor enviado. Um número com casas decimais em `priceCents` ou `minimumStock` é recusado da mesma forma, com `Type`, em vez de cortado (`spring.jackson.deserialization.accept-float-as-int=false`), para que 25.90 enviado no lugar de 2590 não vire 25 centavos. Só um corpo que nem é JSON responde 400 sem a lista.
 
 As rotas de clientes seguem as mesmas convenções:
 
@@ -357,7 +372,20 @@ Os espaços no começo e no fim dos textos são descartados, e um complemento em
 
 A lista mostra o tipo, o nome, o documento, o e-mail, o telefone e a situação. A quantidade de pedidos e o histórico de pedidos vêm do serviço de pedidos, numa entrega seguinte.
 
-Com o serviço rodando, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`.
+Com o serviço rodando, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`. A mesma descrição, com os tipos de conteúdo, as respostas de erro de cada rota, os cabeçalhos de versão e as regras do CPF e do CNPJ, fica em [`contracts/masterdata-service.openapi.json`](contracts/README.md), que um teste mantém igual ao código.
+
+#### Roteiro de verificação dos cadastros
+
+Com o serviço e o frontend rodando, entre como **Administrador**:
+
+1. Em **Produtos**, use **Novo produto** e salve sem preencher: cada campo obrigatório mostra o que falta. Preencha, salve e recarregue a página: o produto continua lá.
+2. Cadastre outro produto com o mesmo SKU: o campo SKU diz que ele já existe.
+3. Abra o produto em duas abas. Salve uma mudança na primeira e outra na segunda: a segunda mostra o que mudou e não grava nada até você escolher entre a versão atual e as suas alterações.
+4. Desative o produto, confirme, e veja a situação mudar. Na lista, busque pelo nome ou SKU, filtre por categoria e situação, ordene pelo preço e mude de página: o endereço guarda tudo, e Voltar refaz o caminho.
+5. Em **Clientes**, cadastre uma pessoa física: um CPF com dígito errado é recusado no próprio campo. Cadastre outra com o mesmo CPF: o campo diz que ele já existe. Troque para pessoa jurídica: o campo passa a ser o CNPJ, que aceita letras.
+6. Busque o cliente pelo CPF ou CNPJ, com ou sem pontuação, e desative-o.
+7. Entre como **Financeiro**: o cliente aparece só para consulta, e **Novo cliente** não existe.
+8. Pare o serviço e recarregue a lista: ela diz que não conseguiu carregar. Suba o serviço de novo e use **Tentar de novo**.
 
 O código do serviço é organizado em camadas: `api` (entrada HTTP), `domain` (regras e acesso ao banco) e `core` (configuração e apoio técnico), mais `infrastructure` quando houver um adaptador técnico. Um teste de arquitetura confere as regras entre elas a cada build.
 
