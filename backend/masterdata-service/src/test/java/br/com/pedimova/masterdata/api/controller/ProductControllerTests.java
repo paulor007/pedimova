@@ -246,6 +246,15 @@ class ProductControllerTests {
 			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
 	}
 
+	// A price in reais where cents are expected: refused, not cut to 25 cents.
+	@Test
+	void refusesAFractionOfACent() {
+		String body = product("ESC-010", "Grampeador").replace("2590", "25.90");
+
+		assertThat(postProduct(body)).hasStatus(HttpStatus.BAD_REQUEST)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+	}
+
 	private UUID insert(String sku, String name, ProductCategory category, long priceCents, boolean active) {
 		return this.jdbc.sql("""
 				INSERT INTO product (sku, name, description, category, price_cents, minimum_stock, active)
