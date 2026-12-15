@@ -29,8 +29,28 @@ export type CreatedPeriod = Readonly<{
   createdBefore?: IsoDateTime;
 }>;
 
-/** Why a call failed, in terms a screen can act on. */
-export type ServiceErrorKind = "UNAVAILABLE";
+/**
+ * Why a call failed, in terms a screen can act on:
+ *
+ * - UNAVAILABLE: no answer, or an answer that is not about the request, such
+ *   as a server error; trying again later may work.
+ * - INVALID: the API refused fields of the request; `fields` says which.
+ * - OUTDATED: the record changed since it was read; read it again before
+ *   changing it, so that the change of someone else is not lost.
+ * - NOT_FOUND: the record of the change no longer exists.
+ */
+export type ServiceErrorKind =
+  "UNAVAILABLE" | "INVALID" | "OUTDATED" | "NOT_FOUND";
+
+/**
+ * A field the API refused: its path, as in address.postalCode, and the rule
+ * that refused it, as in NotBlank, Size, Pattern, ValidDocument or Unique.
+ * Each screen writes its own message for the field and the rule.
+ */
+export type FieldProblem = Readonly<{ field: string; rule: string }>;
+
+export type ServiceErrorOptions = ErrorOptions &
+  Readonly<{ fields?: readonly FieldProblem[] }>;
 
 /**
  * A call the platform could not answer. The message is written for the
@@ -38,10 +58,17 @@ export type ServiceErrorKind = "UNAVAILABLE";
  */
 export class ServiceError extends Error {
   readonly kind: ServiceErrorKind;
+  /** The fields the API refused, for INVALID; empty for the other kinds */
+  readonly fields: readonly FieldProblem[];
 
-  constructor(kind: ServiceErrorKind, message: string, options?: ErrorOptions) {
+  constructor(
+    kind: ServiceErrorKind,
+    message: string,
+    options?: ServiceErrorOptions,
+  ) {
     super(message, options);
     this.name = "ServiceError";
     this.kind = kind;
+    this.fields = options?.fields ?? [];
   }
 }

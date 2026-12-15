@@ -5,7 +5,7 @@ import type { Product } from "../domain/product";
 import type { PlatformData } from "../domain/platformData";
 import type { Page } from "../lib/pagination";
 import type { PlatformStore } from "../storage/platformStore";
-import { serve, type DemoBackend } from "./demoBackend";
+import { refuseWrite, serve, type DemoBackend } from "./demoBackend";
 import { pageOf, sameAs, textMatches, type SortValues } from "./demoListing";
 import type {
   ProductQuery,
@@ -80,5 +80,13 @@ export function demoProductService(
         async () =>
           (await store.read()).products.find((p) => p.id === id) ?? null,
       ),
+    create: (_draft, { signal } = {}) =>
+      refuseWrite(backend, { area: "PRODUCTS", signal }),
+    update: (_record, _draft, { signal } = {}) =>
+      refuseWrite(backend, { area: "PRODUCTS", signal }),
+    activate: (_id, { signal } = {}) =>
+      refuseWrite(backend, { area: "PRODUCTS", signal }),
+    deactivate: (_id, { signal } = {}) =>
+      refuseWrite(backend, { area: "PRODUCTS", signal }),
   };
 }

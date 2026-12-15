@@ -104,7 +104,7 @@ describe("the detail of a customer (RF05)", () => {
     const detail = await setup().get(await idOf("Serra"));
 
     expect(detail?.customer.name).toBe("Empório Serra Azul Ltda");
-    expect(detail?.orders.map((o) => o.number)).toEqual([1042, 1038]);
+    expect(detail?.orders?.map((o) => o.number)).toEqual([1042, 1038]);
     // #1042 (R$ 1.463,50, paid) and #1038 (R$ 424,80, delivered)
     expect(detail?.totalBoughtCents).toBe(188830);
   });
@@ -113,7 +113,7 @@ describe("the detail of a customer (RF05)", () => {
     const detail = await setup().get(await idOf("Papelaria"));
 
     // #1043 awaits payment; #1040 was paid, then cancelled and refunded.
-    expect(detail?.orders.map((o) => [o.number, o.status])).toEqual([
+    expect(detail?.orders?.map((o) => [o.number, o.status])).toEqual([
       [1043, "AWAITING_PAYMENT"],
       [1040, "CANCELLED"],
     ]);
@@ -137,5 +137,31 @@ describe("the detail of a customer (RF05)", () => {
     const unknown = "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f" as CustomerId;
 
     expect(await setup().get(unknown)).toBeNull();
+  });
+});
+
+// ADR 0002: the demonstration only reads; saving a customer needs the API.
+describe("a write in the demonstration", () => {
+  it("is refused, and changes no customer", async () => {
+    const customers = setup();
+    const id = await idOf("Serra");
+    const before = await customers.get(id);
+    const draft = { ...before!.customer, name: "Outro nome" };
+
+    const writes = [
+      customers.create(draft),
+      customers.update(before!.customer, draft),
+      customers.activate(id),
+      customers.deactivate(id),
+    ];
+
+    for (const write of writes) {
+      await expect(write).rejects.toMatchObject({
+        name: "ServiceError",
+        kind: "UNAVAILABLE",
+        message: "A demonstração só mostra os dados: gravar exige a API.",
+      });
+    }
+    expect(await customers.get(id)).toEqual(before);
   });
 });
