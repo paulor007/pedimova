@@ -283,6 +283,39 @@ class CustomerControllerTests {
 		assertThat(output).contains("customer_document_unique").doesNotContain("52998224725");
 	}
 
+	// A kind or a state outside the list is not readable as JSON, and still
+	// points at its field, with the accepted values and without the one sent.
+	@Test
+	void pointsAtAKindOutsideTheList() {
+		MvcTestResult refused = postCustomer(customer("ROBOT", "Maria da Silva", "52998224725")).exchange();
+
+		assertThat(refused).hasStatus(HttpStatus.BAD_REQUEST)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "errors": [ { "pointer": "#/kind", "code": "Enum", "detail": "Use one of: PERSON, COMPANY" } ] }
+					""");
+		assertThat(refused).bodyText().doesNotContain("ROBOT").doesNotContain("52998224725");
+	}
+
+	@Test
+	void pointsAtAStateOutsideTheList() {
+		String body = customer("PERSON", "Maria da Silva", "52998224725").replace("\"MG\"", "\"XX\"");
+
+		MvcTestResult refused = postCustomer(body).exchange();
+
+		assertThat(refused).hasStatus(HttpStatus.BAD_REQUEST).bodyJson().isLenientlyEqualTo("""
+				{ "errors": [ { "pointer": "#/address/state", "code": "Enum" } ] }
+				""");
+		assertThat(refused).bodyJson().extractingPath("$.errors.length()").isEqualTo(1);
+		assertThat(refused).bodyJson()
+			.extractingPath("$.errors[0].detail")
+			.asString()
+			.startsWith("Use one of: AC, AL, AM")
+			.endsWith("SE, SP, TO");
+		assertThat(refused).bodyText().doesNotContain("XX").doesNotContain("52998224725");
+	}
+
 	@Test
 	void listsEveryFieldLeftOut() {
 		assertThat(postCustomer("{}")).hasStatus(HttpStatus.BAD_REQUEST)
