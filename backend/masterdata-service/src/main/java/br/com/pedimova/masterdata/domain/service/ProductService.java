@@ -3,6 +3,7 @@ package br.com.pedimova.masterdata.domain.service;
 import java.util.UUID;
 
 import br.com.pedimova.masterdata.core.data.Paging;
+import br.com.pedimova.masterdata.domain.exception.OutdatedVersionException;
 import br.com.pedimova.masterdata.domain.exception.ProductNotFoundException;
 import br.com.pedimova.masterdata.domain.exception.SkuInUseException;
 import br.com.pedimova.masterdata.domain.filter.ProductFilter;
@@ -56,9 +57,24 @@ public class ProductService {
 		return product;
 	}
 
+	// The client says which version it read. If someone changed the product
+	// since, the change is refused, so that it does not erase the other one
+	// unseen. Two changes over the same version at the same instant both pass
+	// this check; @Version refuses the second when it is written.
+	@Transactional
+	public Product update(UUID id, long versionRead, ProductData data) {
+		Product product = findOrFail(id);
+		if (product.getVersion() != versionRead) {
+			throw new OutdatedVersionException(versionRead, product.getVersion());
+		}
+		product.update(data);
+		flush(product);
+		return product;
+	}
+
 	// The database has the last word on a repeated SKU: two requests with the
-	// same new SKU could both pass a check made before the insert. Sending the
-	// change now, inside the method, turns the refusal into an answer.
+	// same SKU could both pass a check made before writing. Sending the change
+	// now, inside the method, turns the refusal into an answer.
 	private void flush(Product product) {
 		try {
 			this.productRepository.flush();

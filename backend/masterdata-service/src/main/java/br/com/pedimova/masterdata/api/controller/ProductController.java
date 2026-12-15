@@ -10,6 +10,7 @@ import br.com.pedimova.masterdata.api.model.PageModel;
 import br.com.pedimova.masterdata.api.model.ProductModel;
 import br.com.pedimova.masterdata.api.model.ProductSummaryModel;
 import br.com.pedimova.masterdata.api.model.input.ProductInput;
+import br.com.pedimova.masterdata.core.web.EntityTags;
 import br.com.pedimova.masterdata.domain.filter.ProductFilter;
 import br.com.pedimova.masterdata.domain.filter.ProductSortColumn;
 import br.com.pedimova.masterdata.domain.model.Product;
@@ -19,12 +20,15 @@ import jakarta.validation.Valid;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -32,10 +36,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
- * The HTTP routes of products. Spring turns the parameters of the address into Java
- * values, the service reads the products, and the assemblers turn them into the models
- * the client sees. A value that does not convert, such as category=BOOKS, answers 400
- * before reaching this class.
+ * The HTTP routes of products. Spring turns the parameters of the address and the body
+ * into Java values, the service reads and writes the products, and the assemblers turn
+ * them into the models the client sees. A value that does not convert, such as
+ * category=BOOKS, answers 400 before reaching this class.
  */
 @RestController
 @RequestMapping("/products")
@@ -68,9 +72,12 @@ class ProductController {
 		return PageModel.of(products.map(this.productSummaryModelAssembler::toModel));
 	}
 
+	// The ETag carries the version, which the edit screen sends back in
+	// If-Match when it saves. A read with If-None-Match holding that same tag
+	// gets 304, without the body: Spring compares the tags.
 	@GetMapping("/{id}")
-	ProductModel get(@PathVariable UUID id) {
-		return this.productModelAssembler.toModel(this.productService.findOrFail(id));
+	ResponseEntity<ProductModel> get(@PathVariable UUID id) {
+		return withVersion(ResponseEntity.ok(), this.productService.findOrFail(id));
 	}
 
 	// 201 Created, with the address of the new product in Location and the
@@ -85,7 +92,22 @@ class ProductController {
 			.path("/{id}")
 			.buildAndExpand(product.getId())
 			.toUri();
-		return ResponseEntity.created(location).body(this.productModelAssembler.toModel(product));
+		return withVersion(ResponseEntity.created(location), product);
+	}
+
+	// A change is made over the version in If-Match, the ETag of the read it
+	// started from: without it, 428; over a version someone changed since,
+	// 412. The fields follow the same rules as in the creation.
+	@PutMapping("/{id}")
+	ResponseEntity<ProductModel> update(@PathVariable UUID id, @RequestBody @Valid ProductInput input,
+			@RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
+		Product product = this.productService.update(id, EntityTags.versionIn(ifMatch),
+				this.productInputDisassembler.toDomainObject(input));
+		return withVersion(ResponseEntity.ok(), product);
+	}
+
+	private ResponseEntity<ProductModel> withVersion(ResponseEntity.BodyBuilder response, Product product) {
+		return response.eTag(EntityTags.of(product.getVersion())).body(this.productModelAssembler.toModel(product));
 	}
 
 }

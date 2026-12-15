@@ -3,8 +3,10 @@ package br.com.pedimova.masterdata.api.exceptionhandler;
 import java.util.Comparator;
 import java.util.List;
 
+import br.com.pedimova.masterdata.core.web.EntityTags;
 import br.com.pedimova.masterdata.domain.exception.BusinessException;
 import br.com.pedimova.masterdata.domain.exception.NotFoundException;
+import br.com.pedimova.masterdata.domain.exception.OutdatedVersionException;
 import br.com.pedimova.masterdata.domain.exception.ValueInUseException;
 
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -14,6 +16,8 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -22,7 +26,9 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 /**
  * Every error of the API, in the format of RFC 9457 (application/problem+json). The
  * errors of Spring MVC itself, such as a parameter that does not convert, come from the
- * class it extends; the methods below answer the domain and the unexpected.
+ * class it extends; the methods below answer the domain, the unexpected, and the two
+ * errors of Spring MVC that need another answer: fields out of the rules, and a change
+ * without If-Match.
  */
 @RestControllerAdvice
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -39,6 +45,13 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
 		body.setProperty("errors", List.of(FieldProblem.of(ex.getField(), "Unique", ex.getMessage())));
 		return handleExceptionInternal(ex, body, new HttpHeaders(), HttpStatus.CONFLICT, request);
+	}
+
+	// The change was made over a version that someone has changed since, so the
+	// condition in If-Match failed. Reading the record again shows what changed.
+	@ExceptionHandler(OutdatedVersionException.class)
+	ResponseEntity<Object> handleOutdatedVersion(OutdatedVersionException ex, WebRequest request) {
+		return problem(ex, HttpStatus.PRECONDITION_FAILED, ex.getMessage(), request);
 	}
 
 	// Two requests changed the same row at the same moment, and this one came
@@ -78,6 +91,18 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		ProblemDetail body = ex.getBody();
 		body.setProperty("errors", errors);
 		return handleExceptionInternal(ex, body, headers, status, request);
+	}
+
+	// A change without If-Match could erase another one unseen. 428 says that
+	// the request has to be conditional, which a plain 400 would not.
+	@Override
+	protected ResponseEntity<Object> handleServletRequestBindingException(ServletRequestBindingException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		if (ex instanceof MissingRequestHeaderException missing
+				&& HttpHeaders.IF_MATCH.equalsIgnoreCase(missing.getHeaderName())) {
+			return problem(ex, HttpStatus.PRECONDITION_REQUIRED, EntityTags.VERSION_REQUIRED, request);
+		}
+		return super.handleServletRequestBindingException(ex, headers, status, request);
 	}
 
 	private ResponseEntity<Object> problem(Exception ex, HttpStatus status, String detail, WebRequest request) {
