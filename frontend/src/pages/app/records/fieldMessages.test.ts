@@ -3,24 +3,24 @@ import { describe, expect, it } from "vitest";
 import { errorsFromApi, messageForRule, tooLong } from "./fieldMessages";
 
 const MESSAGES = {
-  required: "Informe o e-mail.",
-  format: "Use um e-mail como nome@empresa.com.br.",
-  tooLong: tooLong(254),
-  taken: "Já existe um cliente com este e-mail.",
+  required: "Informe o código.",
+  format: "Use letras maiúsculas e números.",
+  tooLong: tooLong(32),
+  taken: "Já existe um cadastro com este código.",
 };
 
 describe("the message of a rule the API applied", () => {
   it.each([
-    ["NotBlank", "Informe o e-mail."],
-    ["NotNull", "Informe o e-mail."],
-    ["NotEmpty", "Informe o e-mail."],
-    ["Size", "Use no máximo 254 caracteres."],
-    ["Unique", "Já existe um cliente com este e-mail."],
-    ["Pattern", "Use um e-mail como nome@empresa.com.br."],
-    ["Email", "Use um e-mail como nome@empresa.com.br."],
-    ["ValidDocument", "Use um e-mail como nome@empresa.com.br."],
-    ["Enum", "Use um e-mail como nome@empresa.com.br."],
-    ["Type", "Use um e-mail como nome@empresa.com.br."],
+    ["NotBlank", "Informe o código."],
+    ["NotNull", "Informe o código."],
+    ["NotEmpty", "Informe o código."],
+    ["Size", "Use no máximo 32 caracteres."],
+    ["Unique", "Já existe um cadastro com este código."],
+    ["Pattern", "Use letras maiúsculas e números."],
+    ["Email", "Use letras maiúsculas e números."],
+    ["ValidDocument", "Use letras maiúsculas e números."],
+    ["Enum", "Use letras maiúsculas e números."],
+    ["Type", "Use letras maiúsculas e números."],
     ["PositiveOrZero", "Use zero ou um número maior."],
     ["Min", "Use zero ou um número maior."],
     ["SomethingNew", "Confira este campo."],
@@ -43,19 +43,19 @@ describe("the message of a rule the API applied", () => {
 
 describe("the errors of the API in a form", () => {
   const messagesOf = (field: string) =>
-    field === "email" ? (["email", MESSAGES] as const) : null;
+    field === "code" ? (["code", MESSAGES] as const) : null;
 
   it("keeps the first rule of each field", () => {
     expect(
       errorsFromApi(
         [
-          { field: "email", rule: "Unique" },
-          { field: "email", rule: "Size" },
+          { field: "code", rule: "Unique" },
+          { field: "code", rule: "Size" },
         ],
         messagesOf,
       ),
     ).toEqual({
-      errors: { email: "Já existe um cliente com este e-mail." },
+      errors: { code: "Já existe um cadastro com este código." },
       unplaced: false,
     });
   });

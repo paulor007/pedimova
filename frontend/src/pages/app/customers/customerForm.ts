@@ -188,7 +188,6 @@ function messagesOf(field: CustomerField, kind: CustomerKind): FieldMessages {
         required: "Informe o e-mail, que recebe os avisos dos pedidos.",
         format: "Use um e-mail como nome@empresa.com.br.",
         tooLong: tooLong(RULES.email.maxLength),
-        taken: "Já existe um cliente com este e-mail.",
       };
     case "phone":
       return {
