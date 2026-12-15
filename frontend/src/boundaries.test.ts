@@ -27,6 +27,10 @@ describe("the layers of src", () => {
     ["src/demo/generator.ts", "../storage/platformStore"],
     ["src/storage/platformStore.ts", "../services/platformServices"],
     ["src/services/demoOrderService.ts", "../demo/scenario"],
+    ["src/pages/app/ProductsPage.tsx", "../../services/httpProductService"],
+    ["src/pages/app/ProductsPage.tsx", "../../services/httpClient"],
+    ["src/pages/app/ProductsPage.tsx", "../../services/masterdataApi"],
+    ["src/pages/app/ProductsPage.tsx", "../../services/fakeApi"],
   ])("keep %s away from %s", async (file, path) => {
     const problems = await boundaryProblems(file, `import "${path}";`);
 
@@ -40,6 +44,9 @@ describe("the layers of src", () => {
     ["src/domain/orderRules.ts", "../lib/dates"],
     ["src/storage/platformStore.ts", "../demo/generator"],
     ["src/services/demoOrderService.ts", "../storage/platformStore"],
+    ["src/pages/app/ProductsPage.tsx", "../../services/productService"],
+    ["src/pages/app/ProductsPage.tsx", "../../services/servicesContext"],
+    ["src/services/httpProductService.ts", "./masterdataApi"],
     // Tests use the scenario of the demonstration as data.
     ["src/domain/invariants.test.ts", "../demo/scenario"],
   ])("let %s import %s", async (file, path) => {

@@ -9,6 +9,9 @@ import { demoInventoryService } from "./demoInventoryService";
 import { demoOrderService } from "./demoOrderService";
 import { demoPaymentService } from "./demoPaymentService";
 import { demoProductService } from "./demoProductService";
+import { apiBaseUrl, httpClient } from "./httpClient";
+import { httpCustomerService } from "./httpCustomerService";
+import { httpProductService } from "./httpProductService";
 import type { InventoryService } from "./inventoryService";
 import type { OrderService } from "./orderService";
 import type { PaymentService } from "./paymentService";
@@ -38,10 +41,19 @@ export function demoServices(
 }
 
 /**
- * The services of this browser. It is the only place that knows they come
- * from the demonstration: when the backend arrives, this function switches
- * to it and no screen has to change.
+ * The services of this browser, and the only place that knows where each
+ * area comes from (ADR 0002). Products and customers come from the API of
+ * the masterdata service, which reads and writes them; the areas whose
+ * service is still to come keep the demonstration, which only reads.
  */
-export function browserServices(): PlatformServices {
-  return demoServices(browserPlatformStore(), DEFAULT_BACKEND);
+export function browserServices(
+  baseUrl: string = apiBaseUrl(),
+): PlatformServices {
+  const masterdata = httpClient({ baseUrl });
+
+  return {
+    ...demoServices(browserPlatformStore(), DEFAULT_BACKEND),
+    customers: httpCustomerService(masterdata),
+    products: httpProductService(masterdata),
+  };
 }
