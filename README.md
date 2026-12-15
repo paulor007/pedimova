@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis de demonstração, biblioteca de componentes, dados de demonstração e uma camada de serviços pronta para receber as APIs. A E1 — Cadastros está em andamento: o serviço de cadastros, em Java, já lista e mostra produtos por uma API documentada em OpenAPI, e o cadastro de produtos e os clientes vêm nas próximas atividades. Daí em diante, cada entrega liga um serviço às suas telas. As prévias apresentadas utilizam dados ilustrativos.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis de demonstração, biblioteca de componentes, dados de demonstração e uma camada de serviços pronta para receber as APIs. A E1 — Cadastros está em andamento: o serviço de cadastros, em Java, já lista, mostra e cria produtos por uma API documentada em OpenAPI, e a edição e a desativação de produtos e os clientes vêm nas próximas atividades. Daí em diante, cada entrega liga um serviço às suas telas. As prévias apresentadas utilizam dados ilustrativos.
 
 ## O que é
 
@@ -316,10 +316,15 @@ Para compilar e rodar os testes: `./mvnw verify`. O Docker precisa estar em exec
 
 No PowerShell, utilize `.\mvnw.cmd` no lugar de `./mvnw`. No Prompt de Comando, utilize `mvnw.cmd`.
 
-As rotas de leitura de produtos:
+As rotas de produtos:
 
 - `GET /products`: a lista, em páginas de 20, com os parâmetros `search` (parte do nome ou do SKU), `category`, `active`, `sortColumn` (`SKU`, `NAME` ou `PRICE`), `direction` (`ASC` ou `DESC`) e `page`, a partir de 1;
-- `GET /products/{id}`: um produto, ou 404 quando ele não existe.
+- `GET /products/{id}`: um produto, ou 404 quando ele não existe;
+- `POST /products`: um produto novo, já ativo, com `sku`, `name`, `description`, `category`, `priceCents` e `minimumStock`, todos obrigatórios. Responde 201, com o endereço do produto em `Location` e o produto no corpo, ou 409 quando o SKU já existe.
+
+Os limites de cada campo são os mesmos da tabela: SKU com até 32 caracteres, de letras maiúsculas e números, em grupos ligados por um hífen, como `COZ-001`; nome com até 120 caracteres; descrição com até 2.000, podendo ficar vazia; categoria `KITCHEN`, `OFFICE`, `CLEANING` ou `APPLIANCES`; preço em centavos e estoque mínimo em números inteiros, a partir de 0. Os espaços no começo e no fim do nome e da descrição são descartados.
+
+Os erros seguem a RFC 9457 (`application/problem+json`). Um campo fora das regras responde 400, e um SKU repetido, 409; nos dois casos, a lista `errors` traz o campo em `pointer` (como `#/sku`) e a regra em `code` (como `NotBlank` ou `Unique`). Um corpo que não pode ser lido, como uma categoria desconhecida ou um preço com casas decimais, também responde 400, mas sem essa lista.
 
 Com o serviço rodando, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`.
 
