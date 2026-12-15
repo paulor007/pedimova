@@ -97,7 +97,9 @@ function columnsFor(
       id: "document",
       header: "Documento",
       cell: (row) => (
-        <span className="font-mono text-sm">{maskDocument(row.document)}</span>
+        <span className="font-mono text-sm whitespace-nowrap">
+          {maskDocument(row.document)}
+        </span>
       ),
     },
     { id: "email", header: "E-mail", cell: (row) => row.email },
@@ -136,7 +138,9 @@ function CustomerCard({ customer }: { customer: CustomerSummary }) {
       <div className="grid gap-0.5 text-sm text-fg-muted">
         <span>
           {CUSTOMER_KIND[customer.kind].label} ·{" "}
-          <span className="font-mono">{maskDocument(customer.document)}</span>
+          <span className="font-mono whitespace-nowrap">
+            {maskDocument(customer.document)}
+          </span>
         </span>
         <span className="break-all">{customer.email}</span>
       </div>
