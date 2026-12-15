@@ -70,6 +70,20 @@ public class CustomerService {
 		return customer;
 	}
 
+	// A customer is deactivated, never deleted (RN17): its orders still point
+	// to it. Either state again changes nothing, not even the version.
+	@Transactional
+	public void activate(UUID id) {
+		findOrFail(id).activate();
+		this.customerRepository.flush();
+	}
+
+	@Transactional
+	public void deactivate(UUID id) {
+		findOrFail(id).deactivate();
+		this.customerRepository.flush();
+	}
+
 	// The database has the last word on a repeated document (RN17): two
 	// requests with the same one could both pass a check made before writing.
 	private void flush() {

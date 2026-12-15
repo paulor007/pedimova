@@ -18,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -493,6 +494,58 @@ class CustomerControllerTests {
 			.bodyJson()
 			.extractingPath("$.active")
 			.isEqualTo(false);
+	}
+
+	// The customer stays, inactive: the list and the edit screen still show
+	// it. The second request finds it inactive and changes nothing.
+	@Test
+	void deactivatesACustomerWithoutDeletingIt() {
+		UUID id = insert("PERSON", "Maria da Silva", "52998224725", true);
+
+		assertThat(this.mvc.delete().uri("/customers/{id}/active", id)).hasStatus(HttpStatus.NO_CONTENT)
+			.bodyText()
+			.isEmpty();
+		assertThat(this.mvc.delete().uri("/customers/{id}/active", id)).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(row(id)).containsEntry("active", false).containsEntry("version", 1L);
+		assertThat(this.mvc.get().uri("/customers/{id}", id)).hasStatusOk()
+			.hasHeader(HttpHeaders.ETAG, "\"1\"")
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "document": "52998224725", "active": false, "version": 1 }
+					""");
+		assertThat(this.mvc.get().uri("/customers").param("active", "false")).bodyJson()
+			.extractingPath("$.items[*].document")
+			.asArray()
+			.containsExactly("52998224725");
+	}
+
+	@Test
+	void activatesACustomerAgain() {
+		UUID id = insert("PERSON", "Maria da Silva", "52998224725", false);
+
+		assertThat(this.mvc.put().uri("/customers/{id}/active", id)).hasStatus(HttpStatus.NO_CONTENT)
+			.bodyText()
+			.isEmpty();
+		assertThat(this.mvc.put().uri("/customers/{id}/active", id)).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(row(id)).containsEntry("active", true).containsEntry("version", 1L);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "PUT", "DELETE" })
+	void answersNotFoundForTheSituationOfAnUnknownCustomer(String method) {
+		assertThat(this.mvc.method(HttpMethod.valueOf(method)).uri("/customers/{id}/active", UUID.randomUUID()))
+			.hasStatus(HttpStatus.NOT_FOUND)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+	}
+
+	// RN17: a customer is deactivated, never deleted, and no route deletes one.
+	@Test
+	void neverDeletesACustomer() {
+		UUID id = insert("PERSON", "Maria da Silva", "52998224725", true);
+
+		assertThat(this.mvc.delete().uri("/customers/{id}", id)).hasStatus(HttpStatus.METHOD_NOT_ALLOWED)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(row(id)).containsEntry("active", true).containsEntry("version", 0L);
 	}
 
 	// A customer with the address of every test; the kind, the name, the

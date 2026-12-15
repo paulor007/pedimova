@@ -22,6 +22,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -98,6 +99,22 @@ class CustomerController {
 		Customer customer = this.customerService.update(id, EntityTags.versionIn(ifMatch),
 				this.customerInputDisassembler.toDomainObject(input));
 		return withVersion(ResponseEntity.ok(), customer);
+	}
+
+	// The situation is a resource of its own, as for products: PUT puts the
+	// customer in the active state, DELETE takes it out, 204 also when it is
+	// already there. The customer itself is never deleted (RN17), and no route
+	// deletes one.
+	@PutMapping("/{id}/active")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void activate(@PathVariable UUID id) {
+		this.customerService.activate(id);
+	}
+
+	@DeleteMapping("/{id}/active")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void deactivate(@PathVariable UUID id) {
+		this.customerService.deactivate(id);
 	}
 
 	private ResponseEntity<CustomerModel> withVersion(ResponseEntity.BodyBuilder response, Customer customer) {
