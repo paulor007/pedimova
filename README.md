@@ -332,6 +332,31 @@ A alteração usa controle de concorrência otimista. Cada produto tem uma vers�
 
 Os erros seguem a RFC 9457 (`application/problem+json`). Um campo fora das regras responde 400, e um SKU repetido, na criação ou na alteração, 409; nos dois casos, a lista `errors` traz o campo em `pointer` (como `#/sku`) e a regra em `code` (como `NotBlank` ou `Unique`). Um corpo que não pode ser lido, como uma categoria desconhecida, também responde 400, mas sem essa lista. O mesmo vale para um número com casas decimais em `priceCents` ou `minimumStock`: o serviço recusa a fração em vez de cortá-la (`spring.jackson.deserialization.accept-float-as-int=false`), para que 25.90 enviado no lugar de 2590 não vire 25 centavos.
 
+As rotas de clientes seguem as mesmas convenções:
+
+- `GET /customers`: a lista, em páginas de 20, com os parâmetros `search` (parte do nome, ou do CPF ou CNPJ, digitado com ou sem pontuação), `active`, `sortColumn` (`NAME`), `direction` e `page`;
+- `GET /customers/{id}`: um cliente, com o endereço de entrega e a versão em `ETag`, ou 404 quando ele não existe. Com `If-None-Match`, a resposta é 304;
+- `POST /customers`: um cliente novo, já ativo, com `kind`, `name`, `document`, `email`, `phone` e `address`, todos obrigatórios. O endereço tem `postalCode`, `street`, `number`, `complement`, `district`, `city` e `state`, e só o complemento pode faltar. Responde 201, com `Location`, `ETag` e o cliente no corpo, ou 409 quando o documento já pertence a outro cliente;
+- `PUT /customers/{id}`: altera um cliente, com os mesmos campos e regras da criação, sobre a versão lida em `If-Match`, com as mesmas respostas da alteração de produtos;
+- `PUT /customers/{id}/active` e `DELETE /customers/{id}/active`: ativam e desativam um cliente, com 204, ou 404 quando ele não existe.
+
+Um cliente nunca é excluído, só desativado: os pedidos dele continuam apontando para ele, e nenhuma rota o exclui.
+
+O tipo (`kind`) decide o documento. `PERSON` tem um CPF, com 11 números, e `COMPANY`, um CNPJ, com 12 letras maiúsculas ou números seguidos de 2 números, o que inclui o CNPJ alfanumérico. O documento vai sem pontuação (`52998224725`, e não `529.982.247-25`) e com dígitos verificadores válidos. A API e o banco conferem esses dígitos, e o banco garante que dois clientes nunca tenham o mesmo documento. Um documento fora dessas regras responde 400, com `#/document` e o código `ValidDocument`. Um documento repetido responde 409, com o código `Unique`, e a mensagem não repete o documento.
+
+Os demais campos:
+
+- nome com até 150 caracteres;
+- e-mail obrigatório, com até 254 caracteres, um único `@` e sem espaços;
+- telefone só com números, com o DDD (10 ou 11);
+- CEP com 8 números;
+- rua com até 120 caracteres, número com até 20 (texto, como `S/N` ou `120-A`), complemento com até 60, bairro e cidade com até 80;
+- UF entre as 27 siglas (`MG`, `SP`, `DF`...).
+
+Os espaços no começo e no fim dos textos são descartados, e um complemento em branco é gravado como ausente. Os erros dos campos do endereço apontam para o campo dentro dele, como `#/address/postalCode`.
+
+A lista mostra o tipo, o nome, o documento, o e-mail, o telefone e a situação. A quantidade de pedidos e o histórico de pedidos vêm do serviço de pedidos, numa entrega seguinte.
+
 Com o serviço rodando, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`.
 
 O código do serviço é organizado em camadas: `api` (entrada HTTP), `domain` (regras e acesso ao banco) e `core` (configuração e apoio técnico), mais `infrastructure` quando houver um adaptador técnico. Um teste de arquitetura confere as regras entre elas a cada build.
