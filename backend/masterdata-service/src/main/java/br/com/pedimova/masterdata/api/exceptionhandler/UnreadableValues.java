@@ -38,11 +38,17 @@ final class UnreadableValues {
 		return Optional.of(new FieldProblem(pointer, TYPE, expectedKindOf(target)));
 	}
 
-	// RFC 6901: each step of the path is a property name or a list index.
+	// RFC 6901: each step of the path is a property name or a list index, and a name
+	// writes ~ as ~0 and / as ~1, so that a slash inside a name is not a step.
 	private static String pointerTo(List<JacksonException.Reference> path) {
 		return path.stream()
-			.map((step) -> (step.getPropertyName() != null) ? step.getPropertyName() : String.valueOf(step.getIndex()))
+			.map((step) -> (step.getPropertyName() != null) ? escaped(step.getPropertyName())
+					: String.valueOf(step.getIndex()))
 			.collect(Collectors.joining("/", "#/", ""));
+	}
+
+	private static String escaped(String name) {
+		return name.replace("~", "~0").replace("/", "~1");
 	}
 
 	private static String constantsOf(Class<?> type) {
