@@ -12,10 +12,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MockMvcTester.MockMvcRequestBuilder;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Transactional;
 
 /*
@@ -186,6 +189,63 @@ class ProductControllerTests {
 			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
 	}
 
+	@Test
+	void createsAProductAndAnswersWhereItIs() {
+		MvcTestResult created = postProduct(product("ESC-010", " Grampeador ")).exchange();
+
+		assertThat(created).hasStatus(HttpStatus.CREATED).bodyJson().isLenientlyEqualTo("""
+				{ "sku": "ESC-010", "name": "Grampeador", "active": true, "version": 0 }
+				""");
+		String location = created.getResponse().getHeader(HttpHeaders.LOCATION);
+		assertThat(location).matches("http://localhost/products/[0-9a-f-]{36}");
+		assertThat(this.mvc.get().uri(location)).hasStatusOk().bodyJson().extractingPath("$.sku").isEqualTo("ESC-010");
+	}
+
+	@Test
+	void refusesARepeatedSku() {
+		insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(postProduct(product("ESC-010", "Outro grampeador"))).hasStatus(HttpStatus.CONFLICT)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "errors": [ { "pointer": "#/sku", "code": "Unique" } ] }
+					""");
+	}
+
+	@Test
+	void listsEveryFieldLeftOut() {
+		assertThat(postProduct("{}")).hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson()
+			.extractingPath("$.errors[*].pointer")
+			.asArray()
+			.containsExactly("#/category", "#/description", "#/minimumStock", "#/name", "#/priceCents", "#/sku");
+	}
+
+	@Test
+	void checksTheFormatOfEachField() {
+		String body = """
+				{ "sku": "esc 10", "name": "%s", "description": "", "category": "OFFICE",
+				  "priceCents": -1, "minimumStock": -1 }
+				""".formatted("a".repeat(121));
+
+		assertThat(postProduct(body)).hasStatus(HttpStatus.BAD_REQUEST).bodyJson().isLenientlyEqualTo("""
+				{ "errors": [
+				  { "pointer": "#/minimumStock", "code": "PositiveOrZero" },
+				  { "pointer": "#/name", "code": "Size" },
+				  { "pointer": "#/priceCents", "code": "PositiveOrZero" },
+				  { "pointer": "#/sku", "code": "Pattern" } ] }
+				""");
+	}
+
+	@Test
+	void refusesACategoryOutsideTheList() {
+		String body = product("ESC-010", "Grampeador").replace("OFFICE", "BOOKS");
+
+		assertThat(postProduct(body)).hasStatus(HttpStatus.BAD_REQUEST)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+	}
+
 	private UUID insert(String sku, String name, ProductCategory category, long priceCents, boolean active) {
 		return this.jdbc.sql("""
 				INSERT INTO product (sku, name, description, category, price_cents, minimum_stock, active)
@@ -199,6 +259,24 @@ class ProductControllerTests {
 			.param("active", active)
 			.query(UUID.class)
 			.single();
+	}
+
+	// The body of a create or of a change; the tests vary the SKU and the name.
+	private static String product(String sku, String name) {
+		return """
+				{
+				  "sku": "%s",
+				  "name": "%s",
+				  "description": "Para até 20 folhas",
+				  "category": "OFFICE",
+				  "priceCents": 2590,
+				  "minimumStock": 3
+				}
+				""".formatted(sku, name);
+	}
+
+	private MockMvcRequestBuilder postProduct(String body) {
+		return this.mvc.post().uri("/products").contentType(MediaType.APPLICATION_JSON).content(body);
 	}
 
 	// P-01 to P-21, all in one statement: generate_series gives the numbers.

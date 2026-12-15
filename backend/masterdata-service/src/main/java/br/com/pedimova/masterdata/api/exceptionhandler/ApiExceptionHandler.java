@@ -1,13 +1,19 @@
 package br.com.pedimova.masterdata.api.exceptionhandler;
 
+import java.util.Comparator;
+import java.util.List;
+
 import br.com.pedimova.masterdata.domain.exception.BusinessException;
 import br.com.pedimova.masterdata.domain.exception.NotFoundException;
+import br.com.pedimova.masterdata.domain.exception.ValueInUseException;
 
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -24,6 +30,15 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(NotFoundException.class)
 	ResponseEntity<Object> handleNotFound(NotFoundException ex, WebRequest request) {
 		return problem(ex, HttpStatus.NOT_FOUND, ex.getMessage(), request);
+	}
+
+	// A value that must be unique, such as the SKU, is taken. The answer points
+	// at the field, in the same shape as the field rules below.
+	@ExceptionHandler(ValueInUseException.class)
+	ResponseEntity<Object> handleValueInUse(ValueInUseException ex, WebRequest request) {
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+		body.setProperty("errors", List.of(FieldProblem.of(ex.getField(), "Unique", ex.getMessage())));
+		return handleExceptionInternal(ex, body, new HttpHeaders(), HttpStatus.CONFLICT, request);
 	}
 
 	// Two requests changed the same row at the same moment, and this one came
@@ -47,6 +62,22 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	ResponseEntity<Object> handleUnexpected(Exception ex, WebRequest request) {
 		this.logger.error("Unexpected error", ex);
 		return problem(ex, HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error happened; it was recorded", request);
+	}
+
+	// Bean Validation reports every field out of the rules at once, so that a
+	// screen can show each message next to its field. Sorted, so that the same
+	// request always gets the same answer.
+	@Override
+	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		List<FieldProblem> errors = ex.getFieldErrors()
+			.stream()
+			.map((error) -> FieldProblem.of(error.getField(), error.getCode(), error.getDefaultMessage()))
+			.sorted(Comparator.comparing(FieldProblem::pointer).thenComparing(FieldProblem::code))
+			.toList();
+		ProblemDetail body = ex.getBody();
+		body.setProperty("errors", errors);
+		return handleExceptionInternal(ex, body, headers, status, request);
 	}
 
 	private ResponseEntity<Object> problem(Exception ex, HttpStatus status, String detail, WebRequest request) {

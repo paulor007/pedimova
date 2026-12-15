@@ -4,12 +4,16 @@ import java.util.UUID;
 
 import br.com.pedimova.masterdata.core.data.Paging;
 import br.com.pedimova.masterdata.domain.exception.ProductNotFoundException;
+import br.com.pedimova.masterdata.domain.exception.SkuInUseException;
 import br.com.pedimova.masterdata.domain.filter.ProductFilter;
 import br.com.pedimova.masterdata.domain.filter.ProductSortColumn;
 import br.com.pedimova.masterdata.domain.model.Product;
+import br.com.pedimova.masterdata.domain.model.ProductData;
 import br.com.pedimova.masterdata.domain.repository.ProductRepository;
 import br.com.pedimova.masterdata.domain.repository.ProductSpecs;
+import org.hibernate.exception.ConstraintViolationException;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -18,12 +22,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * What the service does with products: the only door of the domain for the API. Every
- * method runs in a read-only transaction; whatever a response needs is loaded before it
- * ends, because nothing reaches the database after that (open-in-view is off).
+ * method runs in a transaction, read-only unless it writes; whatever a response needs is
+ * loaded before it ends, because nothing reaches the database after that (open-in-view is
+ * off).
  */
 @Service
 @Transactional(readOnly = true)
 public class ProductService {
+
+	private static final String SKU_UNIQUE = "product_sku_unique";
 
 	private final ProductRepository productRepository;
 
@@ -40,6 +47,33 @@ public class ProductService {
 		Specification<Product> specification = ProductSpecs.usingFilter(filter);
 		long total = this.productRepository.count(specification);
 		return this.productRepository.findAll(specification, Paging.request(page, total, sortColumn.sort(direction)));
+	}
+
+	@Transactional
+	public Product create(ProductData data) {
+		Product product = this.productRepository.save(new Product(data));
+		flush(product);
+		return product;
+	}
+
+	// The database has the last word on a repeated SKU: two requests with the
+	// same new SKU could both pass a check made before the insert. Sending the
+	// change now, inside the method, turns the refusal into an answer.
+	private void flush(Product product) {
+		try {
+			this.productRepository.flush();
+		}
+		catch (DataIntegrityViolationException ex) {
+			if (violates(ex, SKU_UNIQUE)) {
+				throw new SkuInUseException(product.getSku());
+			}
+			throw ex;
+		}
+	}
+
+	private static boolean violates(DataIntegrityViolationException ex, String constraint) {
+		return ex.getCause() instanceof ConstraintViolationException violation
+				&& constraint.equals(violation.getConstraintName());
 	}
 
 }

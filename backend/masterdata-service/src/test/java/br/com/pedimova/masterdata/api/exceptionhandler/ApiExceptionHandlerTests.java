@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 
 import java.util.UUID;
 
+import br.com.pedimova.masterdata.api.assembler.ProductInputDisassembler;
 import br.com.pedimova.masterdata.api.assembler.ProductModelAssembler;
 import br.com.pedimova.masterdata.api.assembler.ProductSummaryModelAssembler;
 import br.com.pedimova.masterdata.domain.service.ProductService;
@@ -25,7 +26,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
  * fail in a way the handler does not know.
  */
 @WebMvcTest
-@Import({ ProductModelAssembler.class, ProductSummaryModelAssembler.class })
+@Import({ ProductModelAssembler.class, ProductSummaryModelAssembler.class, ProductInputDisassembler.class })
 class ApiExceptionHandlerTests {
 
 	@Autowired

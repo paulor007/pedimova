@@ -1,25 +1,33 @@
 package br.com.pedimova.masterdata.api.controller;
 
+import java.net.URI;
 import java.util.UUID;
 
+import br.com.pedimova.masterdata.api.assembler.ProductInputDisassembler;
 import br.com.pedimova.masterdata.api.assembler.ProductModelAssembler;
 import br.com.pedimova.masterdata.api.assembler.ProductSummaryModelAssembler;
 import br.com.pedimova.masterdata.api.model.PageModel;
 import br.com.pedimova.masterdata.api.model.ProductModel;
 import br.com.pedimova.masterdata.api.model.ProductSummaryModel;
+import br.com.pedimova.masterdata.api.model.input.ProductInput;
 import br.com.pedimova.masterdata.domain.filter.ProductFilter;
 import br.com.pedimova.masterdata.domain.filter.ProductSortColumn;
 import br.com.pedimova.masterdata.domain.model.Product;
 import br.com.pedimova.masterdata.domain.model.ProductCategory;
 import br.com.pedimova.masterdata.domain.service.ProductService;
+import jakarta.validation.Valid;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
  * The HTTP routes of products. Spring turns the parameters of the address into Java
@@ -37,11 +45,15 @@ class ProductController {
 
 	private final ProductSummaryModelAssembler productSummaryModelAssembler;
 
+	private final ProductInputDisassembler productInputDisassembler;
+
 	ProductController(ProductService productService, ProductModelAssembler productModelAssembler,
-			ProductSummaryModelAssembler productSummaryModelAssembler) {
+			ProductSummaryModelAssembler productSummaryModelAssembler,
+			ProductInputDisassembler productInputDisassembler) {
 		this.productService = productService;
 		this.productModelAssembler = productModelAssembler;
 		this.productSummaryModelAssembler = productSummaryModelAssembler;
+		this.productInputDisassembler = productInputDisassembler;
 	}
 
 	@GetMapping
@@ -57,6 +69,18 @@ class ProductController {
 	@GetMapping("/{id}")
 	ProductModel get(@PathVariable UUID id) {
 		return this.productModelAssembler.toModel(this.productService.findOrFail(id));
+	}
+
+	// 201 Created, with the address of the new product in Location and the
+	// product in the body, as the edit screen will show it.
+	@PostMapping
+	ResponseEntity<ProductModel> create(@RequestBody @Valid ProductInput input) {
+		Product product = this.productService.create(this.productInputDisassembler.toDomainObject(input));
+		URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
+			.path("/{id}")
+			.buildAndExpand(product.getId())
+			.toUri();
+		return ResponseEntity.created(location).body(this.productModelAssembler.toModel(product));
 	}
 
 }
