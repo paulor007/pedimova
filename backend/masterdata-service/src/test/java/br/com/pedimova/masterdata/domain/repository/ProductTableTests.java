@@ -96,6 +96,29 @@ class ProductTableTests {
 				""").update());
 	}
 
+	@Test
+	void rejectsASkuOutsideThePattern() {
+		assertViolates("product_sku_pattern", () -> insert("coz-001", "Panela de pressão", "KITCHEN", 18990, 5));
+	}
+
+	@Test
+	void rejectsASkuLongerThan32Characters() {
+		assertViolates("product_sku_max_length", () -> insert("A".repeat(33), "Panela", "KITCHEN", 18990, 5));
+	}
+
+	@Test
+	void rejectsANameLongerThan120Characters() {
+		assertViolates("product_name_max_length", () -> insert("COZ-001", "a".repeat(121), "KITCHEN", 18990, 5));
+	}
+
+	@Test
+	void rejectsADescriptionLongerThan2000Characters() {
+		assertViolates("product_description_max_length", () -> jdbc.sql("""
+				INSERT INTO product (sku, name, description, category, price_cents, minimum_stock)
+				VALUES ('COZ-001', 'Panela de pressão', :description, 'KITCHEN', 18990, 5)
+				""").param("description", "a".repeat(2001)).update());
+	}
+
 	private void insert(String sku, String name, String category, long priceCents, int minimumStock) {
 		jdbc.sql("""
 				INSERT INTO product (sku, name, description, category, price_cents, minimum_stock)

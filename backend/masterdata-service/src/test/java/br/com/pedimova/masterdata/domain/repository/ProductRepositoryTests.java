@@ -7,6 +7,7 @@ import java.util.UUID;
 import br.com.pedimova.masterdata.PostgresTestConfiguration;
 import br.com.pedimova.masterdata.domain.model.Product;
 import br.com.pedimova.masterdata.domain.model.ProductCategory;
+import br.com.pedimova.masterdata.domain.model.ProductData;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +50,32 @@ class ProductRepositoryTests {
 		assertThat(product.isActive()).isFalse();
 		assertThat(product.getCreatedAt()).isNotNull().isEqualTo(product.getUpdatedAt());
 		assertThat(product.getVersion()).isZero();
+	}
+
+	@Test
+	void savesANewProductWithWhatTheDatabaseDecides() {
+		Product product = this.repository.saveAndFlush(new Product(stapler()));
+
+		assertThat(product.getId().version()).isEqualTo(7);
+		assertThat(product.getName()).isEqualTo("Grampeador");
+		assertThat(product.isActive()).isTrue();
+		assertThat(product.getVersion()).isZero();
+		assertThat(product.getCreatedAt()).isNotNull().isEqualTo(product.getUpdatedAt());
+	}
+
+	@Test
+	void countsEveryChangeInTheVersion() {
+		Product product = this.repository.saveAndFlush(new Product(stapler()));
+
+		product.deactivate();
+		this.repository.flush();
+
+		assertThat(product.getVersion()).isEqualTo(1);
+	}
+
+	// The spaces around the name show that the entity takes them out.
+	private static ProductData stapler() {
+		return new ProductData("ESC-010", " Grampeador ", "Para até 20 folhas", ProductCategory.OFFICE, 2590, 3);
 	}
 
 }

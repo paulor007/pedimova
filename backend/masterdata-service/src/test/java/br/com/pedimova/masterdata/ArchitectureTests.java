@@ -1,5 +1,9 @@
 package br.com.pedimova.masterdata;
 
+import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.assignableTo;
+import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameStartingWith;
+import static com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 
@@ -9,6 +13,8 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import jakarta.persistence.Entity;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+
+import org.springframework.data.repository.Repository;
 
 /*
  * The rules of the code organization (decision record 0007), checked on the
@@ -82,6 +88,16 @@ class ArchitectureTests {
 			.dependOnClassesThat()
 			.resideInAnyPackage("org.springframework.web..", "org.springframework.http..")
 			.because("statuses and responses belong to the api layer")
+			.check(classes);
+	}
+
+	// RN17: products and customers with orders are deactivated, never deleted.
+	// The repositories inherit delete methods from Spring Data; none is called.
+	@Test
+	void nothingIsDeleted() {
+		noClasses().should()
+			.callMethodWhere(target(nameStartingWith("delete")).and(target(owner(assignableTo(Repository.class)))))
+			.because("records are deactivated, never deleted (RN17)")
 			.check(classes);
 	}
 

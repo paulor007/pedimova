@@ -1,0 +1,113 @@
+package br.com.pedimova.masterdata.api.exceptionhandler;
+
+import java.util.Comparator;
+import java.util.List;
+
+import br.com.pedimova.masterdata.core.web.EntityTags;
+import br.com.pedimova.masterdata.domain.exception.BusinessException;
+import br.com.pedimova.masterdata.domain.exception.NotFoundException;
+import br.com.pedimova.masterdata.domain.exception.OutdatedVersionException;
+import br.com.pedimova.masterdata.domain.exception.ValueInUseException;
+
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.ServletRequestBindingException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+/**
+ * Every error of the API, in the format of RFC 9457 (application/problem+json). The
+ * errors of Spring MVC itself, such as a parameter that does not convert, come from the
+ * class it extends; the methods below answer the domain, the unexpected, and the two
+ * errors of Spring MVC that need another answer: fields out of the rules, and a change
+ * without If-Match.
+ */
+@RestControllerAdvice
+class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+	@ExceptionHandler(NotFoundException.class)
+	ResponseEntity<Object> handleNotFound(NotFoundException ex, WebRequest request) {
+		return problem(ex, HttpStatus.NOT_FOUND, ex.getMessage(), request);
+	}
+
+	// A value that must be unique, such as the SKU, is taken. The answer points
+	// at the field, in the same shape as the field rules below.
+	@ExceptionHandler(ValueInUseException.class)
+	ResponseEntity<Object> handleValueInUse(ValueInUseException ex, WebRequest request) {
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+		body.setProperty("errors", List.of(FieldProblem.of(ex.getField(), "Unique", ex.getMessage())));
+		return handleExceptionInternal(ex, body, new HttpHeaders(), HttpStatus.CONFLICT, request);
+	}
+
+	// The change was made over a version that someone has changed since, so the
+	// condition in If-Match failed. Reading the record again shows what changed.
+	@ExceptionHandler(OutdatedVersionException.class)
+	ResponseEntity<Object> handleOutdatedVersion(OutdatedVersionException ex, WebRequest request) {
+		return problem(ex, HttpStatus.PRECONDITION_FAILED, ex.getMessage(), request);
+	}
+
+	// Two requests changed the same row at the same moment, and this one came
+	// second. Reading the record again and repeating the change is enough.
+	@ExceptionHandler(OptimisticLockingFailureException.class)
+	ResponseEntity<Object> handleSimultaneousChange(OptimisticLockingFailureException ex, WebRequest request) {
+		return problem(ex, HttpStatus.CONFLICT, "Another request changed this record at the same time; read it again",
+				request);
+	}
+
+	// A rule of the domain without an answer of its own above: the request is
+	// understood, but the rule refuses it.
+	@ExceptionHandler(BusinessException.class)
+	ResponseEntity<Object> handleBusiness(BusinessException ex, WebRequest request) {
+		return problem(ex, HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage(), request);
+	}
+
+	// The cause goes to the log, for developers. The client gets no detail
+	// that could reveal how the service works inside.
+	@ExceptionHandler(Exception.class)
+	ResponseEntity<Object> handleUnexpected(Exception ex, WebRequest request) {
+		this.logger.error("Unexpected error", ex);
+		return problem(ex, HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error happened; it was recorded", request);
+	}
+
+	// Bean Validation reports every field out of the rules at once, so that a
+	// screen can show each message next to its field. Sorted, so that the same
+	// request always gets the same answer.
+	@Override
+	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		List<FieldProblem> errors = ex.getFieldErrors()
+			.stream()
+			.map((error) -> FieldProblem.of(error.getField(), error.getCode(), error.getDefaultMessage()))
+			.sorted(Comparator.comparing(FieldProblem::pointer).thenComparing(FieldProblem::code))
+			.toList();
+		ProblemDetail body = ex.getBody();
+		body.setProperty("errors", errors);
+		return handleExceptionInternal(ex, body, headers, status, request);
+	}
+
+	// A change without If-Match could erase another one unseen. 428 says that
+	// the request has to be conditional, which a plain 400 would not.
+	@Override
+	protected ResponseEntity<Object> handleServletRequestBindingException(ServletRequestBindingException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		if (ex instanceof MissingRequestHeaderException missing
+				&& HttpHeaders.IF_MATCH.equalsIgnoreCase(missing.getHeaderName())) {
+			return problem(ex, HttpStatus.PRECONDITION_REQUIRED, EntityTags.VERSION_REQUIRED, request);
+		}
+		return super.handleServletRequestBindingException(ex, headers, status, request);
+	}
+
+	private ResponseEntity<Object> problem(Exception ex, HttpStatus status, String detail, WebRequest request) {
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(status, detail);
+		return handleExceptionInternal(ex, body, new HttpHeaders(), status, request);
+	}
+
+}

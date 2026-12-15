@@ -2,20 +2,29 @@ package br.com.pedimova.masterdata.api.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Map;
 import java.util.UUID;
 
 import br.com.pedimova.masterdata.PostgresTestConfiguration;
 import br.com.pedimova.masterdata.domain.model.ProductCategory;
+import br.com.pedimova.masterdata.domain.repository.ProductRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MockMvcTester.MockMvcRequestBuilder;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Transactional;
 
 /*
@@ -34,6 +43,9 @@ class ProductControllerTests {
 
 	@Autowired
 	private JdbcClient jdbc;
+
+	@Autowired
+	private ProductRepository repository;
 
 	@Test
 	void showsEveryFieldOfAProduct() {
@@ -186,6 +198,288 @@ class ProductControllerTests {
 			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
 	}
 
+	@Test
+	void createsAProductAndAnswersWhereItIs() {
+		MvcTestResult created = postProduct(product("ESC-010", " Grampeador ")).exchange();
+
+		assertThat(created).hasStatus(HttpStatus.CREATED)
+			.hasHeader(HttpHeaders.ETAG, "\"0\"")
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "sku": "ESC-010", "name": "Grampeador", "active": true, "version": 0 }
+					""");
+		String location = created.getResponse().getHeader(HttpHeaders.LOCATION);
+		assertThat(location).matches("http://localhost/products/[0-9a-f-]{36}");
+		assertThat(this.mvc.get().uri(location)).hasStatusOk().bodyJson().extractingPath("$.sku").isEqualTo("ESC-010");
+	}
+
+	@Test
+	void refusesARepeatedSku() {
+		insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(postProduct(product("ESC-010", "Outro grampeador"))).hasStatus(HttpStatus.CONFLICT)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "errors": [ { "pointer": "#/sku", "code": "Unique" } ] }
+					""");
+	}
+
+	@Test
+	void listsEveryFieldLeftOut() {
+		assertThat(postProduct("{}")).hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson()
+			.extractingPath("$.errors[*].pointer")
+			.asArray()
+			.containsExactly("#/category", "#/description", "#/minimumStock", "#/name", "#/priceCents", "#/sku");
+	}
+
+	@Test
+	void checksTheFormatOfEachField() {
+		String body = """
+				{ "sku": "esc 10", "name": "%s", "description": "", "category": "OFFICE",
+				  "priceCents": -1, "minimumStock": -1 }
+				""".formatted("a".repeat(121));
+
+		assertThat(postProduct(body)).hasStatus(HttpStatus.BAD_REQUEST).bodyJson().isLenientlyEqualTo("""
+				{ "errors": [
+				  { "pointer": "#/minimumStock", "code": "PositiveOrZero" },
+				  { "pointer": "#/name", "code": "Size" },
+				  { "pointer": "#/priceCents", "code": "PositiveOrZero" },
+				  { "pointer": "#/sku", "code": "Pattern" } ] }
+				""");
+	}
+
+	@Test
+	void refusesACategoryOutsideTheList() {
+		String body = product("ESC-010", "Grampeador").replace("OFFICE", "BOOKS");
+
+		assertThat(postProduct(body)).hasStatus(HttpStatus.BAD_REQUEST)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+	}
+
+	// A price in reais where cents are expected: refused, not cut to 25 cents.
+	@Test
+	void refusesAFractionOfACent() {
+		String body = product("ESC-010", "Grampeador").replace("2590", "25.90");
+
+		assertThat(postProduct(body)).hasStatus(HttpStatus.BAD_REQUEST)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+	}
+
+	// The ETag is the version. A read that already has it gets 304, without
+	// the body; a weak tag is enough for that, as RFC 9110 allows.
+	@Test
+	void answersNotModifiedForTheVersionAlreadyRead() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(this.mvc.get().uri("/products/{id}", id)).hasStatusOk().hasHeader(HttpHeaders.ETAG, "\"0\"");
+		assertThat(this.mvc.get().uri("/products/{id}", id).header(HttpHeaders.IF_NONE_MATCH, "\"0\""))
+			.hasStatus(HttpStatus.NOT_MODIFIED)
+			.bodyText()
+			.isEmpty();
+		assertThat(this.mvc.get().uri("/products/{id}", id).header(HttpHeaders.IF_NONE_MATCH, "W/\"0\""))
+			.hasStatus(HttpStatus.NOT_MODIFIED);
+		assertThat(this.mvc.get().uri("/products/{id}", id).header(HttpHeaders.IF_NONE_MATCH, "\"1\"")).hasStatusOk();
+	}
+
+	@Test
+	void updatesOverTheVersionRead() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(putProduct(id, "\"0\"", product("ESC-011", " Grampeador de mesa "))).hasStatusOk()
+			.hasHeader(HttpHeaders.ETAG, "\"1\"")
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "id": "%s", "sku": "ESC-011", "name": "Grampeador de mesa",
+					  "description": "Para até 20 folhas", "minimumStock": 3, "active": true, "version": 1 }
+					""".formatted(id));
+		assertThat(row(id)).containsEntry("sku", "ESC-011")
+			.containsEntry("name", "Grampeador de mesa")
+			.containsEntry("version", 1L);
+	}
+
+	// Someone saved the product after this client read it. The change over the
+	// old version is refused, and the other one stays.
+	@Test
+	void refusesToUpdateAnOldVersion() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+		assertThat(putProduct(id, "\"0\"", product("ESC-010", "Grampeador de mesa"))).hasStatusOk();
+
+		assertThat(putProduct(id, "\"0\"", product("ESC-010", "Grampeador de bolso")))
+			.hasStatus(HttpStatus.PRECONDITION_FAILED)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(row(id)).containsEntry("name", "Grampeador de mesa").containsEntry("version", 1L);
+	}
+
+	// Without If-Match, or with *, the change would go over whatever version
+	// is there, and could erase another one unseen.
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = "*")
+	void requiresTheVersionRead(String ifMatch) {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(putProduct(id, ifMatch, product("ESC-010", "Grampeador de mesa")))
+			.hasStatus(HttpStatus.PRECONDITION_REQUIRED)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(row(id)).containsEntry("name", "Grampeador").containsEntry("version", 0L);
+	}
+
+	// A weak tag may stand for a different body that means the same, so
+	// If-Match never takes it; the others are not tags this service gives out.
+	@ParameterizedTest
+	@ValueSource(strings = { "W/\"0\"", "\"abc\"", "0" })
+	void refusesATagThatIsNotAVersion(String ifMatch) {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(putProduct(id, ifMatch, product("ESC-010", "Grampeador de mesa")))
+			.hasStatus(HttpStatus.PRECONDITION_FAILED)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(row(id)).containsEntry("name", "Grampeador").containsEntry("version", 0L);
+	}
+
+	// RFC 9110 lets If-Match hold a list of tags; the contract of Pedimova takes
+	// exactly one, the version read. A list is refused, in one line or in two,
+	// even with the current version in it.
+	@Test
+	void takesASingleVersion() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(putProduct(id, "\"0\", \"1\"", product("ESC-010", "Grampeador de mesa")))
+			.hasStatus(HttpStatus.PRECONDITION_FAILED)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(
+				putProduct(id, "\"0\"", product("ESC-010", "Grampeador de mesa")).header(HttpHeaders.IF_MATCH, "\"1\""))
+			.hasStatus(HttpStatus.PRECONDITION_FAILED);
+		assertThat(row(id)).containsEntry("name", "Grampeador").containsEntry("version", 0L);
+	}
+
+	@Test
+	void refusesTheSkuOfAnotherProduct() {
+		insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+		UUID id = insert("ESC-020", "Furador", ProductCategory.OFFICE, 1890, true);
+
+		assertThat(putProduct(id, "\"0\"", product("ESC-010", "Furador"))).hasStatus(HttpStatus.CONFLICT)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "errors": [ { "pointer": "#/sku", "code": "Unique" } ] }
+					""");
+	}
+
+	// Another request saved the product between the read and the write of this
+	// one, both over version 0. The product this request read stays in memory,
+	// as in a request an instant behind, and @Version refuses its write.
+	@Test
+	void answersConflictForAChangeMadeAtTheSameTime() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+		this.repository.findById(id).orElseThrow();
+		this.jdbc.sql("UPDATE product SET name = 'Grampeador de mesa', version = 1 WHERE id = :id")
+			.param("id", id)
+			.update();
+
+		assertThat(putProduct(id, "\"0\"", product("ESC-010", "Grampeador de bolso"))).hasStatus(HttpStatus.CONFLICT)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(row(id)).containsEntry("name", "Grampeador de mesa").containsEntry("version", 1L);
+	}
+
+	// The same data again changes nothing, not even the version; the spaces
+	// around the name do not count, since they are never stored.
+	@Test
+	void keepsTheVersionWhenNothingChanges() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+		assertThat(putProduct(id, "\"0\"", product("ESC-010", "Grampeador"))).hasHeader(HttpHeaders.ETAG, "\"1\"");
+
+		assertThat(putProduct(id, "\"1\"", product("ESC-010", " Grampeador "))).hasStatusOk()
+			.hasHeader(HttpHeaders.ETAG, "\"1\"");
+		assertThat(row(id)).containsEntry("version", 1L);
+	}
+
+	@Test
+	void answersNotFoundForAChangeToAnUnknownProduct() {
+		assertThat(putProduct(UUID.randomUUID(), "\"0\"", product("ESC-010", "Grampeador")))
+			.hasStatus(HttpStatus.NOT_FOUND)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+	}
+
+	// A change follows the same rules as a creation, field by field.
+	@Test
+	void checksTheFieldsOfAChange() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(putProduct(id, "\"0\"", "{}")).hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson()
+			.extractingPath("$.errors[*].pointer")
+			.asArray()
+			.containsExactly("#/category", "#/description", "#/minimumStock", "#/name", "#/priceCents", "#/sku");
+		assertThat(row(id)).containsEntry("name", "Grampeador").containsEntry("version", 0L);
+	}
+
+	// The product stays, inactive: the list and the edit screen still show it.
+	// The second request finds it inactive and changes nothing.
+	@Test
+	void deactivatesAProductWithoutDeletingIt() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(this.mvc.delete().uri("/products/{id}/active", id)).hasStatus(HttpStatus.NO_CONTENT)
+			.bodyText()
+			.isEmpty();
+		assertThat(this.mvc.delete().uri("/products/{id}/active", id)).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(row(id)).containsEntry("active", false).containsEntry("version", 1L);
+		assertThat(this.mvc.get().uri("/products/{id}", id)).hasStatusOk()
+			.hasHeader(HttpHeaders.ETAG, "\"1\"")
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "sku": "ESC-010", "name": "Grampeador", "active": false, "version": 1 }
+					""");
+		assertThat(this.mvc.get().uri("/products?active=false")).bodyJson()
+			.extractingPath("$.items[*].sku")
+			.asArray()
+			.containsExactly("ESC-010");
+	}
+
+	@Test
+	void activatesAProductAgain() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, false);
+
+		assertThat(this.mvc.put().uri("/products/{id}/active", id)).hasStatus(HttpStatus.NO_CONTENT)
+			.bodyText()
+			.isEmpty();
+		assertThat(this.mvc.put().uri("/products/{id}/active", id)).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(row(id)).containsEntry("active", true).containsEntry("version", 1L);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "PUT", "DELETE" })
+	void answersNotFoundForTheSituationOfAnUnknownProduct(String method) {
+		assertThat(this.mvc.method(HttpMethod.valueOf(method)).uri("/products/{id}/active", UUID.randomUUID()))
+			.hasStatus(HttpStatus.NOT_FOUND)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+	}
+
+	// RN17: a product is deactivated, never deleted, and no route deletes one.
+	@Test
+	void neverDeletesAProduct() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(this.mvc.delete().uri("/products/{id}", id)).hasStatus(HttpStatus.METHOD_NOT_ALLOWED)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(row(id)).containsEntry("active", true).containsEntry("version", 0L);
+	}
+
+	// Only the two routes above change the situation: the body of a change has
+	// no field for it, and an inactive product stays inactive.
+	@Test
+	void keepsTheSituationWhenTheDataChanges() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, false);
+
+		assertThat(putProduct(id, "\"0\"", product("ESC-010", "Grampeador de mesa"))).hasStatusOk()
+			.bodyJson()
+			.extractingPath("$.active")
+			.isEqualTo(false);
+	}
+
 	private UUID insert(String sku, String name, ProductCategory category, long priceCents, boolean active) {
 		return this.jdbc.sql("""
 				INSERT INTO product (sku, name, description, category, price_cents, minimum_stock, active)
@@ -199,6 +493,41 @@ class ProductControllerTests {
 			.param("active", active)
 			.query(UUID.class)
 			.single();
+	}
+
+	// The body of a create or of a change; the tests vary the SKU and the name.
+	private static String product(String sku, String name) {
+		return """
+				{
+				  "sku": "%s",
+				  "name": "%s",
+				  "description": "Para até 20 folhas",
+				  "category": "OFFICE",
+				  "priceCents": 2590,
+				  "minimumStock": 3
+				}
+				""".formatted(sku, name);
+	}
+
+	private MockMvcRequestBuilder postProduct(String body) {
+		return this.mvc.post().uri("/products").contentType(MediaType.APPLICATION_JSON).content(body);
+	}
+
+	// A change over the version in ifMatch; null sends no If-Match at all.
+	private MockMvcRequestBuilder putProduct(UUID id, String ifMatch, String body) {
+		MockMvcRequestBuilder request = this.mvc.put()
+			.uri("/products/{id}", id)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(body);
+		return (ifMatch != null) ? request.header(HttpHeaders.IF_MATCH, ifMatch) : request;
+	}
+
+	// What the table holds, read with SQL: a refused change leaves it as it was.
+	private Map<String, Object> row(UUID id) {
+		return this.jdbc.sql("SELECT sku, name, active, version FROM product WHERE id = :id")
+			.param("id", id)
+			.query()
+			.singleRow();
 	}
 
 	// P-01 to P-21, all in one statement: generate_series gives the numbers.
