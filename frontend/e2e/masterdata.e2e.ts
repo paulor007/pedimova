@@ -464,27 +464,37 @@ for (const browserName of CHOSEN) {
     });
 
     it("desativa e reativa um cliente, que o Financeiro só vê", async () => {
-      const cpf = newCpf();
-      const created = await api.post("/customers", {
-        data: {
-          kind: "PERSON",
-          name: `Cliente situação ${tag}`,
-          document: cpf,
-          email: `situacao.${tag.toLowerCase()}@exemplo.com.br`,
-          phone: "31987654321",
-          address: {
-            postalCode: "30140071",
-            street: "Rua dos Exemplos",
-            number: "10",
-            complement: null,
-            district: "Centro",
-            city: "Belo Horizonte",
-            state: "MG",
+      async function createCustomer(name: string) {
+        const answer = await api.post("/customers", {
+          data: {
+            kind: "PERSON",
+            name,
+            document: newCpf(),
+            email: `situacao.${tag.toLowerCase()}@exemplo.com.br`,
+            phone: "31987654321",
+            address: {
+              postalCode: "30140071",
+              street: "Rua dos Exemplos",
+              number: "10",
+              complement: null,
+              district: "Centro",
+              city: "Belo Horizonte",
+              state: "MG",
+            },
           },
-        },
-      });
-      assert.equal(created.status(), 201);
-      const { id } = await created.json();
+        });
+        assert.equal(answer.status(), 201);
+        return ((await answer.json()) as { id: string }).id;
+      }
+      const id = await createCustomer(`Cliente situação ${tag}`);
+      // Found by the search, but active: the filter leaves it out.
+      await createCustomer(`Cliente situação ${tag} ativo`);
+      // Inactive, but another name: the search leaves it out.
+      const other = await createCustomer(`Outro cliente inativo ${tag}`);
+      assert.equal(
+        (await api.delete(`/customers/${other}/active`)).status(),
+        204,
+      );
       const page = await newPage();
       await signIn(page, "Administrador");
 
@@ -495,13 +505,35 @@ for (const browserName of CHOSEN) {
       });
       await dialog.getByRole("button", { name: "Desativar cliente" }).click();
       await page.getByText("Cliente desativado.").waitFor();
-      await page.goto(`${APP_URL}/app/clientes?situacao=inativo&busca=${cpf}`);
-      await page
-        .getByRole("table", { name: "Clientes" })
+
+      const search = encodeURIComponent(`situação ${tag}`);
+      await page.goto(
+        `${APP_URL}/app/clientes?situacao=inativo&busca=${search}`,
+      );
+      const table = page.getByRole("table", { name: "Clientes" });
+      await table
         .getByRole("row", {
-          name: new RegExp(`Cliente situação ${tag}.*Inativo`),
+          name: new RegExp(`Cliente situação ${tag} .*Inativo`),
         })
         .waitFor();
+      assert.equal(
+        await table
+          .getByRole("row", {
+            name: new RegExp(`Cliente situação ${tag} ativo`),
+          })
+          .count(),
+        0,
+      );
+      assert.equal(
+        await table
+          .getByRole("row", {
+            name: new RegExp(`Outro cliente inativo ${tag}`),
+          })
+          .count(),
+        0,
+      );
+      assert.equal(await table.getByRole("row").count(), 2);
+      await picture(page, browserName, "clientes-inativos");
       await page.goto(`${APP_URL}/app/clientes/${id}`);
       await page.getByRole("button", { name: "Ativar cliente" }).click();
       await page.getByText("Cliente ativado.").waitFor();
