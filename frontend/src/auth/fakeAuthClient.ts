@@ -17,6 +17,8 @@ import type { SessionCheck } from "./session";
 export type FakeAuthClient = AuthClient & {
   readonly signIns: SignInState[];
   readonly signOuts: SignOutState[];
+  /** Each read of the session: whether it could ask the provider again. */
+  readonly sessionReads: { restore: boolean }[];
   /** Ends the session as the identity provider would. */
   endSession(end: SessionEnd): void;
 };
@@ -44,12 +46,15 @@ export function fakeAuthClient(options: FakeAuthOptions = {}): FakeAuthClient {
   const listeners = new Set<(end: SessionEnd) => void>();
   const signIns: SignInState[] = [];
   const signOuts: SignOutState[] = [];
+  const sessionReads: { restore: boolean }[] = [];
 
   return {
     signIns,
     signOuts,
+    sessionReads,
 
-    async currentSession() {
+    async currentSession({ restore = true } = {}) {
+      sessionReads.push({ restore });
       return session;
     },
 

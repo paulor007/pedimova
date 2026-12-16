@@ -59,6 +59,15 @@ function addressOf(router: ReturnType<typeof createMemoryRouter>) {
 }
 
 describe("the internal area", () => {
+  // After a reload, the session comes back from the identity provider.
+  it("asks the identity provider for the session it keeps", async () => {
+    const { auth } = await open("/app");
+
+    await vi.waitFor(() => {
+      expect(auth.sessionReads).toContainEqual({ restore: true });
+    });
+  });
+
   it("sends a visitor without a session to the access page", async () => {
     const { router } = await open("/app/produtos?status=ativos");
 
@@ -115,6 +124,17 @@ describe("the internal area", () => {
 });
 
 describe("the access page", () => {
+  // It shows at once, also with the identity provider slow or down: it
+  // does not ask, from a hidden frame, for the session the provider keeps.
+  it("does not wait for the identity provider", async () => {
+    const { auth } = await open("/entrar");
+
+    await expect
+      .element(page.getByRole("button", { name: "Entrar como Administrador" }))
+      .toBeVisible();
+    expect(auth.sessionReads).toEqual([{ restore: false }]);
+  });
+
   it("asks for no password: the login page of the provider does", async () => {
     await open("/entrar");
 
