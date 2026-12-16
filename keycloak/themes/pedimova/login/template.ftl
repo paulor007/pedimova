@@ -25,8 +25,6 @@
 <body class="${bodyClass}" data-page-id="login-${pageId}">
 <div class="fundo" aria-hidden="true">
     <div class="fundo-grade"></div>
-    <div class="fundo-luz fundo-luz-1"></div>
-    <div class="fundo-luz fundo-luz-2"></div>
 </div>
 
 <main class="pagina">

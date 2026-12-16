@@ -89,57 +89,31 @@ a {
   flex-shrink: 0;
 }
 
-/* Background: the grid, lines and soft lights of the site's pages */
+/* Background: the grid of the site's content sections (bg-section-grid), faded at top and bottom */
 .fundo {
   position: fixed;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 80% 60% at 50% -10%, oklch(0.2 0.03 220 / 55%), transparent 70%),
-    linear-gradient(180deg, oklch(0.145 0.02 255), var(--color-canvas) 60%);
+  background-color: var(--color-canvas);
 }
 
 .fundo-grade {
   position: absolute;
   inset: 0;
+  opacity: 0.6;
   background-image:
-    linear-gradient(to right, color-mix(in oklab, var(--color-accent) 7%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklab, var(--color-accent) 7%, transparent) 1px, transparent 1px),
-    linear-gradient(to right, color-mix(in oklab, var(--color-fg) 4.5%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklab, var(--color-fg) 4.5%, transparent) 1px, transparent 1px);
-  background-size:
-    168px 168px,
-    168px 168px,
-    42px 42px,
-    42px 42px;
-  background-position: center top;
-  mask-image: radial-gradient(ellipse 75% 70% at 50% 35%, black, transparent);
+    linear-gradient(to right, color-mix(in oklab, var(--color-fg) 6.5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-fg) 6.5%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
 }
 
-.fundo-luz {
+.fundo::after {
+  content: "";
   position: absolute;
-  border-radius: 9999px;
-  filter: blur(80px);
-}
-
-.fundo-luz-1 {
-  top: -12rem;
-  left: 50%;
-  width: 42rem;
-  max-width: 90vw;
-  height: 24rem;
-  transform: translateX(-50%);
-  background: color-mix(in oklab, var(--color-accent) 13%, transparent);
-}
-
-.fundo-luz-2 {
-  right: -10rem;
-  bottom: -12rem;
-  width: 30rem;
-  height: 30rem;
-  background: color-mix(in oklab, var(--perfil) 8%, transparent);
+  inset: 0;
+  background: linear-gradient(to bottom, var(--color-canvas), transparent 50%, var(--color-canvas));
 }
 
 /* Page and brand */
