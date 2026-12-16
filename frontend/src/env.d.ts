@@ -2,4 +2,8 @@
 interface ImportMetaEnv {
   /** Address of the API; /api, the development server's, when unset */
   readonly VITE_API_URL?: string;
+  /** The realm of the identity provider; the one of compose.yaml when unset */
+  readonly VITE_AUTH_AUTHORITY?: string;
+  /** The client of the screens in the realm; pedimova-web when unset */
+  readonly VITE_AUTH_CLIENT_ID?: string;
 }

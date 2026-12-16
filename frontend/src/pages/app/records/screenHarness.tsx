@@ -10,7 +10,7 @@ import { ToastProvider } from "../../../components/ui/toast/ToastProvider";
 import type { UserProfile } from "../../../domain/userProfile";
 import type { PlatformServices } from "../../../services/platformServices";
 import { ServicesContext } from "../../../services/servicesContext";
-import { APP_ROUTE_ID } from "../../../session/sessionRoutes";
+import { APP_ROUTE_ID } from "../../../auth/authRoutes";
 
 /*
  * For the tests of the screens: a screen inside the internal area, with a

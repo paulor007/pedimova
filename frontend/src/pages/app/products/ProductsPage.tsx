@@ -36,7 +36,7 @@ import {
   type ProductSummary,
 } from "../../../services/productService";
 import { useServices } from "../../../services/servicesContext";
-import { useDemoSession } from "../../../session/useDemoSession";
+import { useSession } from "../../../auth/useSession";
 import { ListSkeleton } from "../records/ListSkeleton";
 import { SituationBadge } from "../records/SituationBadge";
 import { errorMessage } from "../records/errorMessage";
@@ -189,7 +189,7 @@ function ProductCard({ product }: { product: ProductSummary }) {
 /** T09: the products, with search, filters, order and pages of 20. */
 export function ProductsPage() {
   const { products } = useServices();
-  const session = useDemoSession();
+  const session = useSession();
   const canManage = can(session.profile, "products:manage");
   const searchRef = useRef<HTMLInputElement>(null);
   const { filters, update } = useListAddress(readFilters, writeFilters);

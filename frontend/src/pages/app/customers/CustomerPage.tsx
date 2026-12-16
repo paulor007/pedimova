@@ -34,7 +34,7 @@ import {
   type CustomerDetail,
 } from "../../../services/customerService";
 import { useServices } from "../../../services/servicesContext";
-import { useDemoSession } from "../../../session/useDemoSession";
+import { useSession } from "../../../auth/useSession";
 import { errorMessage } from "../records/errorMessage";
 import { OutdatedAlert } from "../records/OutdatedAlert";
 import { SituationBadge } from "../records/SituationBadge";
@@ -87,7 +87,7 @@ export function NewCustomerPage() {
 /** T08 for a customer already saved: edited by who manages, read by the others. */
 export function CustomerPage() {
   const { customers } = useServices();
-  const session = useDemoSession();
+  const session = useSession();
   const canManage = can(session.profile, "customers:manage");
   const id = parseId<"Customer">(useParams().id ?? "");
   const loaded = useLoad(`customer ${id}`, (signal) =>

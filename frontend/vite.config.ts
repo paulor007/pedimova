@@ -14,8 +14,13 @@ const api: ProxyOptions = {
   rewrite: (path) => path.replace(/^\/api(?=\/|$)/, ""),
 };
 
+/*
+ * The identity provider sends the browser back only to the address it knows
+ * (http://localhost:5173 in compose.yaml): on a busy port the server stops
+ * instead of moving to another one, where no sign-in could finish.
+ */
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { proxy: { "/api": api } },
-  preview: { proxy: { "/api": api } },
+  server: { proxy: { "/api": api }, strictPort: true },
+  preview: { proxy: { "/api": api }, strictPort: true },
 });

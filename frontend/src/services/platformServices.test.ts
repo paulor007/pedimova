@@ -1,6 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import { browserServices } from "./platformServices";
+import { browserServices, type SessionAccess } from "./platformServices";
+
+const NO_SESSION: SessionAccess = {
+  accessToken: async () => null,
+  onUnauthorized: () => {},
+};
 
 afterEach(() => {
   vi.useRealTimers();
@@ -10,7 +15,7 @@ afterEach(() => {
 it("answers the screens after the wait of the demonstration", async () => {
   vi.useFakeTimers();
   // Node has no IndexedDB, so the data stay in memory.
-  const { orders } = browserServices();
+  const { orders } = browserServices(NO_SESSION);
 
   const call = orders.list({});
   await vi.advanceTimersByTimeAsync(400);
@@ -36,7 +41,10 @@ it("asks the API for products and customers", async () => {
       ),
   );
   vi.stubGlobal("fetch", fetch);
-  const { products, customers } = browserServices("https://api.example.com");
+  const { products, customers } = browserServices(
+    { accessToken: async () => "token-da-sessao", onUnauthorized: () => {} },
+    "https://api.example.com",
+  );
 
   await products.list({});
   await customers.list({ search: "Maria" });
@@ -45,6 +53,11 @@ it("asks the API for products and customers", async () => {
     "https://api.example.com/products",
     "https://api.example.com/customers?search=Maria",
   ]);
+  expect(
+    fetch.mock.calls.map(([, init]) =>
+      new Headers(init?.headers).get("Authorization"),
+    ),
+  ).toEqual(["Bearer token-da-sessao", "Bearer token-da-sessao"]);
 });
 
 it("uses /api when the build names no address", async () => {
@@ -53,7 +66,7 @@ it("uses /api when the build names no address", async () => {
   );
   vi.stubGlobal("fetch", fetch);
 
-  await browserServices().products.activate(
+  await browserServices(NO_SESSION).products.activate(
     "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b" as never,
   );
 

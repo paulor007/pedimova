@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { render } from "vitest-browser-react";
 
+import { configureAuth } from "./auth/currentAuth";
+import { allowed, fakeAuthClient } from "./auth/fakeAuthClient";
 import { ToastProvider } from "./components/ui/toast/ToastProvider";
 import type { ProductId } from "./domain/ids";
 import type { UserProfile } from "./domain/userProfile";
@@ -10,7 +12,6 @@ import { servicesWith } from "./pages/app/records/screenHarness";
 import type { CustomerService } from "./services/customerService";
 import type { ProductService } from "./services/productService";
 import { ServicesContext } from "./services/servicesContext";
-import { endDemoSession, startDemoSession } from "./session/demoSession";
 import { routes } from "./routes";
 
 const ID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f0001" as ProductId;
@@ -73,7 +74,7 @@ function someCustomers(): CustomerService {
 
 /** The routes of the application, opened at the address, in a session. */
 async function openApp(path: string, profile: UserProfile) {
-  startDemoSession(profile);
+  configureAuth(fakeAuthClient({ session: allowed(profile) }));
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   await render(
     <ServicesContext
@@ -89,10 +90,6 @@ async function openApp(path: string, profile: UserProfile) {
   );
   return router;
 }
-
-afterEach(() => {
-  endDemoSession();
-});
 
 describe("the routes of products", () => {
   it("lists the products at /app/produtos", async () => {

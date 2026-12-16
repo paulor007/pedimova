@@ -1,5 +1,16 @@
 import { redirect, type RouteObject } from "react-router";
 import {
+  APP_ROUTE_ID,
+  accessAction,
+  accessLoader,
+  appLoader,
+  requirePermission,
+  signInReturnLoader,
+  signOutAction,
+  signOutReturnLoader,
+} from "./auth/authRoutes";
+import { SIGN_IN_RETURN_PATH, SIGN_OUT_RETURN_PATH } from "./auth/authConfig";
+import {
   APP_NAVIGATION_ITEM,
   type AppModuleId,
 } from "./components/app/appNavigation";
@@ -18,19 +29,12 @@ import { NewProductPage, ProductPage } from "./pages/app/products/ProductPage";
 import { ProductsPage } from "./pages/app/products/ProductsPage";
 import { UpcomingModulePage } from "./pages/app/UpcomingModulePage";
 import { AccessPage } from "./pages/AccessPage";
+import { AuthPendingPage } from "./pages/AuthPendingPage";
 import { DesignSystemPage } from "./pages/DesignSystemPage";
 import { ErrorPage } from "./pages/ErrorPage";
 import type { Permission } from "./domain/permissions";
 import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
-import {
-  APP_ROUTE_ID,
-  accessAction,
-  accessLoader,
-  appLoader,
-  logoutAction,
-  requirePermission,
-} from "./session/sessionRoutes";
 
 // Development-only tools: they never reach the production build.
 const developmentRoutes: RouteObject[] = import.meta.env.DEV
@@ -68,7 +72,7 @@ function recordScreen(
   };
 }
 
-// Loaders here read local data in a moment; nothing needs to show meanwhile.
+// The first load may wait for the identity provider; nothing shows meanwhile.
 function renderNothing() {
   return null;
 }
@@ -90,6 +94,18 @@ export const routes: RouteObject[] = [
         Component: AccessPage,
         loader: accessLoader,
         action: accessAction,
+      },
+      {
+        // The login page sends the visitor back here with a code.
+        path: SIGN_IN_RETURN_PATH.slice(1),
+        Component: AuthPendingPage,
+        loader: signInReturnLoader,
+      },
+      {
+        // The identity provider sends the visitor back here after leaving.
+        path: SIGN_OUT_RETURN_PATH.slice(1),
+        Component: AuthPendingPage,
+        loader: signOutReturnLoader,
       },
       ...developmentRoutes,
       { path: "*", Component: NotFoundPage },
@@ -170,6 +186,6 @@ export const routes: RouteObject[] = [
     // Action only: the Sair button posts here. A typed address goes home.
     path: "/sair",
     loader: () => redirect("/"),
-    action: logoutAction,
+    action: signOutAction,
   },
 ];

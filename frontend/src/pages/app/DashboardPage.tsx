@@ -9,7 +9,7 @@ import {
 import { PROFILE_APPEARANCE } from "../../components/app/profileAppearance";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { USER_PROFILE } from "../../domain/userProfile";
-import { useDemoSession } from "../../session/useDemoSession";
+import { useSession } from "../../auth/useSession";
 
 const MODULE_COLORS: Record<AppModuleId, string> = {
   dashboard: "var(--color-accent)",
@@ -22,7 +22,7 @@ const MODULE_COLORS: Record<AppModuleId, string> = {
 
 /** Starting point of every profile; indicators arrive with the panel module. */
 export function DashboardPage() {
-  const session = useDemoSession();
+  const session = useSession();
   const profile = USER_PROFILE[session.profile];
   const { color: profileColor } = PROFILE_APPEARANCE[session.profile];
   const [firstName] = session.userName.split(" ");

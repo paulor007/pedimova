@@ -7,12 +7,12 @@ const STEPS = [
     text: "Cada um representa uma função da equipe da distribuidora.",
   },
   {
-    title: "Entre na plataforma",
-    text: "Nesta versão, o acesso é direto, sem usuário e senha.",
+    title: "Entre com usuário e senha",
+    text: "A página de acesso confere a senha da conta do perfil escolhido.",
   },
   {
     title: "Veja o que ele pode fazer",
-    text: "O menu e as ações mudam conforme as permissões do perfil.",
+    text: "O menu, as ações e a API seguem as permissões da conta.",
   },
 ];
 
@@ -82,8 +82,9 @@ export function AccessSteps() {
           aria-hidden="true"
           className="mt-0.5 size-4 shrink-0 text-warning"
         />
-        Ambiente de demonstração: os dados são de exemplo, e o perfil escolhido
-        fica guardado só neste navegador.
+        Ambiente de demonstração: os dados são fictícios, e as contas de cada
+        perfil são locais. O perfil vem da conta que entrou, não do botão
+        escolhido aqui.
       </p>
     </aside>
   );

@@ -1,7 +1,7 @@
 import { LogOut } from "lucide-react";
 import { Form } from "react-router";
 import { USER_PROFILE } from "../../domain/userProfile";
-import type { DemoSession } from "../../session/demoSession";
+import type { Session } from "../../auth/session";
 import { Button } from "../ui/Button";
 import { AppMobileNav } from "./AppMobileNav";
 import { DemoBadge } from "./DemoBadge";
@@ -10,7 +10,7 @@ import { PROFILE_APPEARANCE } from "./profileAppearance";
 
 type AppTopBarProps = {
   title: string;
-  session: DemoSession;
+  session: Session;
 };
 
 /** Top bar of the internal area: screen title, who is signed in and Sair. */

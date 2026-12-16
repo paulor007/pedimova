@@ -38,9 +38,18 @@ export type CreatedPeriod = Readonly<{
  * - OUTDATED: the record changed since it was read; read it again before
  *   changing it, so that the change of someone else is not lost.
  * - NOT_FOUND: the record of the change no longer exists.
+ * - FORBIDDEN: the profile of the session may not do this; the API refused
+ *   it, whatever the screen showed.
+ * - SESSION_ENDED: the API no longer accepts the session; entering again is
+ *   the way on.
  */
 export type ServiceErrorKind =
-  "UNAVAILABLE" | "INVALID" | "OUTDATED" | "NOT_FOUND";
+  | "UNAVAILABLE"
+  | "INVALID"
+  | "OUTDATED"
+  | "NOT_FOUND"
+  | "FORBIDDEN"
+  | "SESSION_ENDED";
 
 /**
  * A field the API refused: its path, as in address.postalCode, and the rule
