@@ -1,9 +1,11 @@
 /*
  * Products and customers from end to end: the screens in Chromium, Firefox
- * and WebKit, over the API of the masterdata service and its PostgreSQL.
- * Nothing here is simulated; the stack runs apart, as the README tells:
+ * and WebKit, over the API of the masterdata service and its PostgreSQL,
+ * entering through the Keycloak of the stack with the accounts of each
+ * profile. Nothing here is simulated; the stack runs apart, as the README
+ * tells:
  *
- *   E2E_APP_URL=http://127.0.0.1:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e
+ *   E2E_APP_URL=http://localhost:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e
  *
  * E2E_BROWSERS picks the browsers (all three by default) and
  * E2E_SCREENSHOTS, a folder, keeps a picture of each step. Every run makes
@@ -17,16 +19,14 @@ import { after, before, describe, it } from "node:test";
 import {
   chromium,
   firefox,
-  request,
   webkit,
-  type APIRequestContext,
   type Browser,
   type BrowserType,
   type Page,
 } from "playwright";
 
-const APP_URL = process.env.E2E_APP_URL ?? "http://127.0.0.1:5173";
-const API_URL = process.env.E2E_API_URL ?? "http://127.0.0.1:8081";
+import { APP_URL, apiAs, signIn, type Api } from "./auth.ts";
+
 const SCREENSHOTS = process.env.E2E_SCREENSHOTS;
 const BROWSERS: Record<string, BrowserType> = { chromium, firefox, webkit };
 const CHOSEN = (process.env.E2E_BROWSERS ?? "chromium,firefox,webkit").split(
@@ -91,14 +91,6 @@ function maskCnpj(cnpj: string): string {
 // ---------------------------------------------------------------------------
 // Steps the tests share.
 
-type Profile = "Administrador" | "Atendente" | "Estoquista" | "Financeiro";
-
-async function signIn(page: Page, profile: Profile) {
-  await page.goto(`${APP_URL}/entrar`);
-  await page.getByRole("button", { name: `Entrar como ${profile}` }).click();
-  await page.waitForURL(/\/app$/);
-}
-
 async function picture(page: Page, browser: string, name: string) {
   if (!SCREENSHOTS) return;
   await mkdir(SCREENSHOTS, { recursive: true });
@@ -137,7 +129,7 @@ function textbox(page: Page, name: string) {
   return page.getByRole("textbox", { name, exact: true });
 }
 
-async function readProduct(api: APIRequestContext, id: string) {
+async function readProduct(api: Api, id: string) {
   const answer = await api.get(`/products/${id}`);
   assert.equal(answer.status(), 200);
   return answer.json();
@@ -154,11 +146,11 @@ for (const browserName of CHOSEN) {
 
   describe(`Pedimova em ${browserName}`, () => {
     let browser: Browser;
-    let api: APIRequestContext;
+    let api: Api;
 
     before(async () => {
       browser = await type.launch();
-      api = await request.newContext({ baseURL: API_URL });
+      api = apiAs("Administrador");
     });
 
     after(async () => {
