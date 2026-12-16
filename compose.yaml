@@ -27,5 +27,49 @@ services:
       timeout: 3s
       retries: 10
 
+  # The identity provider (ADR 0014): the login page, the passwords and the
+  # profiles of the accounts. The realm pedimova comes from the file in
+  # keycloak/realm on every new container, with its four demonstration
+  # accounts; the login page uses the theme in keycloak/themes. Development
+  # mode only (start-dev): HTTP, an embedded database inside the container,
+  # no theme cache. Recreating the container brings the realm back to the file.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3
+    command: ["start-dev", "--import-realm"]
+    environment:
+      # The address the browser and the masterdata service use; it is also
+      # the issuer written in every token.
+      KC_HOSTNAME: http://localhost:8180
+      KC_HEALTH_ENABLED: "true"
+      # The address of the screens, for the redirects the realm allows.
+      PEDIMOVA_APP_URL: http://localhost:5173
+    # The administration console needs an account of its own, which exists
+    # only when keycloak/.env.admin gives one (see keycloak/README.md). The
+    # file stays out of Git; without it there is no such account. The
+    # application never uses it.
+    env_file:
+      - path: ./keycloak/.env.admin
+        required: false
+    # 8180 on this computer, beside the 8081 of the masterdata service;
+    # 127.0.0.1 keeps it off the network.
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./keycloak/realm:/opt/keycloak/data/import:ro
+      - ./keycloak/themes/pedimova:/opt/keycloak/themes/pedimova:ro
+    # Healthy once the realm is imported and Keycloak answers ready on its
+    # management port. The image has no curl; bash talks HTTP itself.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
 volumes:
   masterdata-db:

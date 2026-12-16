@@ -1,0 +1,193 @@
+{
+  "realm": "pedimova",
+  "displayName": "Pedimova",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "verifyEmail": false,
+  "loginWithEmailAllowed": false,
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "bruteForceStrategy": "MULTIPLE",
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "quickLoginCheckMilliSeconds": 1000,
+  "minimumQuickLoginWaitSeconds": 60,
+  "passwordPolicy": "length(12) and notUsername and notEmail",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "accessCodeLifespan": 60,
+  "accessCodeLifespanLogin": 1800,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["pt-BR"],
+  "defaultLocale": "pt-BR",
+  "loginTheme": "pedimova",
+  "eventsEnabled": true,
+  "eventsExpiration": 604800,
+  "eventsListeners": [],
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "LOGOUT",
+    "LOGOUT_ERROR",
+    "CODE_TO_TOKEN_ERROR",
+    "REFRESH_TOKEN_ERROR"
+  ],
+  "adminEventsEnabled": false,
+  "browserSecurityHeaders": {
+    "contentSecurityPolicy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'",
+    "xContentTypeOptions": "nosniff",
+    "xRobotsTag": "none",
+    "xFrameOptions": "SAMEORIGIN",
+    "referrerPolicy": "no-referrer",
+    "strictTransportSecurity": "max-age=31536000; includeSubDomains"
+  },
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN",
+        "description": "Administrador: gerencia produtos e clientes e vê todas as áreas"
+      },
+      {
+        "name": "ATTENDANT",
+        "description": "Atendente: gerencia clientes e vê produtos"
+      },
+      {
+        "name": "STOCK_CLERK",
+        "description": "Estoquista: vê produtos; não vê clientes"
+      },
+      {
+        "name": "FINANCE",
+        "description": "Financeiro: vê produtos e clientes, sem alterar"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "pedimova-web",
+      "name": "Pedimova",
+      "description": "Telas da Pedimova no navegador: cliente público, só com o código de autorização e PKCE S256",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "consentRequired": false,
+      "fullScopeAllowed": false,
+      "rootUrl": "${PEDIMOVA_APP_URL:http://localhost:5173}",
+      "baseUrl": "/entrar",
+      "redirectUris": [
+        "${PEDIMOVA_APP_URL:http://localhost:5173}/entrar/retorno",
+        "${PEDIMOVA_APP_URL:http://localhost:5173}/entrar/silencioso"
+      ],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${PEDIMOVA_APP_URL:http://localhost:5173}/sair/retorno",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false",
+        "use.refresh.tokens": "true",
+        "client_credentials.use_refresh_token": "false"
+      },
+      "defaultClientScopes": ["web-origins", "acr", "basic", "profile", "roles"],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "audience: masterdata service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "pedimova-masterdata",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "perfis no token de identidade",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "perfis",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "scopeMappings": [
+    {
+      "client": "pedimova-web",
+      "roles": ["ADMIN", "ATTENDANT", "STOCK_CLERK", "FINANCE"]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Marina",
+      "lastName": "Duarte",
+      "email": "marina.duarte@pedimova.test",
+      "credentials": [
+        { "type": "password", "value": "Admin#Pedimova26", "temporary": false }
+      ],
+      "realmRoles": ["default-roles-pedimova", "ADMIN"]
+    },
+    {
+      "username": "atendente",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Rafael",
+      "lastName": "Lima",
+      "email": "rafael.lima@pedimova.test",
+      "credentials": [
+        { "type": "password", "value": "Atende#Pedimova26", "temporary": false }
+      ],
+      "realmRoles": ["default-roles-pedimova", "ATTENDANT"]
+    },
+    {
+      "username": "estoquista",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Joana",
+      "lastName": "Ribeiro",
+      "email": "joana.ribeiro@pedimova.test",
+      "credentials": [
+        { "type": "password", "value": "Estoque#Pedimova26", "temporary": false }
+      ],
+      "realmRoles": ["default-roles-pedimova", "STOCK_CLERK"]
+    },
+    {
+      "username": "financeiro",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Carlos",
+      "lastName": "Mendes",
+      "email": "carlos.mendes@pedimova.test",
+      "credentials": [
+        { "type": "password", "value": "Financa#Pedimova26", "temporary": false }
+      ],
+      "realmRoles": ["default-roles-pedimova", "FINANCE"]
+    }
+  ]
+}
