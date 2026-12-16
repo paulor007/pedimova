@@ -11,6 +11,8 @@ import java.util.Set;
 import br.com.pedimova.masterdata.api.model.input.AddressInput;
 import br.com.pedimova.masterdata.api.model.input.CustomerInput;
 import br.com.pedimova.masterdata.api.model.input.ProductInput;
+import br.com.pedimova.masterdata.core.security.AccessRules;
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem.HttpMethod;
@@ -23,6 +25,8 @@ import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import jakarta.validation.constraints.NotBlank;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 
@@ -64,13 +68,25 @@ class ApiDocumentation {
 
 	static final String DOCUMENT_PATTERN = "^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})$";
 
+	static final String SECURITY_SCHEME = "keycloak";
+
 	@Bean
 	OpenAPI masterdataOpenApi() {
-		return new OpenAPI().info(new Info().title("Pedimova masterdata service")
-			.version("1")
-			.description("Products and customers of Pedimova. Lists come in pages of 20, numbered from 1; "
-					+ "errors follow RFC 9457 (application/problem+json); a change sends the version it read "
-					+ "in If-Match."));
+		return new OpenAPI()
+			.info(new Info().title("Pedimova masterdata service")
+				.version("1")
+				.description("Products and customers of Pedimova. Lists come in pages of 20, numbered from 1; "
+						+ "errors follow RFC 9457 (application/problem+json); a change sends the version it read "
+						+ "in If-Match. Every route needs an access token of the Pedimova identity provider, "
+						+ "and the profiles of the token decide what it may do."))
+			.components(new Components()
+				.addSecuritySchemes(SECURITY_SCHEME, new SecurityScheme().type(SecurityScheme.Type.HTTP)
+					.scheme("bearer")
+					.bearerFormat("JWT")
+					.description("Access token of the Keycloak realm pedimova (OpenID Connect, authorization code "
+							+ "with PKCE): signed with RS256, issued by the realm, with pedimova-masterdata in its "
+							+ "audience. The profiles are the realm roles ADMIN, ATTENDANT, STOCK_CLERK and FINANCE.")))
+			.addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME));
 	}
 
 	@Bean
@@ -125,6 +141,13 @@ class ApiDocumentation {
 		}
 		responses.addApiResponse("400",
 				problem("A parameter or a field out of its rules; errors points at each field"));
+		responses.addApiResponse("401", problem("No access token, or one that is not valid: signature, "
+				+ "issuer, audience or validity. WWW-Authenticate says which"));
+		AccessRules.ruleFor(org.springframework.http.HttpMethod.valueOf(method.name()), path)
+			.ifPresent((rule) -> responses.addApiResponse("403", problem("The profiles of the token do not "
+					+ "allow this route; only " + String.join(", ", rule.profileNames()) + " may call it")));
+		responses.addApiResponse("503",
+				problem("The token could not be checked, because the identity provider does not answer"));
 		if (path.contains("{id}")) {
 			responses.addApiResponse("404", problem("There is no record with this id"));
 		}

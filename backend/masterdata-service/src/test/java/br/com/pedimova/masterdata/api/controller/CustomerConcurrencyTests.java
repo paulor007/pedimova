@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 
 import br.com.pedimova.masterdata.PostgresTestConfiguration;
+import br.com.pedimova.masterdata.SecurityTestConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -41,7 +42,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(PostgresTestConfiguration.class)
+@Import({ PostgresTestConfiguration.class, SecurityTestConfiguration.class })
 class CustomerConcurrencyTests {
 
 	private static final Duration WAIT = Duration.ofSeconds(20);

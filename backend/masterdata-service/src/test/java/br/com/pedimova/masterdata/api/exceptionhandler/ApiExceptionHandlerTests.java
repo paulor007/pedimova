@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 
 import java.util.UUID;
 
+import br.com.pedimova.masterdata.SecurityTestConfiguration;
 import br.com.pedimova.masterdata.api.assembler.CustomerInputDisassembler;
 import br.com.pedimova.masterdata.api.assembler.CustomerModelAssembler;
 import br.com.pedimova.masterdata.api.assembler.CustomerSummaryModelAssembler;
@@ -27,11 +28,15 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 /*
  * The web layer alone (@WebMvcTest): controllers, this handler and JSON,
  * with no database. The services are stand-ins made by Mockito, and the one
- * of products is told to fail in a way the handler does not know.
+ * of products is told to fail in a way the handler does not know. The
+ * requests carry a valid token, so that they reach the controllers; the
+ * refusals of the security are tested with the whole service, in
+ * core.security.
  */
 @WebMvcTest
 @Import({ ProductModelAssembler.class, ProductSummaryModelAssembler.class, ProductInputDisassembler.class,
-		CustomerModelAssembler.class, CustomerSummaryModelAssembler.class, CustomerInputDisassembler.class })
+		CustomerModelAssembler.class, CustomerSummaryModelAssembler.class, CustomerInputDisassembler.class,
+		SecurityTestConfiguration.class })
 class ApiExceptionHandlerTests {
 
 	@Autowired

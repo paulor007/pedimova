@@ -17,6 +17,10 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.ServletRequestBindingException;
@@ -30,7 +34,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
  * errors of Spring MVC itself, such as a parameter that does not convert, come from the
  * class it extends; the methods below answer the domain, the unexpected, and the two
  * errors of Spring MVC that need another answer: fields out of the rules, and a change
- * without If-Match.
+ * without If-Match. The refusals of Spring Security, 401, 403 and 503, come here too
+ * (SecurityProblems).
  */
 @RestControllerAdvice
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -69,6 +74,41 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(BusinessException.class)
 	ResponseEntity<Object> handleBusiness(BusinessException ex, WebRequest request) {
 		return problem(ex, HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage(), request);
+	}
+
+	// No token, or one that is not valid: a wrong signature, another issuer,
+	// another audience, or out of its validity. WWW-Authenticate says which of
+	// the two, as RFC 6750 asks; the detail does not say which check failed,
+	// nor repeats anything of the token.
+	@ExceptionHandler(AuthenticationException.class)
+	ResponseEntity<Object> handleUnauthenticated(AuthenticationException ex, WebRequest request) {
+		HttpHeaders headers = new HttpHeaders();
+		headers.set(HttpHeaders.WWW_AUTHENTICATE,
+				(ex instanceof InvalidBearerTokenException) ? "Bearer error=\"invalid_token\"" : "Bearer");
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
+				"Send a valid access token of the Pedimova identity provider in the Authorization header");
+		return handleExceptionInternal(ex, body, headers, HttpStatus.UNAUTHORIZED, request);
+	}
+
+	// The token could not be checked because the keys of the identity provider
+	// could not be read. The request is refused, never let through; trying
+	// again once the provider answers works.
+	@ExceptionHandler(AuthenticationServiceException.class)
+	ResponseEntity<Object> handleTokenNotChecked(AuthenticationServiceException ex, WebRequest request) {
+		this.logger.warn("An access token could not be checked: " + ex.getMessage());
+		return problem(ex, HttpStatus.SERVICE_UNAVAILABLE,
+				"The access token cannot be checked now; try again in a moment", request);
+	}
+
+	// A valid token whose profiles do not allow the request, such as a
+	// STOCK_CLERK reading customers or a FINANCE changing a product.
+	@ExceptionHandler(AccessDeniedException.class)
+	ResponseEntity<Object> handleForbidden(AccessDeniedException ex, WebRequest request) {
+		HttpHeaders headers = new HttpHeaders();
+		headers.set(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"insufficient_scope\"");
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
+				"The profiles of this account do not allow this request");
+		return handleExceptionInternal(ex, body, headers, HttpStatus.FORBIDDEN, request);
 	}
 
 	// The cause goes to the log, for developers. The client gets no detail

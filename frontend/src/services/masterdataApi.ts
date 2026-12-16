@@ -201,6 +201,9 @@ export interface MasterdataPaths {
       responses: {
         200: PageModelCustomerSummaryModel;
         400: Problem;
+        401: Problem;
+        403: Problem;
+        503: Problem;
       };
     };
     post: {
@@ -208,7 +211,10 @@ export interface MasterdataPaths {
       responses: {
         201: CustomerModel;
         400: Problem;
+        401: Problem;
+        403: Problem;
         409: Problem;
+        503: Problem;
       };
     };
   };
@@ -225,7 +231,10 @@ export interface MasterdataPaths {
         200: CustomerModel;
         304: null;
         400: Problem;
+        401: Problem;
+        403: Problem;
         404: Problem;
+        503: Problem;
       };
     };
     put: {
@@ -239,10 +248,13 @@ export interface MasterdataPaths {
       responses: {
         200: CustomerModel;
         400: Problem;
+        401: Problem;
+        403: Problem;
         404: Problem;
         409: Problem;
         412: Problem;
         428: Problem;
+        503: Problem;
       };
     };
   };
@@ -254,7 +266,10 @@ export interface MasterdataPaths {
       responses: {
         204: null;
         400: Problem;
+        401: Problem;
+        403: Problem;
         404: Problem;
+        503: Problem;
       };
     };
     delete: {
@@ -264,7 +279,10 @@ export interface MasterdataPaths {
       responses: {
         204: null;
         400: Problem;
+        401: Problem;
+        403: Problem;
         404: Problem;
+        503: Problem;
       };
     };
   };
@@ -281,6 +299,9 @@ export interface MasterdataPaths {
       responses: {
         200: PageModelProductSummaryModel;
         400: Problem;
+        401: Problem;
+        403: Problem;
+        503: Problem;
       };
     };
     post: {
@@ -288,7 +309,10 @@ export interface MasterdataPaths {
       responses: {
         201: ProductModel;
         400: Problem;
+        401: Problem;
+        403: Problem;
         409: Problem;
+        503: Problem;
       };
     };
   };
@@ -305,7 +329,10 @@ export interface MasterdataPaths {
         200: ProductModel;
         304: null;
         400: Problem;
+        401: Problem;
+        403: Problem;
         404: Problem;
+        503: Problem;
       };
     };
     put: {
@@ -319,10 +346,13 @@ export interface MasterdataPaths {
       responses: {
         200: ProductModel;
         400: Problem;
+        401: Problem;
+        403: Problem;
         404: Problem;
         409: Problem;
         412: Problem;
         428: Problem;
+        503: Problem;
       };
     };
   };
@@ -334,7 +364,10 @@ export interface MasterdataPaths {
       responses: {
         204: null;
         400: Problem;
+        401: Problem;
+        403: Problem;
         404: Problem;
+        503: Problem;
       };
     };
     delete: {
@@ -344,7 +377,10 @@ export interface MasterdataPaths {
       responses: {
         204: null;
         400: Problem;
+        401: Problem;
+        403: Problem;
         404: Problem;
+        503: Problem;
       };
     };
   };

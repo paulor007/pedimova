@@ -17,7 +17,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(PostgresTestConfiguration.class)
+@Import({ PostgresTestConfiguration.class, SecurityTestConfiguration.class })
 class MasterdataServiceApplicationTests {
 
 	@Autowired

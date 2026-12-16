@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import br.com.pedimova.masterdata.PostgresTestConfiguration;
+import br.com.pedimova.masterdata.SecurityTestConfiguration;
 import br.com.pedimova.masterdata.domain.model.ProductCategory;
 import br.com.pedimova.masterdata.domain.repository.ProductRepository;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(PostgresTestConfiguration.class)
+@Import({ PostgresTestConfiguration.class, SecurityTestConfiguration.class })
 @Transactional
 class ProductControllerTests {
 
