@@ -115,13 +115,14 @@ class ApiSecurityTests {
 		}
 	}
 
-	// Two profiles add up: FINANCE reads the customers a STOCK_CLERK may not.
+	// An account has exactly one profile: a token with two grants nothing, not
+	// even what each of them could do alone.
 	@Test
-	void addsUpTheProfilesOfAnAccount() {
+	void grantsNothingToAnAccountWithTwoProfiles() {
 		String token = TestIdentityProvider.tokenFor(AccessProfile.STOCK_CLERK, AccessProfile.FINANCE);
 
-		assertThat(request(HttpMethod.GET, "/customers", token)).hasStatusOk();
-		assertThat(request(HttpMethod.POST, "/customers", token)).hasStatus(HttpStatus.FORBIDDEN);
+		assertThat(request(HttpMethod.GET, "/products", token)).hasStatus(HttpStatus.FORBIDDEN);
+		assertThat(request(HttpMethod.GET, "/customers", token)).hasStatus(HttpStatus.FORBIDDEN);
 	}
 
 	@ParameterizedTest

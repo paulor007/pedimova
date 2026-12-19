@@ -20,7 +20,8 @@ export type Session = Readonly<{
  *
  * - allowed: the account has the profile in use;
  * - denied: the account does not have the profile chosen, or has none of
- *   the four; `profile` is the one chosen, when there was a choice;
+ *   the four; `profile` is the one chosen, when there was a choice. An
+ *   account with more than one profile is denied with no profile;
  * - expired: there was a session, and it could not be renewed.
  */
 export type SessionCheck =
@@ -61,13 +62,20 @@ function userNameOf(claims: IdTokenClaims): string {
 /**
  * The session of an account for the profile chosen: allowed only when the
  * account has that profile. Without a choice, as in a tab restored from the
- * session of the identity provider, the first profile of the account.
+ * session of the identity provider, the profile of the account.
  */
 export function checkSession(
   claims: IdTokenClaims,
   chosen: UserProfile | null,
 ): SessionCheck {
   const profiles = profilesOf(claims);
+
+  // An account has exactly one profile (ADR 0014). With more, the screens
+  // would show one while the API, which then grants nothing, refuses all.
+  if (profiles.length > 1) {
+    return { status: "denied", profile: null };
+  }
+
   const profile = chosen ?? profiles[0] ?? null;
 
   if (profile === null || !profiles.includes(profile)) {

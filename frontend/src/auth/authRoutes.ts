@@ -141,7 +141,7 @@ function noticeOf(params: URLSearchParams): AccessNotice | null {
       tone: "danger",
       text: isUserProfile(profile)
         ? `A conta usada não tem o perfil ${USER_PROFILE[profile].label}. Entre com o usuário desse perfil.`
-        : "A conta usada não tem nenhum perfil da plataforma.",
+        : "A conta usada precisa ter exatamente um perfil da plataforma. Fale com quem administra as contas.",
     };
   }
 

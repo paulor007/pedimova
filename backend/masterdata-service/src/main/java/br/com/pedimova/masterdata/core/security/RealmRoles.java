@@ -10,10 +10,12 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 /**
- * The authorities of an access token: the realm roles Keycloak writes in
- * realm_access.roles that are one of the four profiles. Roles anywhere else in the token,
+ * The authorities of an access token: the realm role Keycloak writes in
+ * realm_access.roles that is one of the four profiles. Roles anywhere else in the token,
  * such as a top-level roles claim or the roles of another client, grant nothing; so does
- * a role written in other letters or with the ROLE_ prefix.
+ * a role written in other letters or with the ROLE_ prefix. An account has exactly one
+ * profile (ADR 0014): a token with two or more grants nothing, so the API never allows
+ * what the screens, which use a single profile, do not offer.
  */
 public final class RealmRoles implements Converter<Jwt, Collection<GrantedAuthority>> {
 
@@ -29,13 +31,18 @@ public final class RealmRoles implements Converter<Jwt, Collection<GrantedAuthor
 		if (!(realmAccess.get(ROLES) instanceof Collection<?> roles)) {
 			return List.of();
 		}
-		return roles.stream()
+		List<AccessProfile> profiles = roles.stream()
 			.filter(String.class::isInstance)
 			.map(String.class::cast)
 			.flatMap((role) -> AccessProfile.named(role).stream())
 			.distinct()
-			.map((profile) -> (GrantedAuthority) new SimpleGrantedAuthority(profile.authority()))
 			.toList();
+
+		if (profiles.size() != 1) {
+			return List.of();
+		}
+
+		return List.of(new SimpleGrantedAuthority(profiles.getFirst().authority()));
 	}
 
 }

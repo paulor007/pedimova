@@ -64,6 +64,19 @@ describe("the session of an account", () => {
     });
   });
 
+  it("is denied to an account with more than one profile, whatever was chosen", () => {
+    const twoProfiles = { perfis: ["ADMIN", "FINANCE"] };
+
+    expect(checkSession(twoProfiles, "ADMIN")).toEqual({
+      status: "denied",
+      profile: null,
+    });
+    expect(checkSession(twoProfiles, null)).toEqual({
+      status: "denied",
+      profile: null,
+    });
+  });
+
   it("names the person, or the user, of the account", () => {
     expect(
       checkSession({ perfis: ["ADMIN"], preferred_username: "admin" }, null),
