@@ -471,7 +471,7 @@ describe("A API do serviço de cadastros", () => {
         "/customers/00000000-0000-0000-0000-000000000000/active",
         {
           Administrador: 404,
-          Atendente: 404,
+          Atendente: 403,
           Estoquista: 403,
           Financeiro: 403,
         },

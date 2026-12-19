@@ -1091,7 +1091,7 @@
                 }
               }
             },
-            "description" : "The profiles of the token do not allow this route; only ADMIN, ATTENDANT may call it"
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
           },
           "404" : {
             "content" : {
@@ -1163,7 +1163,7 @@
                 }
               }
             },
-            "description" : "The profiles of the token do not allow this route; only ADMIN, ATTENDANT may call it"
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
           },
           "404" : {
             "content" : {

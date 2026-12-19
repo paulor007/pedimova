@@ -18,8 +18,9 @@ import org.springframework.web.util.pattern.PathPatternParser;
  *
  * <ul>
  * <li>products: the four profiles read them; only ADMIN changes them;</li>
- * <li>customers: ADMIN, ATTENDANT and FINANCE read them; ADMIN and ATTENDANT change them;
- * STOCK_CLERK does not see them.</li>
+ * <li>customers: ADMIN, ATTENDANT and FINANCE read them; ADMIN and ATTENDANT create and
+ * edit them; only ADMIN activates and deactivates them; STOCK_CLERK does not see
+ * them.</li>
  * </ul>
  */
 public final class AccessRules {
@@ -32,8 +33,9 @@ public final class AccessRules {
 			Rule.changes(List.of("/products", "/products/**"), EnumSet.of(AccessProfile.ADMIN)),
 			Rule.reads(List.of("/customers", "/customers/**"),
 					EnumSet.of(AccessProfile.ADMIN, AccessProfile.ATTENDANT, AccessProfile.FINANCE)),
-			Rule.changes(List.of("/customers", "/customers/**"),
-					EnumSet.of(AccessProfile.ADMIN, AccessProfile.ATTENDANT)));
+			// Before the other changes of customers, which would match it too.
+			Rule.changes(List.of("/customers/*/active"), EnumSet.of(AccessProfile.ADMIN)), Rule.changes(
+					List.of("/customers", "/customers/**"), EnumSet.of(AccessProfile.ADMIN, AccessProfile.ATTENDANT)));
 
 	private static final PathPatternParser PARSER = new PathPatternParser();
 

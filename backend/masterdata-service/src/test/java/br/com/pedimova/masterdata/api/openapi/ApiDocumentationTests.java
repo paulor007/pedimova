@@ -89,6 +89,7 @@ class ApiDocumentationTests {
 		assertThat(forbiddenOf("/products/{id}/active", "delete")).endsWith("only ADMIN may call it");
 		assertThat(forbiddenOf("/customers/{id}", "get")).endsWith("only ADMIN, ATTENDANT, FINANCE may call it");
 		assertThat(forbiddenOf("/customers/{id}", "put")).endsWith("only ADMIN, ATTENDANT may call it");
+		assertThat(forbiddenOf("/customers/{id}/active", "put")).endsWith("only ADMIN may call it");
 	}
 
 	// The whole API asks for a bearer token, and says which.

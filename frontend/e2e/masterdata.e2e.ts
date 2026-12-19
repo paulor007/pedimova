@@ -408,6 +408,14 @@ for (const browserName of CHOSEN) {
       assert.equal(person.phone, "31987654321");
       assert.equal(person.address.postalCode, "30140071");
       assert.equal(person.address.complement, null);
+      // The Atendente edits the customer, but does not change its situation.
+      await page.getByRole("button", { name: "Salvar cliente" }).waitFor();
+      assert.equal(
+        await page
+          .getByRole("button", { name: /^(Ativar|Desativar) cliente$/ })
+          .count(),
+        0,
+      );
 
       // The same CPF again.
       await page.goto(`${APP_URL}/app/clientes/novo`);
