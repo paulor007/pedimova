@@ -28,6 +28,8 @@ As quatro contas são locais e fictícias; servem apenas para entrar na aplicaç
 
 A conta `admin` é a do perfil Administrador da Pedimova, não a do console do Keycloak: ela não administra o Keycloak.
 
+Cada conta tem um único perfil, que é uma regra da plataforma: uma conta com dois perfis não entra nas telas, e a API não lhe concede nada. Um teste das telas (`frontend/src/auth/realmAccounts.test.ts`) confere as contas deste arquivo.
+
 ## Console de administração
 
 Por padrão não existe conta no console. Para criar uma, salve o arquivo `keycloak/.env.admin`, que fica fora do Git, com uma senha escolhida por você, e recrie o contêiner:

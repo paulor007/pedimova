@@ -403,18 +403,18 @@ O acesso segue o registro [0014](docs/adr/0014-acesso-com-keycloak.md):
 
 - **Entrada.** O Keycloak confere usuário e senha e guarda as senhas com hash. A entrada usa o fluxo de código de autorização com PKCE S256, e cada entrada pede a senha. Usuário inexistente, senha errada e conta bloqueada recebem a mesma mensagem. Depois de 5 senhas erradas, a conta fica bloqueada por 1 minuto, com espera crescente até 15 minutos.
 - **Sessão.** O token de acesso vale 5 minutos e é renovado em segundo plano; a sessão termina depois de 30 minutos sem uso ou 10 horas no total, e as telas pedem para entrar de novo. Sair encerra a sessão no Keycloak e nas outras abas. Um token já emitido continua aceito pela API até vencer, no máximo 5 minutos depois.
-- **Perfis.** O perfil vem dos papéis da conta no Keycloak, nunca da escolha na página de acesso nem do navegador.
+- **Perfis.** O perfil vem dos papéis da conta no Keycloak, nunca da escolha na página de acesso nem do navegador. Cada conta tem exatamente um perfil: uma conta com mais de um não entra nas telas, e a API não lhe concede nada.
 - **API.** O serviço confere a assinatura, o emissor, a audiência (`pedimova-masterdata`) e a validade de cada token, e aplica a matriz de permissões. Sem token, ou com um token inválido, responde 401; um perfil sem permissão recebe 403; sem as chaves do Keycloak para conferir, 503. As respostas seguem a RFC 9457, e nem elas nem o log repetem o token.
 - **Navegador.** Nenhuma senha passa pelo React. Os tokens ficam só na memória da página: nada vai para o `localStorage`, e o frontend não cria cookies.
 - **Origens.** O serviço não libera CORS por padrão, porque as telas o chamam pela mesma origem. O Keycloak só aceita os endereços de retorno exatos do frontend.
 - **Sem o Keycloak.** Ninguém entra, e não existe acesso alternativo.
 
-| Perfil        | Produtos     | Clientes     |
-| ------------- | ------------ | ------------ |
-| Administrador | Ver e gravar | Ver e gravar |
-| Atendente     | Ver          | Ver e gravar |
-| Estoquista    | Ver          | Sem acesso   |
-| Financeiro    | Ver          | Ver          |
+| Perfil        | Produtos                                   | Clientes                                   |
+| ------------- | ------------------------------------------ | ------------------------------------------ |
+| Administrador | Ver, cadastrar, editar, ativar e desativar | Ver, cadastrar, editar, ativar e desativar |
+| Atendente     | Ver                                        | Ver, cadastrar e editar                    |
+| Estoquista    | Ver                                        | Sem acesso                                 |
+| Financeiro    | Ver                                        | Ver                                        |
 
 #### Contas de demonstração e ambientes
 
