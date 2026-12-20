@@ -67,7 +67,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada    |
 | E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Planejada    |
 
-**Mudança de ordem:** a E2 começou antes do fim da E1. Já foram feitas a E1.1 a E1.7 e, da E2, a E2.1 (Keycloak com os quatro perfis), a E2.3 (permissões conferidas no serviço, com 401 e 403) e a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado). Seguem, nesta ordem: a E1.8 (a plataforma com um comando), a E1.9 (versão 0.1.0), a E2.2 (gateway, que depende da E1.8) e a E2.5 (versão 0.2.0). O motivo está no registro [0014](docs/adr/0014-acesso-com-keycloak.md).
+**Mudança de ordem:** a E2 começou antes do fim da E1. Já foram feitas a E1.1 a E1.7 e, da E2, a E2.1 (Keycloak com os quatro perfis), a E2.3 (permissões conferidas no serviço, com 401 e 403) e a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado). Seguem, nesta ordem: a E1.8 (a plataforma com um comando), a E1.9 (versão 0.1.0), a E2.2 (gateway, que depende da E1.8) e a E2.5 (versão 0.2.0). O motivo está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, falta ainda a AS.2, que encerra a sessão por inatividade; ela e as demais pendências estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md).
 
 A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -401,13 +401,13 @@ Com o serviço, o Keycloak e o frontend rodando, entre como **Administrador**, c
 
 O acesso segue o registro [0014](docs/adr/0014-acesso-com-keycloak.md):
 
-- **Entrada.** O Keycloak confere usuário e senha e guarda as senhas com hash. A entrada usa o fluxo de código de autorização com PKCE S256, e cada entrada pede a senha. Usuário inexistente, senha errada e conta bloqueada recebem a mesma mensagem. Depois de 5 senhas erradas, a conta fica bloqueada por 1 minuto, com espera crescente até 15 minutos.
-- **Sessão.** O token de acesso vale 5 minutos e é renovado em segundo plano; a sessão termina depois de 30 minutos sem uso ou 10 horas no total, e as telas pedem para entrar de novo. Sair encerra a sessão no Keycloak e nas outras abas. Um token já emitido continua aceito pela API até vencer, no máximo 5 minutos depois.
+- **Entrada.** O Keycloak confere usuário e senha e guarda as senhas com hash. A entrada usa o fluxo de código de autorização com PKCE S256, e cada entrada pela página de acesso pede a senha. Usuário inexistente, senha errada e conta bloqueada recebem a mesma mensagem. Depois de 5 senhas erradas, a conta fica bloqueada por 1 minuto, com espera crescente até 15 minutos.
+- **Sessão.** O token de acesso vale 5 minutos e é renovado em segundo plano. Sair encerra a sessão no Keycloak e nas outras abas do navegador. A expiração por falta de interação da pessoa ainda não foi implementada. Os prazos e os limites estão em [Sessão e tokens](#sessão-e-tokens).
 - **Perfis.** O perfil vem dos papéis da conta no Keycloak, nunca da escolha na página de acesso nem do navegador. Cada conta tem exatamente um perfil: uma conta com mais de um não entra nas telas, e a API não lhe concede nada.
-- **API.** O serviço confere a assinatura, o emissor, a audiência (`pedimova-masterdata`) e a validade de cada token, e aplica a matriz de permissões. Sem token, ou com um token inválido, responde 401; um perfil sem permissão recebe 403; sem as chaves do Keycloak para conferir, 503. As respostas seguem a RFC 9457, e nem elas nem o log repetem o token.
+- **API.** O serviço confere a assinatura, o emissor, a audiência (`pedimova-masterdata`) e a validade de cada token, e aplica a matriz de permissões. Sem token, ou com um token inválido, responde 401; um perfil sem permissão recebe 403; quando não consegue ler as chaves do Keycloak para conferir o token, 503. As respostas seguem a RFC 9457, e nem elas nem o log repetem o token.
 - **Navegador.** Nenhuma senha passa pelo React. Os tokens ficam só na memória da página: nada vai para o `localStorage`, e o frontend não cria cookies.
 - **Origens.** O serviço não libera CORS por padrão, porque as telas o chamam pela mesma origem. O Keycloak só aceita os endereços de retorno exatos do frontend.
-- **Sem o Keycloak.** Ninguém entra, e não existe acesso alternativo.
+- **Sem o Keycloak.** Ninguém entra, e não existe acesso alternativo. Uma aba já aberta continua só por alguns minutos.
 
 | Perfil        | Produtos                                   | Clientes                                   |
 | ------------- | ------------------------------------------ | ------------------------------------------ |
@@ -415,6 +415,38 @@ O acesso segue o registro [0014](docs/adr/0014-acesso-com-keycloak.md):
 | Atendente     | Ver                                        | Ver, cadastrar e editar                    |
 | Estoquista    | Ver                                        | Sem acesso                                 |
 | Financeiro    | Ver                                        | Ver                                        |
+
+As telas e a API aplicam essa mesma matriz. As demais áreas (Painel, Pedidos, Estoque e Pagamentos) ainda usam dados de demonstração: a matriz delas, em `frontend/src/domain/permissions.ts`, vale só nas telas até cada área ter o seu serviço. O Estoquista não vê Pagamentos, e o Financeiro não vê Estoque.
+
+#### Sessão e tokens
+
+O acesso tem duas sessões, e encerrar uma nem sempre encerra a outra:
+
+- a **sessão das telas** é de cada aba: são os tokens guardados na memória da página;
+- a **sessão do Keycloak** é do navegador: fica num cookie do próprio Keycloak. Com ela aberta, recarregar a página ou abrir outra aba restaura a sessão das telas sem pedir a senha.
+
+| O que acontece                                    | Sessão das telas                                               | Sessão do Keycloak           |
+| ------------------------------------------------- | -------------------------------------------------------------- | ---------------------------- |
+| Sair                                              | Termina em todas as abas do navegador                          | Termina                      |
+| Sair com o Keycloak fora do ar                    | Termina em todas as abas do navegador                          | Continua até os seus limites |
+| A renovação do token falha, ou a API responde 401 | Termina só nessa aba, com "Sua sessão expirou. Entre de novo." | Não é encerrada pelas telas  |
+| Fechar a aba                                      | Termina com a aba                                              | Continua até os seus limites |
+
+Os prazos atuais:
+
+| Prazo                                 | Valor       | Efeito                                                                 |
+| ------------------------------------- | ----------- | ---------------------------------------------------------------------- |
+| Validade do token de acesso           | 5 minutos   | Cada aba renova o seu 30 segundos antes do vencimento                  |
+| Tolerância de relógio da API          | 60 segundos | Um token é aceito até cerca de 6 minutos depois de emitido             |
+| Chaves do Keycloak guardadas pela API | 5 minutos   | Sem o Keycloak, a API responde 503 quando elas vencem                  |
+| Sessão do Keycloak sem uso            | 30 minutos  | Conta da última renovação de token, não da última ação da pessoa       |
+| Sessão do Keycloak no total           | 10 horas    | Encerra a sessão mesmo com uso; a renovação seguinte pede nova entrada |
+
+**Token depois da saída.** A API confere o token sem consultar o Keycloak a cada chamada. As telas descartam o token ao sair, mas uma cópia dele continua aceita até o fim da validade efetiva, que são os 5 minutos mais a tolerância, contados da emissão.
+
+**Keycloak fora do ar.** Uma aba aberta continua com o token que tem, até a próxima renovação. Como ela falha, a aba encerra a própria sessão, cerca de 30 segundos antes de o token vencer. A API pode parar antes disso: quando as chaves guardadas vencem, ela responde 503, e as telas dizem que não conseguiram carregar, sem encerrar a sessão. Uma chamada sem token continua recebendo 401. Quando o Keycloak volta, a entrada e a API voltam a funcionar sem reiniciar o serviço.
+
+**Inatividade.** O limite de 30 minutos está configurado no Keycloak, mas a renovação automática conta como uso. Com uma aba aberta, a sessão não termina por falta de interação: só pela saída, por uma renovação que falha ou pelo limite de 10 horas. Encerrar a sessão depois de 30 minutos sem interação, nas telas e no Keycloak, com todas as abas em acordo, **ainda não foi implementado** e é o objetivo da AS.2 (veja [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md)).
 
 #### Contas de demonstração e ambientes
 
@@ -439,7 +471,7 @@ Com o serviço, o Keycloak e o frontend rodando:
 5. Entre como **Administrador**, com a conta dele, e recarregue a página: a sessão continua. Abra as ferramentas do navegador: o `localStorage` não tem token.
 6. Chame a API sem token, por exemplo `curl -i http://127.0.0.1:8081/customers`: 401, em `application/problem+json`.
 7. Saia: a página inicial volta, e `/app` pede para entrar de novo, com a senha.
-8. Pare o Keycloak (`docker compose stop keycloak`) e tente entrar: a página diz que o serviço de acesso não respondeu. Suba-o de novo com `docker compose start keycloak`.
+8. Pare o Keycloak (`docker compose stop keycloak`) e tente entrar: a página diz que o serviço de acesso não respondeu. Uma aba em que você já tinha entrado volta à página de acesso em até 5 minutos, com "Sua sessão expirou. Entre de novo.". Suba-o de novo com `docker compose start keycloak`.
 
 O código do serviço é organizado em camadas: `api` (entrada HTTP), `domain` (regras e acesso ao banco) e `core` (configuração e apoio técnico), mais `infrastructure` quando houver um adaptador técnico. Um teste de arquitetura confere as regras entre elas a cada build.
 
