@@ -22,12 +22,15 @@ export type Session = Readonly<{
  * - denied: the account does not have the profile chosen, or has none of
  *   the four; `profile` is the one chosen, when there was a choice. An
  *   account with more than one profile is denied with no profile;
- * - expired: there was a session, and it could not be renewed.
+ * - expired: there was a session, and it could not be renewed;
+ * - inactive: 30 minutes passed without interaction of the person, in any
+ *   tab of this browser (ADR 0015).
  */
 export type SessionCheck =
   | Readonly<{ status: "allowed"; session: Session }>
   | Readonly<{ status: "denied"; profile: UserProfile | null }>
-  | Readonly<{ status: "expired" }>;
+  | Readonly<{ status: "expired" }>
+  | Readonly<{ status: "inactive" }>;
 
 /** The claims of an ID token, as the identity provider wrote them. */
 export type IdTokenClaims = Readonly<Record<string, unknown>>;
