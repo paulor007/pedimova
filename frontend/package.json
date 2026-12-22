@@ -15,7 +15,8 @@
     "api:types": "node scripts/generate-api-types.ts",
     "api:types:check": "node scripts/generate-api-types.ts --check",
     "e2e": "node --test --test-concurrency=1 e2e/masterdata.e2e.ts",
-    "e2e:acesso": "node --test --test-concurrency=1 e2e/acesso.e2e.ts"
+    "e2e:acesso": "node --test --test-concurrency=1 e2e/acesso.e2e.ts",
+    "e2e:inatividade": "node --test --test-concurrency=1 e2e/inatividade.e2e.ts"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
