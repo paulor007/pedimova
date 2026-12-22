@@ -129,7 +129,8 @@ export function oidcAuthClient(
       return;
     }
     void renew().then((user) => {
-      if (user === null) {
+      // Checked again: the limit may pass while the renewal waits.
+      if (user === null && !activity.isOver()) {
         void endHere("expired");
       }
     });
@@ -207,6 +208,11 @@ export function oidcAuthClient(
       }
       if (current.expired) {
         current = await renew();
+        // The limit may pass while the renewal waits: nothing opens, and
+        // the end for inactivity takes care of the session.
+        if (activity.isOver()) {
+          return { status: "inactive" };
+        }
         if (current === null) {
           hadSession = false;
           await manager.removeUser();
@@ -313,10 +319,21 @@ export function oidcAuthClient(
       if ((current.expires_in ?? 0) <= RENEW_MARGIN_SECONDS) {
         current = await renew();
       }
+      // Checked after every wait: past the limit, no call of the screens
+      // carries the session, not even with a token that is still valid.
+      if (activity.isOver()) {
+        return null;
+      }
       return current?.access_token ?? null;
     },
 
     reportSessionEnded() {
+      // Past the limit, the end for inactivity takes care of the session:
+      // it removes the tokens after reading the ID token that spares the
+      // confirmation page of the provider.
+      if (activity.isOver()) {
+        return;
+      }
       void endHere("expired");
     },
 
