@@ -11,8 +11,11 @@ import { oidcAuthClient } from "./oidcAuthClient";
  * renewals the test answers when it wants (ADR 0015).
  */
 
-const { FakeUserManager } = vi.hoisted(() => {
+const { ErrorTimeout, FakeUserManager } = vi.hoisted(() => {
   type Handler = () => void;
+
+  /** What the library throws when the provider answers too late. */
+  class ErrorTimeout extends Error {}
 
   /** The part of the UserManager of oidc-client-ts this client uses. */
   class FakeUserManager {
@@ -33,9 +36,6 @@ const { FakeUserManager } = vi.hoisted(() => {
       },
       addAccessTokenExpired: (handler: Handler) => {
         this.handlers.set("expired", handler);
-      },
-      addSilentRenewError: (handler: Handler) => {
-        this.handlers.set("renewError", handler);
       },
     };
 
@@ -58,10 +58,11 @@ const { FakeUserManager } = vi.hoisted(() => {
     }
   }
 
-  return { FakeUserManager };
+  return { ErrorTimeout, FakeUserManager };
 });
 
 vi.mock("oidc-client-ts", () => ({
+  ErrorTimeout,
   UserManager: FakeUserManager,
   InMemoryWebStorage: class {},
   WebStorageStateStore: class {},
@@ -222,6 +223,47 @@ describe("a session that the API or a renewal refuses", () => {
     manager.user = signedInUser(0);
 
     manager.handlers.get("expired")?.();
+    await settle();
+    passLimit();
+    manager.renewal?.reject(new Error("invalid_grant"));
+    await settle();
+
+    expect(ends).toEqual([]);
+    expect(manager.removeUser).not.toHaveBeenCalled();
+  });
+});
+
+// 30 seconds before the token expires, while the person uses the platform.
+describe("the renewal before the token expires", () => {
+  it("ends the session at once when the provider refuses it", async () => {
+    const { manager, ends } = await signedInClient();
+
+    manager.handlers.get("expiring")?.();
+    await settle();
+    manager.renewal?.reject(new Error("invalid_grant"));
+    await settle();
+
+    expect(ends).toEqual(["expired"]);
+    expect(manager.removeUser).toHaveBeenCalledOnce();
+  });
+
+  // Tried again at the next call of the screens, or when the token expires.
+  it("keeps the session when the provider answers too late", async () => {
+    const { manager, ends } = await signedInClient();
+
+    manager.handlers.get("expiring")?.();
+    await settle();
+    manager.renewal?.reject(new ErrorTimeout("no answer in time"));
+    await settle();
+
+    expect(ends).toEqual([]);
+    expect(manager.removeUser).not.toHaveBeenCalled();
+  });
+
+  it("is left to the end for lack of use when refused past the limit", async () => {
+    const { manager, ends, passLimit } = await signedInClient();
+
+    manager.handlers.get("expiring")?.();
     await settle();
     passLimit();
     manager.renewal?.reject(new Error("invalid_grant"));

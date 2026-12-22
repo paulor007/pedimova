@@ -1,4 +1,5 @@
 import {
+  ErrorTimeout,
   InMemoryWebStorage,
   UserManager,
   WebStorageStateStore,
@@ -98,6 +99,8 @@ export function oidcAuthClient(
   let hadSession = false;
   let restored: Promise<void> | null = null;
   let renewing: Promise<User | null> | null = null;
+  // Whether the last renewal failed only for lack of a timely answer.
+  let renewalTimedOut = false;
   let signingOut: Promise<void> | null = null;
   // A reload or a new tab after the limit: the session that the identity
   // provider may still keep is not restored.
@@ -117,11 +120,15 @@ export function oidcAuthClient(
     }
   }
 
-  manager.events.addSilentRenewError(() => {
-    void endHere("expired");
-  });
   manager.events.addAccessTokenExpiring(() => {
-    void renew();
+    void renew().then((user) => {
+      // Refused, or the provider unreachable: the session ends now, as the
+      // renewal of the library did (ADR 0014). A late answer is tried again
+      // at the next call or when the token expires.
+      if (user === null && !renewalTimedOut && !activity.isOver()) {
+        void endHere("expired");
+      }
+    });
   });
   manager.events.addAccessTokenExpired(() => {
     // Past the limit, the end for inactivity takes care of the session.
@@ -152,7 +159,10 @@ export function oidcAuthClient(
     }
     renewing ??= manager
       .signinSilent()
-      .catch(() => null)
+      .catch((error: unknown) => {
+        renewalTimedOut = error instanceof ErrorTimeout;
+        return null;
+      })
       .finally(() => {
         renewing = null;
       });
