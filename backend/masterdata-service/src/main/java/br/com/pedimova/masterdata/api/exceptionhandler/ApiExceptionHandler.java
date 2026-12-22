@@ -2,6 +2,7 @@ package br.com.pedimova.masterdata.api.exceptionhandler;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 import br.com.pedimova.masterdata.core.web.EntityTags;
 import br.com.pedimova.masterdata.domain.exception.BusinessException;
@@ -15,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.ServletRequestBindingException;
@@ -91,6 +93,22 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		ProblemDetail body = ex.getBody();
 		body.setProperty("errors", errors);
 		return handleExceptionInternal(ex, body, headers, status, request);
+	}
+
+	// A value that Jackson cannot turn into the field, such as kind=ROBOT or a
+	// fraction in priceCents, gets a pointer to its field and a rule, like the
+	// rules above. The value itself stays out of the answer: it may be personal
+	// data, and the client already has it. A body that is not JSON at all has
+	// no field to point at, and keeps the answer without the list.
+	@Override
+	protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		ResponseEntity<Object> response = super.handleHttpMessageNotReadable(ex, headers, status, request);
+		Optional<FieldProblem> field = UnreadableValues.problemOf(ex);
+		if (field.isPresent() && response != null && response.getBody() instanceof ProblemDetail body) {
+			body.setProperty("errors", List.of(field.get()));
+		}
+		return response;
 	}
 
 	// A change without If-Match could erase another one unseen. 428 says that

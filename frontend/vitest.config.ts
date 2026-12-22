@@ -38,7 +38,7 @@ export default mergeConfig(
           extends: true,
           test: {
             name: "node",
-            include: ["src/**/*.test.ts"],
+            include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
             exclude: [...configDefaults.exclude, "src/**/*.browser.test.ts"],
             environment: "node",
           },

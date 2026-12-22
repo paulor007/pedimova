@@ -13,7 +13,7 @@ import type {
   CustomerSortColumn,
   CustomerSummary,
 } from "./customerService";
-import { serve, type DemoBackend } from "./demoBackend";
+import { refuseWrite, serve, type DemoBackend } from "./demoBackend";
 import { pageOf, sameAs, textMatches, type SortValues } from "./demoListing";
 import { orderSummary } from "./demoOrderService";
 
@@ -44,7 +44,8 @@ function matches(customer: Customer, query: CustomerQuery): boolean {
 
 const SORT_VALUES: SortValues<CustomerSummary, CustomerSortColumn> = {
   name: (row) => row.name,
-  orderCount: (row) => row.orderCount,
+  // The demonstration always knows the orders of each customer.
+  orderCount: (row) => row.orderCount ?? 0,
 };
 
 function listCustomers(
@@ -108,5 +109,13 @@ export function demoCustomerService(
         { area: "CUSTOMERS", failure: DETAIL_FAILURE, signal },
         async () => customerDetail(await store.read(), id),
       ),
+    create: (_draft, { signal } = {}) =>
+      refuseWrite(backend, { area: "CUSTOMERS", signal }),
+    update: (_record, _draft, { signal } = {}) =>
+      refuseWrite(backend, { area: "CUSTOMERS", signal }),
+    activate: (_id, { signal } = {}) =>
+      refuseWrite(backend, { area: "CUSTOMERS", signal }),
+    deactivate: (_id, { signal } = {}) =>
+      refuseWrite(backend, { area: "CUSTOMERS", signal }),
   };
 }

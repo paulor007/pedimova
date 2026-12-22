@@ -11,7 +11,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "api:types": "node scripts/generate-api-types.ts",
+    "api:types:check": "node scripts/generate-api-types.ts --check",
+    "e2e": "node --test --test-concurrency=1 e2e/masterdata.e2e.ts"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",

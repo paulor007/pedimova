@@ -255,7 +255,22 @@ class ProductControllerTests {
 		String body = product("ESC-010", "Grampeador").replace("OFFICE", "BOOKS");
 
 		assertThat(postProduct(body)).hasStatus(HttpStatus.BAD_REQUEST)
-			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{
+					  "title": "Bad Request",
+					  "status": 400,
+					  "detail": "Failed to read request",
+					  "errors": [
+					    {
+					      "pointer": "#/category",
+					      "code": "Enum",
+					      "detail": "Use one of: KITCHEN, OFFICE, CLEANING, APPLIANCES"
+					    }
+					  ]
+					}
+					""");
 	}
 
 	// A price in reais where cents are expected: refused, not cut to 25 cents.
@@ -264,7 +279,33 @@ class ProductControllerTests {
 		String body = product("ESC-010", "Grampeador").replace("2590", "25.90");
 
 		assertThat(postProduct(body)).hasStatus(HttpStatus.BAD_REQUEST)
-			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{ "errors": [ { "pointer": "#/priceCents", "code": "Type", "detail": "Use a whole number" } ] }
+					""");
+	}
+
+	// Text where a number goes points at the field too, without repeating it.
+	@Test
+	void pointsAtTextWhereANumberGoes() {
+		String body = product("ESC-010", "Grampeador").replace("\"minimumStock\": 3", "\"minimumStock\": \"cinco\"");
+
+		MvcTestResult refused = postProduct(body).exchange();
+
+		assertThat(refused).hasStatus(HttpStatus.BAD_REQUEST).bodyJson().isLenientlyEqualTo("""
+				{ "errors": [ { "pointer": "#/minimumStock", "code": "Type", "detail": "Use a whole number" } ] }
+				""");
+		assertThat(refused).bodyText().doesNotContain("cinco");
+	}
+
+	// A body that is not JSON has no field to point at: 400, without the list.
+	@Test
+	void answersBadRequestWithoutFieldsForABodyThatIsNotJson() {
+		assertThat(postProduct("{ \"sku\": ")).hasStatus(HttpStatus.BAD_REQUEST)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyJson()
+			.doesNotHavePath("$.errors");
 	}
 
 	// The ETag is the version. A read that already has it gets 304, without

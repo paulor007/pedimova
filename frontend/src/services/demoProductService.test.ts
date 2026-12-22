@@ -120,3 +120,29 @@ describe("a product, as T10 edits it", () => {
     expect(await setup().get(unknown)).toBeNull();
   });
 });
+
+// ADR 0002: the demonstration only reads; saving a product needs the API.
+describe("a write in the demonstration", () => {
+  it("is refused, and changes no product", async () => {
+    const products = setup();
+    const [first] = (await products.list({})).items;
+    const before = await products.get(first.id);
+    const draft = { ...before!, name: "Outro nome" };
+
+    const writes = [
+      products.create(draft),
+      products.update(before!, draft),
+      products.activate(first.id),
+      products.deactivate(first.id),
+    ];
+
+    for (const write of writes) {
+      await expect(write).rejects.toMatchObject({
+        name: "ServiceError",
+        kind: "UNAVAILABLE",
+        message: "A demonstração só mostra os dados: gravar exige a API.",
+      });
+    }
+    expect(await products.get(first.id)).toEqual(before);
+  });
+});

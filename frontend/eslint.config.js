@@ -83,13 +83,20 @@ export default defineConfig([
     },
   },
   // Screens, layouts and the session reach the data only through the
-  // services: the demonstration behind them can then give way to the
-  // backend without a screen changing.
+  // contracts of the services: the demonstration or the API behind them can
+  // change without a screen changing.
   {
     files: ["src/**/*.{ts,tsx}"],
     rules: importsNone(
-      ["demo", "storage", "services/demo\\w*"],
-      "Screens get their data from src/services/platformServices.",
+      [
+        "demo",
+        "storage",
+        "services/demo\\w*",
+        "services/http\\w*",
+        "services/masterdataApi",
+        "services/fakeApi",
+      ],
+      "Screens get their data from the contracts in src/services, through useServices.",
     ),
   },
   ...Object.entries(LAYERS).map(([layer, allowed]) => ({

@@ -1,0 +1,272 @@
+import type { FieldProblem as ApiFieldProblem, Problem } from "./masterdataApi";
+import { ServiceError, type FieldProblem } from "./serviceCall";
+
+/*
+ * The one way the services reach an API: fetch, with the address of the
+ * environment, a time limit, and the answers read as the API writes them
+ * (JSON, or RFC 9457 problems for errors). No screen calls fetch.
+ */
+
+/** A value of the query string; undefined and "" are left out. */
+type QueryValue = string | number | boolean | undefined;
+
+export type HttpRequest = Readonly<{
+  method: "GET" | "POST" | "PUT" | "DELETE";
+  /** From the root of the API, with the ids already in it, as in /products/… */
+  path: string;
+  query?: Readonly<Record<string, QueryValue>>;
+  /** Sent as JSON */
+  body?: unknown;
+  headers?: Readonly<Record<string, string>>;
+  signal?: AbortSignal;
+}>;
+
+/** What the API answered, whatever the status. */
+export type HttpAnswer = Readonly<{
+  status: number;
+  /** The JSON of the answer, or null when it has none */
+  body: unknown;
+  /** The ETag header, which holds the version of a record */
+  etag: string | null;
+}>;
+
+export type HttpClient = (request: HttpRequest) => Promise<HttpAnswer>;
+
+/**
+ * No answer came: the API is not running, the network failed, the answer
+ * could not be read or took longer than the limit.
+ */
+export class NoAnswerError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "NoAnswerError";
+  }
+}
+
+export type HttpClientOptions = Readonly<{
+  /** Address of the API, as in /api or https://api.example.com */
+  baseUrl: string;
+  /** Longest wait for an answer; a call that waits more gets no answer */
+  timeoutMs?: number;
+  /** For the tests; the browser's fetch otherwise */
+  fetch?: typeof fetch;
+}>;
+
+/** Long enough for a slow network, short enough for the person waiting. */
+export const DEFAULT_TIMEOUT_MS = 15_000;
+
+/**
+ * The address of the API in this build: VITE_API_URL, or /api, which the
+ * development server passes on to the services (vite.config.ts).
+ */
+export function apiBaseUrl(
+  configured: string | undefined = import.meta.env.VITE_API_URL,
+): string {
+  const address = configured?.trim() || "/api";
+  return address.replace(/\/+$/, "");
+}
+
+export function httpClient({
+  baseUrl,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  fetch: send = (...args) => globalThis.fetch(...args),
+}: HttpClientOptions): HttpClient {
+  return async ({ method, path, query, body, headers, signal }) => {
+    signal?.throwIfAborted();
+
+    // One signal for fetch: the caller's, or the time limit.
+    const controller = new AbortController();
+    const giveUp = () => controller.abort(signal?.reason);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    signal?.addEventListener("abort", giveUp, { once: true });
+
+    try {
+      const response = await send(urlOf(baseUrl, path, query), {
+        method,
+        headers: {
+          Accept: "application/json, application/problem+json",
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+          ...headers,
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: controller.signal,
+      });
+      return {
+        status: response.status,
+        body: await jsonOf(response),
+        etag: response.headers.get("ETag"),
+      };
+    } catch (error) {
+      // A call the caller gave up rejects with its reason, as CallOptions
+      // promises; anything else means no usable answer came.
+      signal?.throwIfAborted();
+      throw new NoAnswerError(
+        controller.signal.aborted
+          ? `No answer from ${method} ${path} in ${timeoutMs} ms`
+          : `No answer from ${method} ${path}`,
+        { cause: error },
+      );
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", giveUp);
+    }
+  };
+}
+
+function urlOf(
+  baseUrl: string,
+  path: string,
+  query: HttpRequest["query"],
+): string {
+  const parameters = new URLSearchParams();
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== "") {
+      parameters.set(name, String(value));
+    }
+  }
+  const search = parameters.toString();
+  return `${baseUrl}${path}${search === "" ? "" : `?${search}`}`;
+}
+
+// An answer without JSON, such as 204 or the page of a proxy, has no body.
+async function jsonOf(response: Response): Promise<unknown> {
+  const type = response.headers.get("Content-Type") ?? "";
+  if (response.status === 204 || response.status === 304) {
+    return null;
+  }
+  if (!/^application\/(problem\+)?json\b/i.test(type)) {
+    await response.body?.cancel();
+    return null;
+  }
+  return response.json();
+}
+
+/** The status of a success and the messages of a call, for the person. */
+export type CallMessages = Readonly<{
+  /** When the API does not answer, or answers something unexpected */
+  unavailable: string;
+  /** When the API refuses fields of the request */
+  invalid?: string;
+  /** When the record changed since it was read */
+  outdated?: string;
+  /** When the record of a change no longer exists */
+  notFound?: string;
+}>;
+
+const INVALID = "Confira os campos destacados.";
+const OUTDATED =
+  "Este cadastro mudou depois que você o abriu. Confira a versão atual antes de salvar.";
+const NOT_FOUND = "Este cadastro não existe mais.";
+
+/**
+ * Turns an answer that is not the success of the call into a ServiceError
+ * a screen can act on, with its message:
+ *
+ * - 400, and 409 with fields (a value already taken): INVALID;
+ * - 412 (another version), 428 (no version) and 409 without fields (two
+ *   changes at the same moment): OUTDATED;
+ * - 404: NOT_FOUND;
+ * - anything else, such as a server error or a proxy without the API:
+ *   UNAVAILABLE.
+ */
+export function failureOf(
+  answer: HttpAnswer,
+  messages: CallMessages,
+): ServiceError {
+  const fields = fieldsOf(answer.body);
+  const cause = new Error(`The API answered ${answer.status}`);
+  switch (answer.status) {
+    case 400:
+      return new ServiceError("INVALID", messages.invalid ?? INVALID, {
+        fields,
+        cause,
+      });
+    case 409:
+      return fields.length > 0
+        ? new ServiceError("INVALID", messages.invalid ?? INVALID, {
+            fields,
+            cause,
+          })
+        : new ServiceError("OUTDATED", messages.outdated ?? OUTDATED, {
+            cause,
+          });
+    case 412:
+    case 428:
+      return new ServiceError("OUTDATED", messages.outdated ?? OUTDATED, {
+        cause,
+      });
+    case 404:
+      return new ServiceError("NOT_FOUND", messages.notFound ?? NOT_FOUND, {
+        cause,
+      });
+    default:
+      return new ServiceError("UNAVAILABLE", messages.unavailable, { cause });
+  }
+}
+
+/**
+ * The fields of a problem, from the JSON Pointer of each one: #/address/state
+ * becomes address.state, the path the forms use.
+ */
+export function fieldsOf(body: unknown): FieldProblem[] {
+  const errors = (body as Partial<Problem> | null)?.errors;
+  if (!Array.isArray(errors)) {
+    return [];
+  }
+  return errors
+    .filter(
+      (error): error is ApiFieldProblem =>
+        typeof error?.pointer === "string" && typeof error?.code === "string",
+    )
+    .map((error) => ({
+      field: error.pointer
+        .replace(/^#\//, "")
+        .split("/")
+        .map((step) => step.replaceAll("~1", "/").replaceAll("~0", "~"))
+        .join("."),
+      rule: error.code,
+    }));
+}
+
+/**
+ * Sends a call and answers its body when the status is the success; any
+ * other answer, or none, rejects with a ServiceError.
+ */
+export async function call<Body>(
+  client: HttpClient,
+  request: HttpRequest,
+  success: number,
+  messages: CallMessages,
+): Promise<Readonly<{ body: Body; etag: string | null }>> {
+  let answer: HttpAnswer;
+  try {
+    answer = await client(request);
+  } catch (error) {
+    if (error instanceof NoAnswerError) {
+      throw new ServiceError("UNAVAILABLE", messages.unavailable, {
+        cause: error,
+      });
+    }
+    throw error;
+  }
+  if (answer.status !== success) {
+    throw failureOf(answer, messages);
+  }
+  return { body: answer.body as Body, etag: answer.etag };
+}
+
+/** If-Match for a change over this version: the ETag the API gave it. */
+export function ifMatch(version: number): Readonly<Record<string, string>> {
+  return { "If-Match": `"${version}"` };
+}
+
+/**
+ * A read of one record that found none: 404 for an id no record has, and
+ * INVALID for a text that is not an id, which no record can have either.
+ */
+export function isMissing(error: unknown): boolean {
+  return (
+    error instanceof ServiceError &&
+    (error.kind === "NOT_FOUND" || error.kind === "INVALID")
+  );
+}

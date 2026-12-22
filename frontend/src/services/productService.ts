@@ -1,6 +1,7 @@
 import type { ProductId } from "../domain/ids";
 import type { Product, ProductCategory } from "../domain/product";
 import type { Page } from "../lib/pagination";
+import { masterdataInputRules } from "./masterdataApi";
 import type { CallOptions, ListQuery } from "./serviceCall";
 
 export const PRODUCT_SORT_COLUMNS = ["sku", "name", "price"] as const;
@@ -24,12 +25,35 @@ export type ProductSummary = Readonly<{
   name: string;
   category: ProductCategory;
   priceCents: number;
-  /** Units that new orders can still take */
-  available: number;
+  /**
+   * Units that new orders can still take, or null where the stock is not
+   * known: the API of products has no stock, which comes with the
+   * inventory service (E3).
+   */
+  available: number | null;
   active: boolean;
 }>;
 
-/** Products as the screens see them; the backend will keep this contract. */
+/**
+ * The limits of each field of a product, as the API checks them, read from
+ * its contract: the form helps to fill within them, and the API decides.
+ */
+export const PRODUCT_FIELD_RULES = masterdataInputRules.ProductInput;
+
+/** What T10 sends to create or change a product. */
+export type ProductDraft = Readonly<
+  Pick<
+    Product,
+    "sku" | "name" | "description" | "category" | "priceCents" | "minimumStock"
+  >
+>;
+
+/**
+ * Products as the screens see them. A write rejects with a ServiceError:
+ * INVALID with the fields the API refused, such as a SKU already taken;
+ * OUTDATED when the product changed after it was read; NOT_FOUND when it
+ * no longer exists; UNAVAILABLE when the API does not answer.
+ */
 export type ProductService = Readonly<{
   list: (
     query: ProductQuery,
@@ -37,4 +61,16 @@ export type ProductService = Readonly<{
   ) => Promise<Page<ProductSummary>>;
   /** The product with that id, as T10 edits it, or null when there is none */
   get: (id: ProductId, options?: CallOptions) => Promise<Product | null>;
+  /** Creates the product, active, and answers it as saved */
+  create: (draft: ProductDraft, options?: CallOptions) => Promise<Product>;
+  /** Changes the product over the version it was read in */
+  update: (
+    product: Pick<Product, "id" | "version">,
+    draft: ProductDraft,
+    options?: CallOptions,
+  ) => Promise<Product>;
+  /** Puts the product back in new orders (RN02); nothing if already active */
+  activate: (id: ProductId, options?: CallOptions) => Promise<void>;
+  /** Takes the product out of new orders, never deleting it (RN17) */
+  deactivate: (id: ProductId, options?: CallOptions) => Promise<void>;
 }>;

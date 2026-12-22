@@ -57,3 +57,21 @@ export async function serve<Result>(
     throw new ServiceError("UNAVAILABLE", failure, { cause: error });
   }
 }
+
+/** What a write answers in the demonstration, which only reads (ADR 0002). */
+export const WRITES_NEED_THE_API =
+  "A demonstração só mostra os dados: gravar exige a API.";
+
+/**
+ * A write in the demonstration: it answers after the same wait, and always
+ * as an API that is not there. The screens that write use the API; the
+ * demonstration only shows them with data in tests and previews.
+ */
+export function refuseWrite(
+  backend: DemoBackend,
+  { area, signal }: CallOptions & Readonly<{ area: ServiceArea }>,
+): Promise<never> {
+  return serve(backend, { area, failure: WRITES_NEED_THE_API, signal }, () =>
+    Promise.reject(new Error("The demonstration reads only (ADR 0002)")),
+  );
+}
