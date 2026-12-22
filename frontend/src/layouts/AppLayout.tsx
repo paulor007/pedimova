@@ -1,6 +1,7 @@
 import { Outlet, ScrollRestoration, useLoaderData } from "react-router";
 import { AppSidebar } from "../components/app/AppSidebar";
 import { AppTopBar } from "../components/app/AppTopBar";
+import { InactivityDialog } from "../components/app/InactivityDialog";
 import { useAppRouteHandle } from "../components/app/appRouteHandle";
 import { SkipLink } from "../components/ui/SkipLink";
 import { pageTitle } from "../config/brand";
@@ -34,6 +35,9 @@ export function AppLayout() {
           <Outlet key={session.profile} />
         </main>
       </div>
+
+      {/* Two minutes before the session ends for lack of use. */}
+      <InactivityDialog />
 
       <ScrollRestoration />
     </div>
