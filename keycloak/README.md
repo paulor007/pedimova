@@ -50,7 +50,7 @@ O console fica em http://localhost:8180/admin. Essa conta é temporária e local
 - **Fluxo de entrada:** o cliente das telas, `pedimova-web`, aceita só o código de autorização com PKCE S256. Ele é público, sem segredo no navegador; os endereços de retorno e de saída aceitos são somente os da aplicação. O cliente `admin-cli`, que o Keycloak cria em todo realm, ainda aceita usuário e senha direto; a API recusa os tokens dele (item N3 das [pendências](../docs/pendencias-do-acesso.md)).
 - **Senhas:** ficam no Keycloak, que guarda apenas o hash. Usuário ou senha errados recebem a mesma mensagem, sem dizer qual dos dois errou.
 - **Tentativas:** depois de 5 senhas erradas, a conta espera 1 minuto antes de tentar de novo; a espera cresce até 15 minutos.
-- **Sessão:** o token de acesso vale 5 minutos e é renovado em segundo plano. Cada renovação troca o token de renovação, e o anterior deixa de valer. Os limites da sessão estão em [Limites da sessão](#limites-da-sessão).
+- **Sessão:** o token de acesso vale 5 minutos e é renovado em segundo plano enquanto a pessoa usa a plataforma. Cada renovação troca o token de renovação, e o anterior deixa de valer. Os limites da sessão estão em [Limites da sessão](#limites-da-sessão).
 - **Tokens:** o token de acesso leva o papel da conta em `realm_access.roles` e o serviço de cadastros na audiência (`pedimova-masterdata`); não leva e-mail. O token de identidade leva os perfis em `perfis`, para as telas.
 - **Página de entrada:** sem cadastro, sem recuperação de senha e sem "lembrar de mim". A política de segurança de conteúdo não permite scripts externos nem inline.
 - **Registros:** os eventos de entrada, saída e erro ficam no Keycloak por 7 dias e não vão para o log do contêiner, que não registra usuários nem endereços.
@@ -63,9 +63,9 @@ O console fica em http://localhost:8180/admin. Essa conta é temporária e local
 | `ssoSessionIdleTimeout` | 1800 s (30 minutos) | Encerra a sessão do Keycloak 30 minutos depois do último uso             |
 | `ssoSessionMaxLifespan` | 36000 s (10 horas)  | Encerra a sessão do Keycloak 10 horas depois da entrada, mesmo com uso   |
 
-**O limite de 30 minutos não mede a interação da pessoa.** Para o Keycloak, renovar um token já é uso, e cada aba aberta renova o seu sozinha. Por isso, enquanto uma aba aberta renovar, a sessão só termina pela saída ou pelo limite de 10 horas. A expiração por falta de interação ainda não foi implementada: é a AS.2, descrita nas [pendências do acesso](../docs/pendencias-do-acesso.md).
+**O limite de 30 minutos do Keycloak é a segunda barreira.** Para o Keycloak, renovar um token já é uso. Quem mede a interação da pessoa são as telas: depois de 30 minutos sem interação, elas param de renovar e encerram a sessão também no Keycloak (registro [0015](../docs/adr/0015-fim-da-sessao-por-inatividade.md)). Se o Keycloak não responder nessa hora, ele encerra a sessão sozinho até cerca de 32 minutos depois da última renovação.
 
-**A sessão do Keycloak não é a das telas.** Sair encerra as duas. Quando uma renovação falha, a aba encerra só a própria sessão; se a do Keycloak continuar aberta, outra aba do mesmo navegador entra sem pedir a senha.
+**A sessão do Keycloak não é a das telas.** Sair encerra as duas, e o fim por inatividade também. Quando uma renovação falha, a aba encerra só a própria sessão; se a do Keycloak continuar aberta, outra aba do mesmo navegador entra sem pedir a senha, a menos que já tenham passado 30 minutos sem interação.
 
 **Com o Keycloak parado**, ninguém entra nem renova a sessão. A API confere os tokens já emitidos com as chaves que guarda por 5 minutos e, quando elas vencem, responde 503. Parar e iniciar o contêiner (`docker compose stop keycloak` e `docker compose start keycloak`) mantém as sessões do Keycloak que estavam abertas.
 
