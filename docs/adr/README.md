@@ -19,6 +19,7 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0011](0011-gravacao-no-servico-de-cadastros.md)         | Gravação no serviço de cadastros: validação, concorrência e desativação        | Aceita   |
 | [0012](0012-clientes-no-servico-de-cadastros.md)         | Clientes no serviço de cadastros: documento, endereço e busca                  | Aceita   |
 | [0013](0013-frontend-sobre-a-api-de-cadastros.md) | Frontend sobre a API do serviço de cadastros | Aceita |
+| [0014](0014-acesso-com-keycloak.md) | Acesso com Keycloak, antes do gateway | Aceita |
 
 ## Modelo
 

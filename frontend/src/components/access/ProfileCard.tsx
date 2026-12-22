@@ -7,7 +7,7 @@ import { Button } from "../ui/Button";
 import { StatusBadge } from "../ui/StatusBadge";
 import { USER_PROFILE, type UserProfile } from "../../domain/userProfile";
 import { cn } from "../../lib/cn";
-import { getDemoUserName } from "../../session/demoSession";
+import { demoAccountName } from "../../auth/demoAccounts";
 
 type ProfileCardProps = {
   profile: UserProfile;
@@ -59,7 +59,7 @@ export function ProfileCard({
       </h2>
 
       <p className="mt-0.5 font-mono text-2xs text-(--domain)">
-        {getDemoUserName(profile)}
+        {demoAccountName(profile)}
       </p>
 
       <p className="mt-3 text-sm leading-relaxed text-fg-muted">

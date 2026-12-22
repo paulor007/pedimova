@@ -34,7 +34,7 @@ import {
   type CustomerDetail,
 } from "../../../services/customerService";
 import { useServices } from "../../../services/servicesContext";
-import { useDemoSession } from "../../../session/useDemoSession";
+import { useSession } from "../../../auth/useSession";
 import { errorMessage } from "../records/errorMessage";
 import { OutdatedAlert } from "../records/OutdatedAlert";
 import { SituationBadge } from "../records/SituationBadge";
@@ -87,8 +87,11 @@ export function NewCustomerPage() {
 /** T08 for a customer already saved: edited by who manages, read by the others. */
 export function CustomerPage() {
   const { customers } = useServices();
-  const session = useDemoSession();
+  const session = useSession();
   const canManage = can(session.profile, "customers:manage");
+  // The Atendente edits customers, but only the Administrador activates and
+  // deactivates them; the heading still shows the situation to both.
+  const canChangeSituation = can(session.profile, "customers:change-situation");
   const id = parseId<"Customer">(useParams().id ?? "");
   const loaded = useLoad(`customer ${id}`, (signal) =>
     id ? customers.get(id, { signal }) : Promise.resolve(null),
@@ -168,23 +171,27 @@ export function CustomerPage() {
           key={customer.id}
           customer={customer}
           onOutdated={loaded.reload}
-          situation={(dirty) => (
-            <SituationCard
-              noun="cliente"
-              name={customer.name}
-              active={customer.active}
-              activeMeaning="Ativo: pode fazer novos pedidos."
-              inactiveMeaning="Inativo: não faz novos pedidos. O cadastro e os pedidos já feitos continuam guardados, e o cliente pode ser ativado de novo."
-              blockedReason={
-                dirty
-                  ? "Salve ou descarte as alterações antes de mudar a situação."
-                  : undefined
-              }
-              activate={() => customers.activate(customer.id)}
-              deactivate={() => customers.deactivate(customer.id)}
-              onChanged={loaded.reload}
-            />
-          )}
+          situation={
+            canChangeSituation
+              ? (dirty) => (
+                  <SituationCard
+                    noun="cliente"
+                    name={customer.name}
+                    active={customer.active}
+                    activeMeaning="Ativo: pode fazer novos pedidos."
+                    inactiveMeaning="Inativo: não faz novos pedidos. O cadastro e os pedidos já feitos continuam guardados, e o cliente pode ser ativado de novo."
+                    blockedReason={
+                      dirty
+                        ? "Salve ou descarte as alterações antes de mudar a situação."
+                        : undefined
+                    }
+                    activate={() => customers.activate(customer.id)}
+                    deactivate={() => customers.deactivate(customer.id)}
+                    onChanged={loaded.reload}
+                  />
+                )
+              : undefined
+          }
         />
       ) : (
         <CustomerDetails customer={customer} />

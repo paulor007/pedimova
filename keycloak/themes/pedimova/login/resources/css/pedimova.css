@@ -1,0 +1,546 @@
+/*
+ * Login pages of the Pedimova. The tokens are the same as the screens'
+ * (frontend/src/index.css): when one changes there, it changes here.
+ */
+@font-face {
+  font-family: "Space Grotesk Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url("../fonts/space-grotesk-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("../fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+:root {
+  color-scheme: dark;
+
+  --color-canvas: oklch(0.13 0.015 260);
+  --color-surface: oklch(0.165 0.016 260);
+  --color-surface-raised: oklch(0.21 0.018 260);
+  --color-field: oklch(0.145 0.015 260);
+  --color-fg: oklch(0.93 0.008 250);
+  --color-fg-muted: oklch(0.62 0.015 250);
+  --color-line: oklch(0.28 0.015 255);
+  --color-line-strong: oklch(0.52 0.015 255);
+  --color-accent: oklch(0.78 0.145 172);
+  --color-on-accent: oklch(0.15 0.02 260);
+  --color-danger: oklch(0.64 0.2 25);
+  --color-warning: oklch(0.8 0.14 85);
+  --color-info: oklch(0.72 0.12 230);
+  --color-domain-orders: oklch(0.77 0.13 224);
+  --color-domain-payments: oklch(0.66 0.18 286);
+  --color-domain-inventory: oklch(0.71 0.17 360);
+
+  --font-sans: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --radius-control: 0.375rem;
+  --radius-card: 0.75rem;
+
+  /* Color of the chosen profile; the brand accent when there is none */
+  --perfil: var(--color-accent);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--color-accent);
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.icone {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+/* Background: the grid of the site's content sections (bg-section-grid), faded at top and bottom */
+.fundo {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: var(--color-canvas);
+}
+
+.fundo-grade {
+  position: absolute;
+  inset: 0;
+  opacity: 0.6;
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-fg) 6.5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-fg) 6.5%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.fundo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, var(--color-canvas), transparent 50%, var(--color-canvas));
+}
+
+/* Page and brand */
+.pagina {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 2.5rem 1rem;
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-fg);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.marca-simbolo {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--color-accent);
+}
+
+.marca-nome span {
+  color: var(--color-accent);
+}
+
+/* Card */
+.cartao {
+  position: relative;
+  width: 100%;
+  max-width: 27rem;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: color-mix(in oklab, var(--color-surface) 88%, transparent);
+  padding: 1.75rem;
+  box-shadow:
+    0 24px 60px -24px oklch(0 0 0 / 75%),
+    0 0 0 1px oklch(1 0 0 / 2%) inset;
+  backdrop-filter: blur(6px);
+  animation: subir 0.5s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.cartao[data-perfil="administrador"] {
+  --perfil: var(--color-accent);
+}
+
+.cartao[data-perfil="atendente"] {
+  --perfil: var(--color-domain-orders);
+}
+
+.cartao[data-perfil="estoquista"] {
+  --perfil: var(--color-domain-inventory);
+}
+
+.cartao[data-perfil="financeiro"] {
+  --perfil: var(--color-domain-payments);
+}
+
+.cartao-linha {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--perfil), transparent);
+  box-shadow: 0 0 18px 1px color-mix(in oklab, var(--perfil) 45%, transparent);
+}
+
+.voltar {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin: -0.75rem 0 0.5rem;
+  color: var(--color-fg-muted);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.voltar:hover {
+  color: var(--color-fg);
+}
+
+.cabecalho {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.perfil-icone {
+  display: flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  background: color-mix(in oklab, var(--perfil) 12%, var(--color-surface-raised));
+  color: var(--perfil);
+}
+
+.icone-perfil {
+  display: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.cartao:not([data-perfil]) .icone-geral,
+.cartao[data-perfil="administrador"] .icone-administrador,
+.cartao[data-perfil="atendente"] .icone-atendente,
+.cartao[data-perfil="estoquista"] .icone-estoquista,
+.cartao[data-perfil="financeiro"] .icone-financeiro {
+  display: block;
+}
+
+.sobretitulo {
+  color: var(--color-fg-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.2em;
+  line-height: 1rem;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0.125rem 0 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.conteudo {
+  margin-top: 1rem;
+}
+
+.descricao {
+  color: var(--color-fg-muted);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.descricao + .descricao {
+  margin-top: 0.75rem;
+}
+
+/* Account already chosen, when Keycloak asks only for the password */
+.conta-escolhida {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  margin-top: 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  padding: 0.75rem 0.875rem;
+  font-size: 0.875rem;
+}
+
+.conta-escolhida-rotulo {
+  color: var(--color-fg-muted);
+}
+
+.conta-escolhida a {
+  margin-left: auto;
+}
+
+/* Messages */
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  margin-top: 1rem;
+  border: 1px solid color-mix(in oklab, var(--color-info) 40%, transparent);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklab, var(--color-info) 10%, transparent);
+  padding: 0.75rem 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.aviso .icone {
+  margin-top: 0.15rem;
+  color: var(--color-info);
+}
+
+.aviso-error {
+  border-color: color-mix(in oklab, var(--color-danger) 45%, transparent);
+  background: color-mix(in oklab, var(--color-danger) 12%, transparent);
+}
+
+.aviso-error .icone {
+  color: var(--color-danger);
+}
+
+.aviso-warning {
+  border-color: color-mix(in oklab, var(--color-warning) 40%, transparent);
+  background: color-mix(in oklab, var(--color-warning) 8%, transparent);
+}
+
+.aviso-warning .icone {
+  color: var(--color-warning);
+}
+
+.aviso-success .icone {
+  color: var(--color-accent);
+}
+
+/* Form */
+.formulario {
+  display: grid;
+  gap: 1.125rem;
+  margin-top: 1.375rem;
+}
+
+.campo {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.campo-rotulo {
+  color: var(--color-fg);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.campo-entrada {
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-field);
+  padding: 0.625rem 0.875rem;
+  color: var(--color-fg);
+  font: inherit;
+  font-size: 0.9375rem;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.campo-entrada::placeholder {
+  color: var(--color-fg-muted);
+  opacity: 1;
+}
+
+.campo-entrada:hover {
+  border-color: color-mix(in oklab, var(--color-line-strong) 70%, var(--color-fg));
+}
+
+.campo-entrada:focus-visible {
+  border-color: var(--color-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent) 30%, transparent);
+}
+
+.campo-entrada[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.campo-erro {
+  color: var(--color-danger);
+  font-size: 0.8125rem;
+}
+
+.nota {
+  display: flex;
+  gap: 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklab, var(--color-canvas) 70%, transparent);
+  padding: 0.875rem;
+}
+
+.nota .icone {
+  margin-top: 0.15rem;
+  color: var(--color-accent);
+}
+
+.nota-titulo {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.nota-texto {
+  margin-top: 0.25rem;
+  color: var(--color-fg-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
+/* Buttons */
+.botao {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  padding: 0.625rem 1.25rem;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    filter 0.15s,
+    box-shadow 0.15s;
+}
+
+.botao-principal {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: 0 0 40px -8px color-mix(in oklab, var(--color-accent) 35%, transparent);
+}
+
+.botao-principal:hover {
+  filter: brightness(1.08);
+}
+
+.botao-secundario {
+  border-color: var(--color-line-strong);
+  background: transparent;
+  color: var(--color-fg);
+}
+
+.botao-bloco {
+  width: 100%;
+}
+
+.botao[aria-disabled="true"] {
+  cursor: progress;
+  filter: saturate(0.6) brightness(0.9);
+}
+
+.botao-link {
+  margin-top: 1rem;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.informacao {
+  margin-top: 1rem;
+  color: var(--color-fg-muted);
+  font-size: 0.875rem;
+}
+
+/* Base pages: errors, information and expired pages */
+.instruction {
+  margin: 0 0 0.75rem;
+  color: var(--color-fg-muted);
+  font-size: 0.9375rem;
+}
+
+.rodape {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--color-line);
+  padding-top: 1rem;
+  color: var(--color-fg-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.rodape .icone {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: 0.1rem;
+  color: var(--color-accent);
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@media (max-width: 30rem) {
+  .pagina {
+    justify-content: flex-start;
+    padding-top: 1.5rem;
+  }
+
+  .cartao {
+    padding: 1.5rem 1.25rem;
+  }
+
+  h1 {
+    font-size: 1.3125rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cartao {
+    animation: none;
+  }
+
+  .campo-entrada,
+  .botao {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cartao-linha,
+  .fundo {
+    display: none;
+  }
+
+  .botao-principal {
+    border-color: ButtonText;
+  }
+}

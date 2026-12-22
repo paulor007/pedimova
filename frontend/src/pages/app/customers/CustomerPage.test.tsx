@@ -485,7 +485,7 @@ describe("a customer changed by someone else meanwhile", () => {
 describe("the situation of a customer", () => {
   it("is deactivated after a confirmation that names the customer", async () => {
     const api = customersApi();
-    await openCustomer(api.service, `/app/clientes/${ANA_ID}`);
+    await openCustomer(api.service, `/app/clientes/${ANA_ID}`, "ADMIN");
 
     await userEvent.click(
       page.getByRole("button", { name: "Desativar cliente" }),
@@ -512,12 +512,32 @@ describe("the situation of a customer", () => {
 
   it("is activated again without a confirmation", async () => {
     const api = customersApi([{ ...ANA, active: false }]);
-    await openCustomer(api.service, `/app/clientes/${ANA_ID}`);
+    await openCustomer(api.service, `/app/clientes/${ANA_ID}`, "ADMIN");
 
     await userEvent.click(page.getByRole("button", { name: "Ativar cliente" }));
 
     await expect.element(page.getByText("Cliente ativado.")).toBeVisible();
     expect(api.service.activate).toHaveBeenCalledExactlyOnceWith(ANA_ID);
+  });
+
+  // The Atendente edits customers, but only the Administrador changes their
+  // situation; the heading still says whether the customer is active.
+  it("is shown to ATTENDANT in the heading, without the action", async () => {
+    await openCustomer(customersApi().service, `/app/clientes/${ANA_ID}`);
+
+    await expect.element(field("Nome")).toHaveValue("Ana Souza");
+    await expect.element(save()).toBeVisible();
+    await expect
+      .element(page.getByText("Ativo", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("heading", { name: "Situação" }))
+      .not.toBeInTheDocument();
+    expect(
+      page
+        .getByRole("button", { name: /^(Ativar|Desativar) cliente$/ })
+        .elements(),
+    ).toEqual([]);
   });
 });
 

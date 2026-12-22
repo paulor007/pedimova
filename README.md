@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis de demonstração, biblioteca de componentes, dados de demonstração e uma camada de serviços pronta para receber as APIs. A E1 — Cadastros está em andamento: o serviço de cadastros, em Java, já lista, mostra, cria, altera, ativa e desativa produtos por uma API documentada em OpenAPI, com controle de concorrência pela versão de cada produto. Os clientes no serviço e a ligação das telas à API vêm nas próximas atividades. Daí em diante, cada entrega liga um serviço às suas telas. As prévias apresentadas utilizam dados ilustrativos.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está em andamento: o serviço de cadastros, em Java, com PostgreSQL, cadastra, altera, ativa e desativa produtos e clientes, e as telas de produtos e de clientes já usam a sua API. Parte da E2 — Acesso e perfis veio antes da E1.8: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, e a API recusa quem não tem permissão. As demais áreas ainda mostram dados ilustrativos.
 
 ## O que é
 
@@ -57,7 +57,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | Entrega                | O que passa a funcionar                                             | Situação     |
 | ---------------------- | ------------------------------------------------------------------- | ------------ |
 | E1 — Cadastros         | Cadastrar, editar e desativar produtos e clientes                   | Em andamento |
-| E2 — Acesso e perfis   | Entrar com os quatro perfis e ver só o permitido                    | Planejada    |
+| E2 — Acesso e perfis   | Entrar com os quatro perfis e ver só o permitido                    | Em andamento |
 | E3 — Estoque           | Ajustar o estoque e ver as movimentações                            | Planejada    |
 | E4 — Pedidos e reserva | Criar pedidos que reservam estoque ou são cancelados por falta dele | Planejada    |
 | E5 — Pagamentos        | Pagar com PIX ou cartão; expirar, recusar, cancelar com estorno     | Planejada    |
@@ -66,6 +66,8 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E8 — Eventos           | Ver a trilha de eventos e tratar a DLQ dentro do sistema            | Planejada    |
 | E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada    |
 | E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Planejada    |
+
+**Mudança de ordem:** a E2 começou antes do fim da E1. Já foram feitas a E1.1 a E1.7 e, da E2, a E2.1 (Keycloak com os quatro perfis), a E2.3 (permissões conferidas no serviço, com 401 e 403) e a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado). Seguem, nesta ordem: a E1.8 (a plataforma com um comando), a E1.9 (versão 0.1.0), a E2.2 (gateway, que depende da E1.8) e a E2.5 (versão 0.2.0). O motivo está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, falta ainda a AS.2, que encerra a sessão por inatividade; ela e as demais pendências estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md).
 
 A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -138,7 +140,7 @@ Esses indicadores representam o escopo planejado e não funcionalidades já conc
 | Backend             | Java 25, Spring Boot 4.2, Spring Data JPA, springdoc-openapi, Spring Cloud Gateway, Resilience4j | Em construção (E1) |
 | Banco de dados      | PostgreSQL 18, Flyway, Testcontainers nos testes                                                 | Em construção (E1) |
 | Execução            | Docker Compose                                                                                   | Em construção (E1) |
-| Segurança           | Keycloak                                                                                         | A partir da E2     |
+| Segurança           | Keycloak 26, OAuth 2.0 e OIDC com PKCE, Spring Security (JWT), oidc-client-ts                    | Em uso (E2)        |
 | Mensageria          | RabbitMQ                                                                                         | A partir da E3     |
 | Observabilidade     | OpenTelemetry, Jaeger, Prometheus, Grafana                                                       | A partir da E4     |
 
@@ -195,20 +197,13 @@ Os tipos que o frontend usa para falar com a API são gerados da descrição Ope
 
 As situações de pedidos e pagamentos, os perfis de acesso e a matriz de permissões são centralizados em `src/domain`, permitindo reutilização e consistência na aplicação.
 
-**Acesso de demonstração e permissões**
+**Acesso e permissões**
 
-O menu, as rotas e as telas consultam a mesma matriz de permissões. Um perfil não vê o que não pode usar, e um endereço digitado diretamente mostra a página de acesso negado.
+A página de acesso mostra os quatro perfis. Escolher um abre a página de entrada desse perfil no Keycloak, onde a pessoa digita usuário e senha; o React nunca recebe a senha. O perfil da sessão vem dos papéis da conta: uma conta que não tem o perfil escolhido não entra, e a sessão dela é encerrada.
 
-As rotas internas ficam sob `/app`. Antes de cada tela, as funções de carregamento do React Router verificam a sessão e a permissão; sem sessão, o visitante vai para a tela de acesso e, depois de entrar, volta ao endereço que tinha pedido.
+O menu, as rotas e as telas consultam a mesma matriz de permissões. Um perfil não vê o que não pode usar, e um endereço digitado diretamente mostra a página de acesso negado. As rotas internas ficam sob `/app`. Antes de cada tela, as funções de carregamento do React Router verificam a sessão e a permissão; sem sessão, o visitante vai para a tela de acesso e, depois de entrar, volta ao endereço que tinha pedido.
 
-| Já funciona no frontend                                     | Depende do backend                                        |
-| ----------------------------------------------------------- | --------------------------------------------------------- |
-| Escolha de um dos quatro perfis na tela de acesso           | Login com usuário e senha pelo Keycloak                   |
-| Menu, rotas e acesso negado conforme o perfil               | Autorização validada no gateway e em cada serviço         |
-| Sessão de demonstração guardada no navegador, até sair      | Sessão com token, expiração por inatividade               |
-| Área interna com menu lateral, menu móvel e páginas de erro | Conteúdo real de pedidos, cadastros, estoque e pagamentos |
-
-A sessão de demonstração registra apenas o perfil escolhido. Ela não é um mecanismo de segurança, porque qualquer pessoa pode alterar o armazenamento do navegador. A proteção real dos dados será feita pelo backend; no frontend, o módulo `src/session` é o único ponto que será substituído pela autenticação definitiva.
+A proteção dos dados está no serviço, que confere o token e a mesma matriz em cada chamada: esconder um botão é só conforto. Os tokens ficam só na memória da página, nunca no `localStorage`; mudar os dados do navegador não dá nenhum perfil, só encerra a sessão. O módulo `src/auth` concentra a entrada, a sessão e a saída. Os detalhes estão em [Acesso e segurança](#acesso-e-segurança) e no registro [0014](docs/adr/0014-acesso-com-keycloak.md).
 
 **Organização do desenvolvimento**
 
@@ -218,6 +213,7 @@ As alterações são implementadas progressivamente, verificadas com TypeScript,
 
 ```text
 frontend/src/
+├── auth/         # Entrada pelo Keycloak, sessão, saída e verificações das rotas
 ├── components/
 │   ├── app/      # Menu, barra superior e mensagens da área interna
 │   ├── brand/    # Identidade da plataforma
@@ -230,7 +226,6 @@ frontend/src/
 ├── lib/          # Utilitários, hooks e funções de formatação, validação, ordenação e paginação, com seus testes
 ├── pages/        # Páginas públicas, as telas internas (app/) e o catálogo (design-system/)
 ├── services/     # Contratos de serviço, as implementações HTTP, a de demonstração e os tipos gerados da API
-├── session/      # Sessão de demonstração e verificações das rotas
 └── storage/      # Registro da demonstração no IndexedDB do navegador
 ```
 
@@ -260,7 +255,15 @@ Para os testes de componentes, instale também o navegador que eles usam:
 npx playwright install chromium
 ```
 
-Inicie o ambiente de desenvolvimento:
+A entrada na área interna precisa do Keycloak, que roda no Docker. A partir da raiz do repositório:
+
+```bash
+docker compose up -d keycloak
+```
+
+Ele fica pronto em cerca de 30 segundos, em `http://localhost:8180`, com o realm `pedimova` e uma conta fictícia para cada perfil, listadas em [`keycloak/README.md`](keycloak/README.md).
+
+Inicie o ambiente de desenvolvimento, na pasta `frontend`:
 
 ```bash
 npm run dev
@@ -270,7 +273,7 @@ A aplicação poderá ser acessada em:
 
 `http://localhost:5173`
 
-Para conhecer a área interna, use **Acessar Plataforma** e escolha um dos perfis.
+Use esse endereço, com `localhost`: é o único que o Keycloak aceita como retorno da entrada. Para conhecer a área interna, use **Acessar Plataforma**, escolha um dos perfis e entre com a conta desse perfil. Sem o Keycloak, a página de acesso avisa que o serviço de acesso não respondeu, e não há outra forma de entrar.
 
 As telas de produtos e de clientes precisam do serviço de cadastros rodando (veja [Serviço de cadastros](#serviço-de-cadastros-backend)). Em desenvolvimento e na prévia, o Vite repassa os endereços `/api` para `http://127.0.0.1:8081`; outro endereço pode ser indicado em `PEDIMOVA_API_TARGET` ao iniciar o Vite. Uma build que fale com a API em outro endereço usa `VITE_API_URL` (veja `.env.example`). Sem o serviço, as duas telas mostram que não conseguiram carregar e oferecem tentar de novo; as demais áreas continuam funcionando com a demonstração.
 
@@ -292,26 +295,31 @@ O catálogo de componentes, disponível apenas em desenvolvimento, fica em:
 | `npm run test:watch`   | Executa os testes a cada arquivo salvo           |
 | `npm run api:types`    | Gera os tipos da API a partir de `contracts`     |
 | `npm run api:types:check` | Confere se os tipos da API estão em dia       |
-| `npm run e2e`          | Executa o teste de ponta a ponta (veja abaixo)   |
+| `npm run e2e`          | Executa o teste de ponta a ponta dos cadastros   |
+| `npm run e2e:acesso`   | Executa o teste de ponta a ponta do acesso       |
 
 Para rodar os testes de componentes em outros navegadores, instale-os com `npx playwright install firefox webkit` e indique quais usar: `TEST_BROWSERS=firefox,webkit npx vitest run --project browser`.
 
-O teste de ponta a ponta (`e2e/masterdata.e2e.ts`) usa as telas de produtos e de clientes no Chromium, no Firefox e no WebKit, sobre a API e um PostgreSQL. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam. Ele não roda na CI; com o frontend e o serviço de pé, rode:
+Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre o frontend, a API, um PostgreSQL e o Keycloak, entrando com as contas do realm. Eles não rodam na CI. Com tudo de pé:
 
 ```bash
-E2E_APP_URL=http://127.0.0.1:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e
+E2E_APP_URL=http://localhost:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e
+E2E_APP_URL=http://localhost:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e:acesso
 ```
 
-`E2E_BROWSERS` escolhe os navegadores (por padrão, os três) e `E2E_SCREENSHOTS`, uma pasta, guarda uma captura de cada passo.
+- `e2e/masterdata.e2e.ts` usa as telas de produtos e de clientes. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam.
+- `e2e/acesso.e2e.ts` prova o acesso: a página de entrada de cada perfil e a entrada nos quatro, a senha errada, o endereço direto sem sessão, a conta sem o perfil escolhido, o perfil sem permissão na tela e na API, os dados do navegador alterados, a recarga, a saída e a API com tokens reais, inválidos e de outro destino. Com `E2E_KEYCLOAK_ADMIN_PASSWORD` (a senha da conta do console do Keycloak, cujo usuário vai em `E2E_KEYCLOAK_ADMIN_USER` quando não é `admin`), prova também o bloqueio depois de senhas erradas e a sessão encerrada pelo Keycloak com as telas abertas; com `E2E_KEYCLOAK_CONTAINER` (o nome do contêiner), para e sobe o Keycloak para provar que ninguém entra sem ele. Essas três provas mudam o realm por um momento: rode-as num Keycloak descartável.
+
+`E2E_AUTH_URL` indica outro Keycloak (por padrão, `http://localhost:8180/realms/pedimova`), `E2E_BROWSERS` escolhe os navegadores (por padrão, os três) e `E2E_SCREENSHOTS`, uma pasta, guarda uma captura de cada passo.
 
 ### Serviço de cadastros (backend)
 
 Pré-requisitos: Java 25 (por exemplo, Eclipse Temurin) e Docker (o Docker Desktop, no Windows e no macOS). O Maven não precisa ser instalado: o serviço traz o Maven Wrapper (`mvnw`).
 
-A partir da raiz do repositório, suba o banco e depois o serviço:
+A partir da raiz do repositório, suba o banco e o Keycloak, e depois o serviço:
 
 ```bash
-docker compose up -d masterdata-db
+docker compose up -d masterdata-db keycloak
 cd backend/masterdata-service
 ./mvnw spring-boot:run
 ```
@@ -372,11 +380,13 @@ Os espaços no começo e no fim dos textos são descartados, e um complemento em
 
 A lista mostra o tipo, o nome, o documento, o e-mail, o telefone e a situação. A quantidade de pedidos e o histórico de pedidos vêm do serviço de pedidos, numa entrega seguinte.
 
+Toda rota de produtos e de clientes exige um token de acesso do Keycloak no cabeçalho `Authorization: Bearer`, e cada perfil só chama o que a matriz de permissões permite (veja [Acesso e segurança](#acesso-e-segurança)).
+
 Com o serviço rodando, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`. A mesma descrição, com os tipos de conteúdo, as respostas de erro de cada rota, os cabeçalhos de versão e as regras do CPF e do CNPJ, fica em [`contracts/masterdata-service.openapi.json`](contracts/README.md), que um teste mantém igual ao código.
 
 #### Roteiro de verificação dos cadastros
 
-Com o serviço e o frontend rodando, entre como **Administrador**:
+Com o serviço, o Keycloak e o frontend rodando, entre como **Administrador**, com a conta desse perfil:
 
 1. Em **Produtos**, use **Novo produto** e salve sem preencher: cada campo obrigatório mostra o que falta. Preencha, salve e recarregue a página: o produto continua lá.
 2. Cadastre outro produto com o mesmo SKU: o campo SKU diz que ele já existe.
@@ -384,8 +394,84 @@ Com o serviço e o frontend rodando, entre como **Administrador**:
 4. Desative o produto, confirme, e veja a situação mudar. Na lista, busque pelo nome ou SKU, filtre por categoria e situação, ordene pelo preço e mude de página: o endereço guarda tudo, e Voltar refaz o caminho.
 5. Em **Clientes**, cadastre uma pessoa física: um CPF com dígito errado é recusado no próprio campo. Cadastre outra com o mesmo CPF: o campo diz que ele já existe. Troque para pessoa jurídica: o campo passa a ser o CNPJ, que aceita letras.
 6. Busque o cliente pelo CPF ou CNPJ, com ou sem pontuação, e desative-o.
-7. Entre como **Financeiro**: o cliente aparece só para consulta, e **Novo cliente** não existe.
+7. Saia e entre como **Financeiro**: o cliente aparece só para consulta, e **Novo cliente** não existe.
 8. Pare o serviço e recarregue a lista: ela diz que não conseguiu carregar. Suba o serviço de novo e use **Tentar de novo**.
+
+### Acesso e segurança
+
+O acesso segue o registro [0014](docs/adr/0014-acesso-com-keycloak.md):
+
+- **Entrada.** O Keycloak confere usuário e senha e guarda as senhas com hash. A entrada usa o fluxo de código de autorização com PKCE S256, e cada entrada pela página de acesso pede a senha. Usuário inexistente, senha errada e conta bloqueada recebem a mesma mensagem. Depois de 5 senhas erradas, a conta fica bloqueada por 1 minuto, com espera crescente até 15 minutos.
+- **Sessão.** O token de acesso vale 5 minutos e é renovado em segundo plano. Sair encerra a sessão no Keycloak e nas outras abas do navegador. A expiração por falta de interação da pessoa ainda não foi implementada. Os prazos e os limites estão em [Sessão e tokens](#sessão-e-tokens).
+- **Perfis.** O perfil vem dos papéis da conta no Keycloak, nunca da escolha na página de acesso nem do navegador. Cada conta tem exatamente um perfil: uma conta com mais de um não entra nas telas, e a API não lhe concede nada.
+- **API.** O serviço confere a assinatura, o emissor, a audiência (`pedimova-masterdata`) e a validade de cada token, e aplica a matriz de permissões. Sem token, ou com um token inválido, responde 401; um perfil sem permissão recebe 403; quando não consegue ler as chaves do Keycloak para conferir o token, 503. As respostas seguem a RFC 9457, e nem elas nem o log repetem o token.
+- **Navegador.** Nenhuma senha passa pelo React. Os tokens ficam só na memória da página: nada vai para o `localStorage`, e o frontend não cria cookies.
+- **Origens.** O serviço não libera CORS por padrão, porque as telas o chamam pela mesma origem. O Keycloak só aceita os endereços de retorno exatos do frontend.
+- **Sem o Keycloak.** Ninguém entra, e não existe acesso alternativo. Uma aba já aberta continua só por alguns minutos.
+
+| Perfil        | Produtos                                   | Clientes                                   |
+| ------------- | ------------------------------------------ | ------------------------------------------ |
+| Administrador | Ver, cadastrar, editar, ativar e desativar | Ver, cadastrar, editar, ativar e desativar |
+| Atendente     | Ver                                        | Ver, cadastrar e editar                    |
+| Estoquista    | Ver                                        | Sem acesso                                 |
+| Financeiro    | Ver                                        | Ver                                        |
+
+As telas e a API aplicam essa mesma matriz. As demais áreas (Painel, Pedidos, Estoque e Pagamentos) ainda usam dados de demonstração: a matriz delas, em `frontend/src/domain/permissions.ts`, vale só nas telas até cada área ter o seu serviço. O Estoquista não vê Pagamentos, e o Financeiro não vê Estoque.
+
+#### Sessão e tokens
+
+O acesso tem duas sessões, e encerrar uma nem sempre encerra a outra:
+
+- a **sessão das telas** é de cada aba: são os tokens guardados na memória da página;
+- a **sessão do Keycloak** é do navegador: fica num cookie do próprio Keycloak. Com ela aberta, recarregar a página ou abrir outra aba restaura a sessão das telas sem pedir a senha.
+
+| O que acontece                                    | Sessão das telas                                               | Sessão do Keycloak           |
+| ------------------------------------------------- | -------------------------------------------------------------- | ---------------------------- |
+| Sair                                              | Termina em todas as abas do navegador                          | Termina                      |
+| Sair com o Keycloak fora do ar                    | Termina em todas as abas do navegador                          | Continua até os seus limites |
+| A renovação do token falha, ou a API responde 401 | Termina só nessa aba, com "Sua sessão expirou. Entre de novo." | Não é encerrada pelas telas  |
+| Fechar a aba                                      | Termina com a aba                                              | Continua até os seus limites |
+
+Os prazos atuais:
+
+| Prazo                                 | Valor       | Efeito                                                                 |
+| ------------------------------------- | ----------- | ---------------------------------------------------------------------- |
+| Validade do token de acesso           | 5 minutos   | Cada aba renova o seu 30 segundos antes do vencimento                  |
+| Tolerância de relógio da API          | 60 segundos | Um token é aceito até cerca de 6 minutos depois de emitido             |
+| Chaves do Keycloak guardadas pela API | 5 minutos   | Sem o Keycloak, a API responde 503 quando elas vencem                  |
+| Sessão do Keycloak sem uso            | 30 minutos  | Conta da última renovação de token, não da última ação da pessoa       |
+| Sessão do Keycloak no total           | 10 horas    | Encerra a sessão mesmo com uso; a renovação seguinte pede nova entrada |
+
+**Token depois da saída.** A API confere o token sem consultar o Keycloak a cada chamada. As telas descartam o token ao sair, mas uma cópia dele continua aceita até o fim da validade efetiva, que são os 5 minutos mais a tolerância, contados da emissão.
+
+**Keycloak fora do ar.** Uma aba aberta continua com o token que tem, até a próxima renovação. Como ela falha, a aba encerra a própria sessão, cerca de 30 segundos antes de o token vencer. A API pode parar antes disso: quando as chaves guardadas vencem, ela responde 503, e as telas dizem que não conseguiram carregar, sem encerrar a sessão. Uma chamada sem token continua recebendo 401. Quando o Keycloak volta, a entrada e a API voltam a funcionar sem reiniciar o serviço.
+
+**Inatividade.** O limite de 30 minutos está configurado no Keycloak, mas a renovação automática conta como uso. Com uma aba aberta, a sessão não termina por falta de interação: só pela saída, por uma renovação que falha ou pelo limite de 10 horas. Encerrar a sessão depois de 30 minutos sem interação, nas telas e no Keycloak, com todas as abas em acordo, **ainda não foi implementado** e é o objetivo da AS.2 (veja [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md)).
+
+#### Contas de demonstração e ambientes
+
+As quatro contas do realm (`admin`, `atendente`, `estoquista` e `financeiro`) usam pessoas e dados fictícios, e as senhas estão no próprio arquivo do realm, para quem roda o projeto na própria máquina. Por isso:
+
+- elas valem só para o ambiente local. Uma conta compartilhada, com senha conhecida, não protege nada: quem tem a senha vê e altera o mesmo que qualquer outra pessoa com ela;
+- o console de administração do Keycloak não tem conta no repositório. Quem precisa dele cria `keycloak/.env.admin`, ignorado pelo Git (veja [`keycloak/README.md`](keycloak/README.md)).
+
+Quando a plataforma for publicada, haverá dois ambientes separados:
+
+- **Demonstração pública.** Cada visitante recebe dados próprios e temporários, isolados dos de outros visitantes, apagados depois de um prazo. As contas de cada perfil não têm senha conhecida, e nenhum dado real entra nesse ambiente.
+- **Ambiente real.** As contas são pessoais, criadas por quem administra o ambiente, fora do repositório, com senha forte e, de preferência, um segundo fator. O realm sai do arquivo de demonstração, as senhas e os segredos ficam num cofre, e tudo passa por HTTPS: o perfil `production` do serviço recusa emissor e origens sem HTTPS e envia o HSTS, e o Keycloak sobe em modo de produção, com banco próprio e nome de host fixo.
+
+#### Roteiro de verificação do acesso
+
+Com o serviço, o Keycloak e o frontend rodando:
+
+1. Abra `http://localhost:5173/app/clientes` sem ter entrado: a página de acesso pede um perfil e, depois de entrar, volta a esse endereço.
+2. Escolha **Estoquista**: a página de entrada do Keycloak mostra o perfil, com a cor dele. Digite uma senha errada: "Usuário ou senha incorretos.". Entre com a conta do estoquista.
+3. Abra `http://localhost:5173/app/clientes`: o estoquista vê a página de acesso negado, e o menu não mostra Clientes.
+4. Saia, escolha **Administrador** e entre com a conta do estoquista: a página de acesso diz que a conta não tem esse perfil, e nada abre.
+5. Entre como **Administrador**, com a conta dele, e recarregue a página: a sessão continua. Abra as ferramentas do navegador: o `localStorage` não tem token.
+6. Chame a API sem token, por exemplo `curl -i http://127.0.0.1:8081/customers`: 401, em `application/problem+json`.
+7. Saia: a página inicial volta, e `/app` pede para entrar de novo, com a senha.
+8. Pare o Keycloak (`docker compose stop keycloak`) e tente entrar: a página diz que o serviço de acesso não respondeu. Uma aba em que você já tinha entrado volta à página de acesso em até 5 minutos, com "Sua sessão expirou. Entre de novo.". Suba-o de novo com `docker compose start keycloak`.
 
 O código do serviço é organizado em camadas: `api` (entrada HTTP), `domain` (regras e acesso ao banco) e `core` (configuração e apoio técnico), mais `infrastructure` quando houver um adaptador técnico. Um teste de arquitetura confere as regras entre elas a cada build.
 

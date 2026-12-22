@@ -23,7 +23,7 @@ import { isOneOf, readChoice, readPage } from "../../../lib/searchParams";
 import type { SortDirection } from "../../../lib/sort";
 import type { CustomerSummary } from "../../../services/customerService";
 import { useServices } from "../../../services/servicesContext";
-import { useDemoSession } from "../../../session/useDemoSession";
+import { useSession } from "../../../auth/useSession";
 import { ListSkeleton } from "../records/ListSkeleton";
 import { SituationBadge } from "../records/SituationBadge";
 import { errorMessage } from "../records/errorMessage";
@@ -151,7 +151,7 @@ function CustomerCard({ customer }: { customer: CustomerSummary }) {
 /** T07: the customers, with search, situation, order and pages of 20. */
 export function CustomersPage() {
   const { customers } = useServices();
-  const session = useDemoSession();
+  const session = useSession();
   const canManage = can(session.profile, "customers:manage");
   const searchRef = useRef<HTMLInputElement>(null);
   const { filters, update } = useListAddress(readFilters, writeFilters);

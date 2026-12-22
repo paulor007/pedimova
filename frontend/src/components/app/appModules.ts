@@ -77,8 +77,13 @@ export const APP_MODULES: Record<AppModuleId, AppModule> = {
       },
       {
         permission: "customers:manage",
-        label: "Cadastrar, editar, ativar e desativar clientes",
+        label: "Cadastrar e editar clientes",
         shortLabel: "cadastrar e editar",
+      },
+      {
+        permission: "customers:change-situation",
+        label: "Ativar e desativar clientes",
+        shortLabel: "ativar e desativar",
       },
     ],
   },

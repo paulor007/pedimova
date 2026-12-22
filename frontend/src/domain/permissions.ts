@@ -13,6 +13,7 @@ export type Permission =
   | "orders:fulfill"
   | "customers:view"
   | "customers:manage"
+  | "customers:change-situation"
   | "products:view"
   | "products:manage"
   | "inventory:view"
@@ -30,6 +31,7 @@ const PROFILE_PERMISSIONS: Record<UserProfile, readonly Permission[]> = {
     "orders:fulfill",
     "customers:view",
     "customers:manage",
+    "customers:change-situation",
     "products:view",
     "products:manage",
     "inventory:view",

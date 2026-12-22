@@ -578,10 +578,18 @@
         ],
         "type" : "object"
       }
+    },
+    "securitySchemes" : {
+      "keycloak" : {
+        "bearerFormat" : "JWT",
+        "description" : "Access token of the Keycloak realm pedimova (OpenID Connect, authorization code with PKCE): signed with RS256, issued by the realm, with pedimova-masterdata in its audience. The profiles are the realm roles ADMIN, ATTENDANT, STOCK_CLERK and FINANCE.",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
     }
   },
   "info" : {
-    "description" : "Products and customers of Pedimova. Lists come in pages of 20, numbered from 1; errors follow RFC 9457 (application/problem+json); a change sends the version it read in If-Match.",
+    "description" : "Products and customers of Pedimova. Lists come in pages of 20, numbered from 1; errors follow RFC 9457 (application/problem+json); a change sends the version it read in If-Match. Every route needs an access token of the Pedimova identity provider, and the profiles of the token decide what it may do.",
     "title" : "Pedimova masterdata service",
     "version" : "1"
   },
@@ -663,6 +671,36 @@
               }
             },
             "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN, ATTENDANT, FINANCE may call it"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
           }
         },
         "tags" : [
@@ -717,6 +755,26 @@
             },
             "description" : "A parameter or a field out of its rules; errors points at each field"
           },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN, ATTENDANT may call it"
+          },
           "409" : {
             "content" : {
               "application/problem+json" : {
@@ -726,6 +784,16 @@
               }
             },
             "description" : "A unique value, such as the SKU or the document, is taken (errors points at it, rule Unique); or another change of the same version came first"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
           }
         },
         "tags" : [
@@ -796,6 +864,26 @@
             },
             "description" : "A parameter or a field out of its rules; errors points at each field"
           },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN, ATTENDANT, FINANCE may call it"
+          },
           "404" : {
             "content" : {
               "application/problem+json" : {
@@ -805,6 +893,16 @@
               }
             },
             "description" : "There is no record with this id"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
           }
         },
         "tags" : [
@@ -871,6 +969,26 @@
             },
             "description" : "A parameter or a field out of its rules; errors points at each field"
           },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN, ATTENDANT may call it"
+          },
           "404" : {
             "content" : {
               "application/problem+json" : {
@@ -910,6 +1028,16 @@
               }
             },
             "description" : "If-Match is missing, or is *: the change must name the version it was made over"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
           }
         },
         "tags" : [
@@ -945,6 +1073,26 @@
             },
             "description" : "A parameter or a field out of its rules; errors points at each field"
           },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
           "404" : {
             "content" : {
               "application/problem+json" : {
@@ -954,6 +1102,16 @@
               }
             },
             "description" : "There is no record with this id"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
           }
         },
         "tags" : [
@@ -987,6 +1145,26 @@
             },
             "description" : "A parameter or a field out of its rules; errors points at each field"
           },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
           "404" : {
             "content" : {
               "application/problem+json" : {
@@ -996,6 +1174,16 @@
               }
             },
             "description" : "There is no record with this id"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
           }
         },
         "tags" : [
@@ -1095,6 +1283,36 @@
               }
             },
             "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN, ATTENDANT, STOCK_CLERK, FINANCE may call it"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
           }
         },
         "tags" : [
@@ -1149,6 +1367,26 @@
             },
             "description" : "A parameter or a field out of its rules; errors points at each field"
           },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
           "409" : {
             "content" : {
               "application/problem+json" : {
@@ -1158,6 +1396,16 @@
               }
             },
             "description" : "A unique value, such as the SKU or the document, is taken (errors points at it, rule Unique); or another change of the same version came first"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
           }
         },
         "tags" : [
@@ -1228,6 +1476,26 @@
             },
             "description" : "A parameter or a field out of its rules; errors points at each field"
           },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN, ATTENDANT, STOCK_CLERK, FINANCE may call it"
+          },
           "404" : {
             "content" : {
               "application/problem+json" : {
@@ -1237,6 +1505,16 @@
               }
             },
             "description" : "There is no record with this id"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
           }
         },
         "tags" : [
@@ -1303,6 +1581,26 @@
             },
             "description" : "A parameter or a field out of its rules; errors points at each field"
           },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
           "404" : {
             "content" : {
               "application/problem+json" : {
@@ -1342,6 +1640,16 @@
               }
             },
             "description" : "If-Match is missing, or is *: the change must name the version it was made over"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
           }
         },
         "tags" : [
@@ -1377,6 +1685,26 @@
             },
             "description" : "A parameter or a field out of its rules; errors points at each field"
           },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
           "404" : {
             "content" : {
               "application/problem+json" : {
@@ -1386,6 +1714,16 @@
               }
             },
             "description" : "There is no record with this id"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
           }
         },
         "tags" : [
@@ -1419,6 +1757,26 @@
             },
             "description" : "A parameter or a field out of its rules; errors points at each field"
           },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
           "404" : {
             "content" : {
               "application/problem+json" : {
@@ -1428,6 +1786,16 @@
               }
             },
             "description" : "There is no record with this id"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
           }
         },
         "tags" : [
@@ -1435,5 +1803,10 @@
         ]
       }
     }
-  }
+  },
+  "security" : [
+    {
+      "keycloak" : [ ]
+    }
+  ]
 }

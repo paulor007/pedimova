@@ -6,7 +6,7 @@ import { Button } from "../../components/ui/Button";
 import { ButtonLink } from "../../components/ui/ButtonLink";
 import { TextLink } from "../../components/ui/TextLink";
 import { USER_PROFILE } from "../../domain/userProfile";
-import { useDemoSession } from "../../session/useDemoSession";
+import { useSession } from "../../auth/useSession";
 import { AppNotFoundPage } from "./AppNotFoundPage";
 
 /** Short reference the visitor can report, without exposing internals. */
@@ -24,7 +24,7 @@ function errorCode(error: unknown): string {
  */
 export function AppErrorPage() {
   const error = useRouteError();
-  const session = useDemoSession();
+  const session = useSession();
   const screen = useAppRouteHandle()?.title;
 
   if (isRouteErrorResponse(error) && error.status === 403) {

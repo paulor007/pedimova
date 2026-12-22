@@ -27,7 +27,7 @@ import { formatDateTime } from "../../../lib/dates";
 import { formatCents } from "../../../lib/money";
 import { PRODUCT_FIELD_RULES } from "../../../services/productService";
 import { useServices } from "../../../services/servicesContext";
-import { useDemoSession } from "../../../session/useDemoSession";
+import { useSession } from "../../../auth/useSession";
 import { errorMessage } from "../records/errorMessage";
 import { OutdatedAlert } from "../records/OutdatedAlert";
 import { SituationBadge } from "../records/SituationBadge";
@@ -78,7 +78,7 @@ export function NewProductPage() {
 /** T10 for a product already saved: edited by who manages, read by the others. */
 export function ProductPage() {
   const { products } = useServices();
-  const session = useDemoSession();
+  const session = useSession();
   const canManage = can(session.profile, "products:manage");
   const id = parseId<"Product">(useParams().id ?? "");
   const loaded = useLoad(`product ${id}`, (signal) =>

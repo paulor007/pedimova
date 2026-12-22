@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router";
 
 import { BRAND } from "../../config/brand";
 import { USER_PROFILE } from "../../domain/userProfile";
-import type { DemoSession } from "../../session/demoSession";
+import type { Session } from "../../auth/session";
 
 import { Logo } from "../brand/Logo";
 import { IconButton } from "../ui/IconButton";
@@ -20,7 +20,7 @@ const SIDE_MENU_QUERY = "(min-width: 64rem)";
  * The native dialog keeps focus inside while open, closes on Escape and
  * returns focus to the button that opened it.
  */
-export function AppMobileNav({ session }: { session: DemoSession }) {
+export function AppMobileNav({ session }: { session: Session }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { pathname } = useLocation();
 

@@ -5,14 +5,14 @@ import { Card } from "../../components/ui/Card";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { can } from "../../domain/permissions";
 import { USER_PROFILE } from "../../domain/userProfile";
-import { useDemoSession } from "../../session/useDemoSession";
+import { useSession } from "../../auth/useSession";
 
 /**
  * Introduction of a module whose screen is not built yet. Each module
  * replaces it with its own page in the stage that builds it.
  */
 export function UpcomingModulePage() {
-  const session = useDemoSession();
+  const session = useSession();
   const moduleId = useAppRouteHandle()?.module;
 
   if (!moduleId) {

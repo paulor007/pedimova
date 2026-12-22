@@ -16,13 +16,13 @@ import { StatusBadge } from "../components/ui/StatusBadge";
 
 import { pageTitle } from "../config/brand";
 import { USER_PROFILE, USER_PROFILES } from "../domain/userProfile";
-import type { accessAction, accessLoader } from "../session/sessionRoutes";
+import type { accessAction, accessLoader } from "../auth/authRoutes";
 
 const NOTES = [
   {
     icon: EyeOff,
     title: "O que não pode, não aparece",
-    text: "Menus e botões sem permissão não são exibidos para o perfil.",
+    text: "Menus e botões sem permissão não aparecem, e a API recusa o que o perfil não pode fazer.",
   },
   {
     icon: Users,
@@ -37,7 +37,7 @@ const NOTES = [
 ];
 
 export function AccessPage() {
-  const { session, returnPath } = useLoaderData<typeof accessLoader>();
+  const { session, returnPath, notice } = useLoaderData<typeof accessLoader>();
   const actionData = useActionData<typeof accessAction>();
   const navigation = useNavigation();
 
@@ -79,9 +79,9 @@ export function AccessPage() {
             </h1>
 
             <p className="mt-6 max-w-xl leading-relaxed text-fg-muted sm:text-lg">
-              Quatro usuários de exemplo, cada um com uma função na operação da
-              distribuidora. O menu e as ações mudam conforme as permissões do
-              perfil.
+              Quatro contas de demonstração, cada uma com uma função na operação
+              da distribuidora. Escolha o perfil, entre com o usuário e a senha
+              da conta e veja o menu e as ações mudarem conforme as permissões.
             </p>
 
             <div className="mt-6 flex flex-wrap gap-2">
@@ -100,7 +100,8 @@ export function AccessPage() {
               <strong className="font-semibold">
                 {USER_PROFILE[session.profile].label}
               </strong>{" "}
-              ({session.userName}). Para trocar, escolha outro perfil abaixo.
+              ({session.userName}). Para trocar, escolha outro perfil abaixo e
+              entre com a conta dele.
             </p>
 
             <ButtonLink to={returnPath ?? "/app"} className="shrink-0">
@@ -113,6 +114,19 @@ export function AccessPage() {
               Entre com um perfil para abrir a página que você pediu.
             </p>
           )
+        )}
+
+        {notice && (
+          <p
+            role={notice.tone === "danger" ? "alert" : "status"}
+            className={
+              notice.tone === "danger"
+                ? "mt-6 rounded-card border border-danger/40 bg-danger/10 p-4 text-sm text-danger"
+                : "mt-6 rounded-card border border-accent/30 bg-accent/5 p-4 text-sm text-fg"
+            }
+          >
+            {notice.text}
+          </p>
         )}
 
         {actionData?.error && (

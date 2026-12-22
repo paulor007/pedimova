@@ -197,6 +197,109 @@ describe("a request", () => {
   });
 });
 
+describe("the access token", () => {
+  function answering(status: number) {
+    const requests: Headers[] = [];
+    const fetch: typeof globalThis.fetch = async (_input, init = {}) => {
+      requests.push(new Headers(init.headers));
+      return new Response(null, { status });
+    };
+    return { fetch, requests };
+  }
+
+  it("goes in the Authorization header of every call", async () => {
+    const api = answering(204);
+    const client = httpClient({
+      baseUrl: "/api",
+      fetch: api.fetch,
+      accessToken: async () => "token-da-sessao",
+    });
+
+    await client({ method: "GET", path: "/products" });
+    await client({ method: "DELETE", path: "/products/1/active" });
+
+    expect(api.requests.map((headers) => headers.get("Authorization"))).toEqual(
+      ["Bearer token-da-sessao", "Bearer token-da-sessao"],
+    );
+  });
+
+  it("is left out when there is no session", async () => {
+    const api = answering(204);
+    const client = httpClient({
+      baseUrl: "/api",
+      fetch: api.fetch,
+      accessToken: async () => null,
+    });
+
+    await client({ method: "GET", path: "/products" });
+
+    expect(api.requests[0]?.has("Authorization")).toBe(false);
+  });
+
+  // The header of the call cannot replace the token of the session.
+  it("is not replaced by a header of the call", async () => {
+    const api = answering(204);
+    const client = httpClient({
+      baseUrl: "/api",
+      fetch: api.fetch,
+      accessToken: async () => "token-da-sessao",
+    });
+
+    await client({
+      method: "GET",
+      path: "/products",
+      headers: { Authorization: "Bearer outro" },
+    });
+
+    expect(api.requests[0]?.get("Authorization")).toBe(
+      "Bearer token-da-sessao",
+    );
+  });
+
+  it("is not sent when the caller gives up while the token renews", async () => {
+    const api = answering(204);
+    const controller = new AbortController();
+    const client = httpClient({
+      baseUrl: "/api",
+      fetch: api.fetch,
+      accessToken: () =>
+        new Promise((resolve) => setTimeout(() => resolve("renovado"), 20)),
+    });
+
+    const request = client({
+      method: "GET",
+      path: "/products",
+      signal: controller.signal,
+    });
+    controller.abort(new Error("left the page"));
+
+    await expect(request).rejects.toThrow("left the page");
+    expect(api.requests).toEqual([]);
+  });
+
+  it("tells the session when the API refuses it with 401", async () => {
+    const onUnauthorized = vi.fn();
+    const refused = httpClient({
+      baseUrl: "/api",
+      fetch: answering(401).fetch,
+      accessToken: async () => "vencido",
+      onUnauthorized,
+    });
+    const forbidden = httpClient({
+      baseUrl: "/api",
+      fetch: answering(403).fetch,
+      accessToken: async () => "valido",
+      onUnauthorized,
+    });
+
+    await forbidden({ method: "POST", path: "/products", body: {} });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+
+    await refused({ method: "GET", path: "/products" });
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+});
+
 describe("an answer that is not the success", () => {
   it.each([
     [
@@ -231,6 +334,13 @@ describe("an answer that is not the success", () => {
       "Este cadastro mudou depois que você o abriu. Confira a versão atual antes de salvar.",
     ],
     [404, undefined, "NOT_FOUND", "Este cadastro não existe mais."],
+    [
+      401,
+      undefined,
+      "SESSION_ENDED",
+      "Sua sessão terminou. Entre de novo para continuar.",
+    ],
+    [403, undefined, "FORBIDDEN", "Seu perfil não permite esta ação."],
     [405, undefined, "UNAVAILABLE", "Não foi possível salvar agora."],
     [422, undefined, "UNAVAILABLE", "Não foi possível salvar agora."],
     [500, undefined, "UNAVAILABLE", "Não foi possível salvar agora."],

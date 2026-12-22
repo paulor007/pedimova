@@ -12,7 +12,7 @@ const FOLDERS = [
   "demo",
   "storage",
   "services",
-  "session",
+  "auth",
   "components",
   "layouts",
   "pages",
@@ -31,6 +31,8 @@ const LAYERS = {
   demo: ["domain", "lib"],
   storage: ["demo", "domain", "lib"],
   services: ["storage", "domain", "lib"],
+  // The session knows the profiles, not the screens nor the data.
+  auth: ["domain", "lib"],
 };
 
 /** The rules that keep the files of a folder away from the folders listed. */

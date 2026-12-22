@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 import br.com.pedimova.masterdata.PostgresTestConfiguration;
+import br.com.pedimova.masterdata.SecurityTestConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -30,7 +31,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(PostgresTestConfiguration.class)
+@Import({ PostgresTestConfiguration.class, SecurityTestConfiguration.class })
 class ApiDocumentationTests {
 
 	// The contract the frontend generates its types from, at the root of the
@@ -53,20 +54,57 @@ class ApiDocumentationTests {
 			.containsOnlyKeys("application/problem+json");
 	}
 
+	// Every route answers 401 without a valid token, 403 to the profiles the
+	// matrix does not allow, and 503 when the token cannot be checked.
 	@Test
 	void describesTheErrorsOfEachRoute() {
-		assertThat(responsesOf("/products", "get")).containsOnlyKeys("200", "400");
-		assertThat(responsesOf("/products", "post")).containsOnlyKeys("201", "400", "409");
-		assertThat(responsesOf("/products/{id}", "get")).containsOnlyKeys("200", "304", "400", "404");
-		assertThat(responsesOf("/products/{id}", "put")).containsOnlyKeys("200", "400", "404", "409", "412", "428");
-		assertThat(responsesOf("/products/{id}/active", "put")).containsOnlyKeys("204", "400", "404");
-		assertThat(responsesOf("/products/{id}/active", "delete")).containsOnlyKeys("204", "400", "404");
-		assertThat(responsesOf("/customers", "get")).containsOnlyKeys("200", "400");
-		assertThat(responsesOf("/customers", "post")).containsOnlyKeys("201", "400", "409");
-		assertThat(responsesOf("/customers/{id}", "get")).containsOnlyKeys("200", "304", "400", "404");
-		assertThat(responsesOf("/customers/{id}", "put")).containsOnlyKeys("200", "400", "404", "409", "412", "428");
-		assertThat(responsesOf("/customers/{id}/active", "put")).containsOnlyKeys("204", "400", "404");
-		assertThat(responsesOf("/customers/{id}/active", "delete")).containsOnlyKeys("204", "400", "404");
+		assertThat(responsesOf("/products", "get")).containsOnlyKeys("200", "400", "401", "403", "503");
+		assertThat(responsesOf("/products", "post")).containsOnlyKeys("201", "400", "401", "403", "409", "503");
+		assertThat(responsesOf("/products/{id}", "get")).containsOnlyKeys("200", "304", "400", "401", "403", "404",
+				"503");
+		assertThat(responsesOf("/products/{id}", "put")).containsOnlyKeys("200", "400", "401", "403", "404", "409",
+				"412", "428", "503");
+		assertThat(responsesOf("/products/{id}/active", "put")).containsOnlyKeys("204", "400", "401", "403", "404",
+				"503");
+		assertThat(responsesOf("/products/{id}/active", "delete")).containsOnlyKeys("204", "400", "401", "403", "404",
+				"503");
+		assertThat(responsesOf("/customers", "get")).containsOnlyKeys("200", "400", "401", "403", "503");
+		assertThat(responsesOf("/customers", "post")).containsOnlyKeys("201", "400", "401", "403", "409", "503");
+		assertThat(responsesOf("/customers/{id}", "get")).containsOnlyKeys("200", "304", "400", "401", "403", "404",
+				"503");
+		assertThat(responsesOf("/customers/{id}", "put")).containsOnlyKeys("200", "400", "401", "403", "404", "409",
+				"412", "428", "503");
+		assertThat(responsesOf("/customers/{id}/active", "put")).containsOnlyKeys("204", "400", "401", "403", "404",
+				"503");
+		assertThat(responsesOf("/customers/{id}/active", "delete")).containsOnlyKeys("204", "400", "401", "403", "404",
+				"503");
+	}
+
+	// The 403 of each route names the profiles that may call it, from the same
+	// rules the service enforces.
+	@Test
+	void describesWhoMayCallEachRoute() {
+		assertThat(forbiddenOf("/products", "get")).endsWith("only ADMIN, ATTENDANT, STOCK_CLERK, FINANCE may call it");
+		assertThat(forbiddenOf("/products", "post")).endsWith("only ADMIN may call it");
+		assertThat(forbiddenOf("/products/{id}/active", "delete")).endsWith("only ADMIN may call it");
+		assertThat(forbiddenOf("/customers/{id}", "get")).endsWith("only ADMIN, ATTENDANT, FINANCE may call it");
+		assertThat(forbiddenOf("/customers/{id}", "put")).endsWith("only ADMIN, ATTENDANT may call it");
+		assertThat(forbiddenOf("/customers/{id}/active", "put")).endsWith("only ADMIN may call it");
+	}
+
+	// The whole API asks for a bearer token, and says which.
+	@Test
+	void describesTheAccessToken() {
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.securitySchemes.keycloak")
+			.asMap()
+			.containsEntry("type", "http")
+			.containsEntry("scheme", "bearer")
+			.containsEntry("bearerFormat", "JWT");
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.security[0]")
+			.asMap()
+			.containsOnlyKeys("keycloak");
 	}
 
 	@Test
@@ -197,6 +235,10 @@ class ApiDocumentationTests {
 		catch (IOException ex) {
 			throw new IllegalStateException(ex);
 		}
+	}
+
+	private String forbiddenOf(String path, String method) {
+		return JsonPaths.read(apiDocs(), "$.paths['" + path + "']." + method + ".responses['403'].description");
 	}
 
 	private Map<String, Object> responsesOf(String path, String method) {

@@ -40,16 +40,26 @@ export function demoServices(
   };
 }
 
+/** How the services reach the session, without knowing where it comes from. */
+export type SessionAccess = Readonly<{
+  /** The access token of the session, or null without one */
+  accessToken: () => Promise<string | null>;
+  /** An API no longer accepts the session */
+  onUnauthorized: () => void;
+}>;
+
 /**
  * The services of this browser, and the only place that knows where each
  * area comes from (ADR 0002). Products and customers come from the API of
- * the masterdata service, which reads and writes them; the areas whose
- * service is still to come keep the demonstration, which only reads.
+ * the masterdata service, which reads and writes them with the token of the
+ * session; the areas whose service is still to come keep the demonstration,
+ * which only reads.
  */
 export function browserServices(
+  session: SessionAccess,
   baseUrl: string = apiBaseUrl(),
 ): PlatformServices {
-  const masterdata = httpClient({ baseUrl });
+  const masterdata = httpClient({ baseUrl, ...session });
 
   return {
     ...demoServices(browserPlatformStore(), DEFAULT_BACKEND),

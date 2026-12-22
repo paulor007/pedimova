@@ -3,8 +3,9 @@ import { ServiceError, type FieldProblem } from "./serviceCall";
 
 /*
  * The one way the services reach an API: fetch, with the address of the
- * environment, a time limit, and the answers read as the API writes them
- * (JSON, or RFC 9457 problems for errors). No screen calls fetch.
+ * environment, the access token of the session, a time limit, and the
+ * answers read as the API writes them (JSON, or RFC 9457 problems for
+ * errors). No screen calls fetch, and no screen sees the token.
  */
 
 /** A value of the query string; undefined and "" are left out. */
@@ -50,6 +51,13 @@ export type HttpClientOptions = Readonly<{
   timeoutMs?: number;
   /** For the tests; the browser's fetch otherwise */
   fetch?: typeof fetch;
+  /**
+   * The access token of the session, sent in the Authorization header of
+   * every call; none is sent when it answers null.
+   */
+  accessToken?: () => Promise<string | null>;
+  /** Told when the API answers 401: it no longer accepts the session. */
+  onUnauthorized?: () => void;
 }>;
 
 /** Long enough for a slow network, short enough for the person waiting. */
@@ -70,8 +78,14 @@ export function httpClient({
   baseUrl,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   fetch: send = (...args) => globalThis.fetch(...args),
+  accessToken,
+  onUnauthorized = () => {},
 }: HttpClientOptions): HttpClient {
   return async ({ method, path, query, body, headers, signal }) => {
+    signal?.throwIfAborted();
+    // Waits only when there is a session to ask; a call given up meanwhile
+    // is never sent.
+    const token = accessToken === undefined ? null : await accessToken();
     signal?.throwIfAborted();
 
     // One signal for fetch: the caller's, or the time limit.
@@ -87,10 +101,14 @@ export function httpClient({
           Accept: "application/json, application/problem+json",
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
           ...headers,
+          ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal,
       });
+      if (response.status === 401) {
+        onUnauthorized();
+      }
       return {
         status: response.status,
         body: await jsonOf(response),
@@ -154,6 +172,8 @@ export type CallMessages = Readonly<{
 }>;
 
 const INVALID = "Confira os campos destacados.";
+const SESSION_ENDED = "Sua sessão terminou. Entre de novo para continuar.";
+const FORBIDDEN = "Seu perfil não permite esta ação.";
 const OUTDATED =
   "Este cadastro mudou depois que você o abriu. Confira a versão atual antes de salvar.";
 const NOT_FOUND = "Este cadastro não existe mais.";
@@ -166,6 +186,8 @@ const NOT_FOUND = "Este cadastro não existe mais.";
  * - 412 (another version), 428 (no version) and 409 without fields (two
  *   changes at the same moment): OUTDATED;
  * - 404: NOT_FOUND;
+ * - 401 (no valid token): SESSION_ENDED; 403 (a profile without the
+ *   permission): FORBIDDEN;
  * - anything else, such as a server error or a proxy without the API:
  *   UNAVAILABLE.
  */
@@ -199,6 +221,10 @@ export function failureOf(
       return new ServiceError("NOT_FOUND", messages.notFound ?? NOT_FOUND, {
         cause,
       });
+    case 401:
+      return new ServiceError("SESSION_ENDED", SESSION_ENDED, { cause });
+    case 403:
+      return new ServiceError("FORBIDDEN", FORBIDDEN, { cause });
     default:
       return new ServiceError("UNAVAILABLE", messages.unavailable, { cause });
   }
