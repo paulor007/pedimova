@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { Form } from "react-router";
 
 import { useInactivity } from "../../auth/inactivityContext";
+import { SESSION_END } from "../../auth/sessionEnd";
 import { Button } from "../ui/Button";
 
 function everySecond(onChange: () => void) {
@@ -92,7 +93,12 @@ export function InactivityDialog() {
           </div>
 
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <Form method="post" action="/sair" className="contents">
+            <Form
+              method="post"
+              action="/sair"
+              state={SESSION_END}
+              className="contents"
+            >
               <Button type="submit" variant="secondary">
                 Sair agora
               </Button>

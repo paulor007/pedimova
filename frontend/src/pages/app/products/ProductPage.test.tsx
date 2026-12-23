@@ -594,6 +594,8 @@ describe("the situation of a product", () => {
 
 describe("leaving the form of a product", () => {
   const LIST_SEARCH = "?situacao=ativo&pagina=2";
+  const question = () =>
+    page.getByRole("dialog", { name: "Sair sem salvar as alterações?" });
   const back = () => page.getByRole("link", { name: "Voltar para produtos" });
 
   it("goes back to the list with the filters the person had", async () => {
@@ -610,7 +612,7 @@ describe("leaving the form of a product", () => {
     expect(router.state.location.search).toBe(LIST_SEARCH);
   });
 
-  it("keeps the way back after a new one is saved", async () => {
+  it("keeps the way back after a new one is saved, without a question", async () => {
     const { router } = await openProduct(productsApi().service, {
       pathname: "/app/produtos/novo",
       state: { listSearch: LIST_SEARCH },
@@ -620,6 +622,8 @@ describe("leaving the form of a product", () => {
       .toHaveAttribute("href", `/app/produtos${LIST_SEARCH}`);
 
     await fillNewProduct();
+    // Not even for a moment: the window would take the focus.
+    const opened = vi.spyOn(HTMLDialogElement.prototype, "showModal");
     await userEvent.click(save());
 
     await expect
@@ -628,6 +632,33 @@ describe("leaving the form of a product", () => {
     await expect
       .element(back())
       .toHaveAttribute("href", `/app/produtos${LIST_SEARCH}`);
+    expect(opened).not.toHaveBeenCalled();
+    opened.mockRestore();
+  });
+
+  it("asks when there are changes, and not after they are discarded", async () => {
+    const { router } = await openProduct(
+      productsApi().service,
+      `/app/produtos/${BOTTLE_ID}`,
+    );
+    await expect.element(field("Nome")).toHaveValue("Garrafa térmica 1 L");
+    await userEvent.type(field("Nome"), " X");
+
+    await userEvent.click(back());
+    await expect.element(question()).toBeVisible();
+    await userEvent.click(
+      page.getByRole("button", { name: "Continuar editando" }),
+    );
+    await expect.element(field("Nome")).toHaveValue("Garrafa térmica 1 L X");
+    expect(router.state.location.pathname).toBe(`/app/produtos/${BOTTLE_ID}`);
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Descartar alterações" }),
+    );
+    await userEvent.click(back());
+    await expect
+      .element(page.getByRole("heading", { name: "Lista de produtos" }))
+      .toBeVisible();
   });
 });
 

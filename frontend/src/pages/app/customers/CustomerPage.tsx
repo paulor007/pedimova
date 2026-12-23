@@ -42,6 +42,7 @@ import { useListReturn } from "../records/listReturn";
 import { OutdatedAlert } from "../records/OutdatedAlert";
 import { SituationBadge } from "../records/SituationBadge";
 import { SituationCard } from "../records/SituationCard";
+import { UnsavedChangesDialog } from "../records/UnsavedChangesDialog";
 import { useLoad } from "../records/useLoad";
 import { useRecordEditor } from "../records/useRecordEditor";
 import {
@@ -533,6 +534,8 @@ function CustomerEditor({
       </Card>
 
       {situation?.(editor.dirty)}
+
+      <UnsavedChangesDialog dirty={editor.dirty} />
     </>
   );
 }

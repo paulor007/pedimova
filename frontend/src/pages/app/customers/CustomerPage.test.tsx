@@ -544,6 +544,8 @@ describe("the situation of a customer", () => {
 
 describe("leaving the form of a customer", () => {
   const LIST_SEARCH = "?situacao=ativo&pagina=2";
+  const question = () =>
+    page.getByRole("dialog", { name: "Sair sem salvar as alterações?" });
   const back = () => page.getByRole("link", { name: "Voltar para clientes" });
 
   it("goes back to the list with the filters the person had", async () => {
@@ -560,7 +562,7 @@ describe("leaving the form of a customer", () => {
     expect(router.state.location.search).toBe(LIST_SEARCH);
   });
 
-  it("keeps the way back after a new one is saved", async () => {
+  it("keeps the way back after a new one is saved, without a question", async () => {
     const { router } = await openCustomer(customersApi().service, {
       pathname: "/app/clientes/novo",
       state: { listSearch: LIST_SEARCH },
@@ -570,6 +572,8 @@ describe("leaving the form of a customer", () => {
       .toHaveAttribute("href", `/app/clientes${LIST_SEARCH}`);
 
     await fillNewCompany();
+    // Not even for a moment: the window would take the focus.
+    const opened = vi.spyOn(HTMLDialogElement.prototype, "showModal");
     await userEvent.click(save());
 
     await expect
@@ -578,6 +582,33 @@ describe("leaving the form of a customer", () => {
     await expect
       .element(back())
       .toHaveAttribute("href", `/app/clientes${LIST_SEARCH}`);
+    expect(opened).not.toHaveBeenCalled();
+    opened.mockRestore();
+  });
+
+  it("asks when there are changes, and not after they are discarded", async () => {
+    const { router } = await openCustomer(
+      customersApi().service,
+      `/app/clientes/${ANA_ID}`,
+    );
+    await expect.element(field("Nome")).toHaveValue("Ana Souza");
+    await userEvent.type(field("Nome"), " X");
+
+    await userEvent.click(back());
+    await expect.element(question()).toBeVisible();
+    await userEvent.click(
+      page.getByRole("button", { name: "Continuar editando" }),
+    );
+    await expect.element(field("Nome")).toHaveValue("Ana Souza X");
+    expect(router.state.location.pathname).toBe(`/app/clientes/${ANA_ID}`);
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Descartar alterações" }),
+    );
+    await userEvent.click(back());
+    await expect
+      .element(page.getByRole("heading", { name: "Lista de clientes" }))
+      .toBeVisible();
   });
 });
 
