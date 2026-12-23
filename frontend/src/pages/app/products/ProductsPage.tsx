@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useRef } from "react";
 
+import { ScreenHeader } from "../../../components/app/ScreenHeader";
 import { Button } from "../../../components/ui/Button";
 import { ButtonLink } from "../../../components/ui/ButtonLink";
 import { Card } from "../../../components/ui/Card";
@@ -261,19 +262,23 @@ export function ProductsPage() {
 
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <ScreenHeader
+        module="products"
+        action={
+          canManage && (
+            <ButtonLink to="/app/produtos/novo">
+              <Plus aria-hidden="true" className="size-4" />
+              Novo produto
+            </ButtonLink>
+          )
+        }
+      >
         <p className="max-w-2xl text-fg-muted">
           O catálogo da empresa: os produtos ativos entram em novos pedidos.
         </p>
-        {canManage && (
-          <ButtonLink to="/app/produtos/novo">
-            <Plus aria-hidden="true" className="size-4" />
-            Novo produto
-          </ButtonLink>
-        )}
-      </div>
+      </ScreenHeader>
 
-      <Card className="grid min-w-0 gap-5">
+      <Card highlighted className="grid min-w-0 gap-5">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-48 flex-1 lg:max-w-sm">
             <TextField

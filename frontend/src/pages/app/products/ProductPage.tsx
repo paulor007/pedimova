@@ -2,6 +2,7 @@ import { ArrowLeft, CircleAlert, RotateCw, Save, SearchX } from "lucide-react";
 import type { FocusEvent, ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 
+import { ScreenHeader } from "../../../components/app/ScreenHeader";
 import { ScreenMessage } from "../../../components/app/ScreenMessage";
 import { Alert } from "../../../components/ui/Alert";
 import { Button } from "../../../components/ui/Button";
@@ -247,25 +248,22 @@ function ProductEditor({ product, onOutdated, situation }: ProductEditorProps) {
 
   return (
     <>
-      <header className="grid gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-2xl font-semibold tracking-tight">
-            {editor.base ? editor.base.name : "Novo produto"}
-          </h2>
-          {editor.base && <SituationBadge active={editor.base.active} />}
-        </div>
-        {!editor.base && (
-          <p className="text-sm text-fg-muted">
-            O produto novo começa com estoque zero.
-          </p>
-        )}
-        {editor.base && (
-          <p className="text-sm text-fg-muted">
-            <span className="font-mono">{editor.base.sku}</span> · atualizado em{" "}
-            {formatDateTime(editor.base.updatedAt)}
-          </p>
-        )}
-      </header>
+      <ScreenHeader
+        module="products"
+        title={editor.base ? editor.base.name : "Novo produto"}
+        badge={editor.base && <SituationBadge active={editor.base.active} />}
+      >
+        <p className="text-sm text-fg-muted">
+          {editor.base ? (
+            <>
+              <span className="font-mono">{editor.base.sku}</span> · atualizado
+              em {formatDateTime(editor.base.updatedAt)}
+            </>
+          ) : (
+            "O produto novo começa com estoque zero."
+          )}
+        </p>
+      </ScreenHeader>
 
       {conflict && (
         <OutdatedAlert
@@ -278,7 +276,7 @@ function ProductEditor({ product, onOutdated, situation }: ProductEditorProps) {
         />
       )}
 
-      <Card>
+      <Card highlighted>
         <form
           noValidate
           aria-label={editor.base ? "Dados do produto" : "Novo produto"}
@@ -452,8 +450,8 @@ function ProductDetails({ product }: { product: Product }) {
   ];
   return (
     <>
-      <h2 className="text-2xl font-semibold tracking-tight">{product.name}</h2>
-      <Card>
+      <ScreenHeader module="products" title={product.name} />
+      <Card highlighted>
         <dl className="grid gap-4 sm:grid-cols-[12rem_1fr]">
           {rows.map(([label, value]) => (
             <div key={label} className="contents">

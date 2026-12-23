@@ -2,6 +2,7 @@ import { ArrowLeft, CircleAlert, RotateCw, Save, SearchX } from "lucide-react";
 import type { FocusEvent, ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
+import { ScreenHeader } from "../../../components/app/ScreenHeader";
 import { ScreenMessage } from "../../../components/app/ScreenMessage";
 import { Alert } from "../../../components/ui/Alert";
 import { Button } from "../../../components/ui/Button";
@@ -289,13 +290,11 @@ function CustomerEditor({
 
   return (
     <>
-      <header className="grid gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-2xl font-semibold tracking-tight">
-            {editor.base ? editor.base.name : "Novo cliente"}
-          </h2>
-          {editor.base && <SituationBadge active={editor.base.active} />}
-        </div>
+      <ScreenHeader
+        module="customers"
+        title={editor.base ? editor.base.name : "Novo cliente"}
+        badge={editor.base && <SituationBadge active={editor.base.active} />}
+      >
         {editor.base && (
           <p className="text-sm text-fg-muted">
             {CUSTOMER_KIND[editor.base.kind].label} ·{" "}
@@ -305,7 +304,7 @@ function CustomerEditor({
             · atualizado em {formatDateTime(editor.base.updatedAt)}
           </p>
         )}
-      </header>
+      </ScreenHeader>
 
       {conflict && (
         <OutdatedAlert
@@ -318,7 +317,7 @@ function CustomerEditor({
         />
       )}
 
-      <Card>
+      <Card highlighted>
         <form
           noValidate
           aria-label={editor.base ? "Dados do cliente" : "Novo cliente"}
@@ -401,8 +400,8 @@ function CustomerEditor({
             />
           </div>
 
-          <fieldset className="grid gap-5">
-            <legend className="mb-1 text-sm font-semibold text-fg">
+          <fieldset className="mt-2 grid gap-5">
+            <legend className="mb-4 font-semibold text-fg">
               Endereço de entrega
             </legend>
             <div className="grid gap-5 sm:grid-cols-[10rem_1fr]">
@@ -565,8 +564,8 @@ function CustomerDetails({ customer }: { customer: Customer }) {
   ];
   return (
     <>
-      <h2 className="text-2xl font-semibold tracking-tight">{customer.name}</h2>
-      <Card>
+      <ScreenHeader module="customers" title={customer.name} />
+      <Card highlighted>
         <dl className="grid gap-4 sm:grid-cols-[12rem_1fr]">
           {rows.map(([label, value]) => (
             <div key={label} className="contents">

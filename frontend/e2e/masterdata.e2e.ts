@@ -592,6 +592,36 @@ for (const browserName of CHOSEN) {
       }
     });
 
+    it("cabe num celular, da lista ao cadastro, sem rolagem lateral", async () => {
+      const page = await newPage(390);
+      await signIn(page, "Administrador");
+      for (const [path, button] of [
+        ["produtos", "Salvar produto"],
+        ["clientes", "Salvar cliente"],
+      ]) {
+        await page.goto(`${APP_URL}/app/${path}`);
+        await page.getByText(/^Mostrando /).waitFor();
+        const first = page.locator(`main li a[href^="/app/${path}/"]`).first();
+        const record = await first.getAttribute("href");
+        for (const address of [
+          `/app/${path}`,
+          `/app/${path}/novo`,
+          record ?? "",
+        ]) {
+          await page.goto(`${APP_URL}${address}`);
+          await page
+            .getByText(/^Mostrando /)
+            .or(page.getByRole("button", { name: button }))
+            .waitFor();
+          const overflow = await page.evaluate<number>(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+          );
+          assert.equal(overflow, 0, `${address} rola ${overflow}px`);
+        }
+      }
+      await page.context().close();
+    });
+
     it("mostra a lista em cartões num celular", async () => {
       const page = await newPage(390);
       await signIn(page, "Atendente");
