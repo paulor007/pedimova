@@ -200,7 +200,9 @@ describe("a new customer (T08)", () => {
     await expect
       .element(page.getByRole("heading", { name: "Papelaria Modelo Ltda" }))
       .toBeVisible();
-    expect(router.state.location.pathname).toMatch(/^\/app\/clientes\/0190/);
+    await expect
+      .poll(() => router.state.location.pathname)
+      .toMatch(/^\/app\/clientes\/0190/);
     expect(router.state.historyAction).toBe("REPLACE");
   });
 

@@ -188,7 +188,9 @@ describe("a new product (T10)", () => {
     await expect
       .element(page.getByRole("heading", { name: "Caneta esferográfica azul" }))
       .toBeVisible();
-    expect(router.state.location.pathname).toBe(`/app/produtos/${created?.id}`);
+    await expect
+      .poll(() => router.state.location.pathname)
+      .toBe(`/app/produtos/${created?.id}`);
     // Back goes to where the person came from, not to an empty form.
     expect(router.state.historyAction).toBe("REPLACE");
   });
