@@ -33,7 +33,7 @@ export function ProfileCard({
     <article
       aria-labelledby={headingId}
       style={{ "--domain": color } as CSSProperties}
-      className="group relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface p-6 transition duration-300 focus-within:border-(--domain)/40 hover:border-(--domain)/40 hover:glow-domain motion-safe:hover:-translate-y-1"
+      className="group relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface p-6 transition duration-300 focus-within:border-(--domain)/40 hover:border-(--domain)/40 hover:glow-domain"
     >
       <span
         aria-hidden="true"
