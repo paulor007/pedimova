@@ -159,6 +159,17 @@ export function oidcAuthClient(
     }
     renewing ??= manager
       .signinSilent()
+      .then(async (user) => {
+        // Arrived after the session of this tab ended: dropped. Kept, it
+        // would open the area again, with the account of before, as soon as
+        // another tab signs in. Until then, the end itself removes the
+        // tokens, after reading the ID token.
+        if (!hadSession) {
+          await manager.removeUser();
+          return null;
+        }
+        return user;
+      })
       .catch((error: unknown) => {
         renewalTimedOut = error instanceof ErrorTimeout;
         return null;
@@ -194,12 +205,19 @@ export function oidcAuthClient(
         blockedByInactivity = true;
         return;
       }
-      if (await providerAnswers()) {
+      // Checked again: the limit may pass while the provider answers, and
+      // asking for the session would renew it there.
+      if ((await providerAnswers()) && !activity.isOver()) {
         const restoredUser = await manager.signinSilent().catch(() => null);
         // Opening or reloading a page is an interaction of the person.
         if (restoredUser !== null) {
           activity.stay();
         }
+      }
+      // The limit passed during a wait: what arrived is dropped.
+      if (activity.isOver()) {
+        blockedByInactivity = true;
+        await manager.removeUser();
       }
     })();
     await restored;

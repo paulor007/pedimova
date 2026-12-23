@@ -6,9 +6,10 @@ import { oidcAuthClient } from "./oidcAuthClient";
 
 /*
  * The client of the identity provider at the moments when it waits: a
- * renewal that answers only after the 30 minutes without interaction, and a
- * call of the screens past them. The library is replaced by a fake whose
- * renewals the test answers when it wants (ADR 0015).
+ * renewal or a restored session that answers only after the 30 minutes
+ * without interaction, and a call of the screens past them. The library is
+ * replaced by a fake whose renewals the test answers when it wants (ADR
+ * 0015).
  */
 
 const { ErrorTimeout, FakeUserManager } = vi.hoisted(() => {
@@ -79,7 +80,10 @@ function signedInUser(expiresIn = 240) {
   };
 }
 
-/** A count of inactivity whose limit the test says when it passes. */
+/**
+ * A count of inactivity whose limit the test says when it passes, and which
+ * starts over when another tab signs in, as the shared moment does.
+ */
 function fakeActivity() {
   let over = false;
   const tracker: InactivityTracker = {
@@ -87,7 +91,7 @@ function fakeActivity() {
       over ? { phase: "ended" } : { phase: "active" },
     subscribe: () => () => {},
     isOver: () => over,
-    stay: () => {},
+    stay: vi.fn(),
     restart: () => {},
     forget: () => {},
     stop: () => {},
@@ -97,11 +101,14 @@ function fakeActivity() {
     passLimit: () => {
       over = true;
     },
+    signInElsewhere: () => {
+      over = false;
+    },
   };
 }
 
-/** The client with a session open in this tab. */
-async function signedInClient(user = signedInUser()) {
+/** The client of a page that has just opened, without a session yet. */
+function newClient() {
   const activity = fakeActivity();
   const client = oidcAuthClient(
     {
@@ -111,7 +118,12 @@ async function signedInClient(user = signedInUser()) {
     },
     activity.tracker,
   );
-  const manager = FakeUserManager.last;
+  return { client, manager: FakeUserManager.last, ...activity };
+}
+
+/** The client with a session open in this tab. */
+async function signedInClient(user = signedInUser()) {
+  const { client, manager, ...activity } = newClient();
   manager.user = user;
   const ends: SessionEnd[] = [];
   client.onSessionEnded((end) => ends.push(end));
@@ -125,7 +137,30 @@ async function signedInClient(user = signedInUser()) {
 /** Lets the promises that wait on each other settle. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+/** The provider, asked whether it answers, waits until the test says so. */
+function heldProvider() {
+  let answer: (answers: boolean) => void = () => {};
+  const answered = new Promise<boolean>((resolve) => {
+    answer = resolve;
+  });
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+    if (!(await answered)) {
+      throw new TypeError("Failed to fetch");
+    }
+    return new Response("{}");
+  });
+  return { answer };
+}
+
+/** What another tab tells the others when it ends the session. */
+function tellFromAnotherTab(message: "inactive" | "signed-out") {
+  const channel = new BroadcastChannel("pedimova:sessao");
+  channel.postMessage(message);
+  channel.close();
+}
+
 afterEach(() => {
+  vi.restoreAllMocks();
   window.sessionStorage.clear();
 });
 
@@ -271,5 +306,118 @@ describe("the renewal before the token expires", () => {
 
     expect(ends).toEqual([]);
     expect(manager.removeUser).not.toHaveBeenCalled();
+  });
+});
+
+// A reload or a new tab moments before the limit: the page waits for the
+// provider twice, to know whether it answers and to get the session.
+describe("a page that opens before the limit", () => {
+  it("restores the session that the provider keeps", async () => {
+    const { answer } = heldProvider();
+    const { client, manager, tracker } = newClient();
+
+    const check = client.currentSession();
+    answer(true);
+    await settle();
+    manager.renewal?.resolve(signedInUser());
+
+    expect(await check).toMatchObject({ status: "allowed" });
+    expect(tracker.stay).toHaveBeenCalledOnce();
+  });
+
+  // Asking for it would renew, in the provider, a session that is over.
+  it("does not ask for the session when the limit passes before the provider answers", async () => {
+    const { answer } = heldProvider();
+    const { client, manager, passLimit } = newClient();
+
+    const check = client.currentSession();
+    await settle();
+    passLimit();
+    answer(true);
+    await settle();
+    const asked = manager.renewal !== null;
+    manager.renewal?.resolve(signedInUser());
+
+    expect(asked).toBe(false);
+    expect(await check).toEqual({ status: "inactive" });
+  });
+
+  it("drops a session that arrives past the limit, even after another tab signs in", async () => {
+    const { answer } = heldProvider();
+    const { client, manager, passLimit, signInElsewhere } = newClient();
+
+    const check = client.currentSession();
+    answer(true);
+    await settle();
+    passLimit();
+    manager.renewal?.resolve(signedInUser());
+
+    expect(await check).toEqual({ status: "inactive" });
+    signInElsewhere();
+    expect(await client.accessToken()).toBeNull();
+    expect(await client.currentSession()).toEqual({ status: "inactive" });
+  });
+
+  it("tells the lack of use when the limit passes and the provider does not answer", async () => {
+    const { answer } = heldProvider();
+    const { client, passLimit } = newClient();
+
+    const check = client.currentSession();
+    await settle();
+    passLimit();
+    answer(false);
+
+    expect(await check).toEqual({ status: "inactive" });
+  });
+});
+
+// The provider answered in time, but the answer reaches the tab after the
+// session ended in it: kept, it would open the area again, with the account
+// of before, as soon as another tab signs in.
+describe("a renewal that arrives after the end of the session", () => {
+  it("is dropped after the end for lack of use", async () => {
+    const { client, manager, ends, passLimit, signInElsewhere } =
+      await signedInClient();
+
+    manager.handlers.get("expiring")?.();
+    await settle();
+    passLimit();
+    tellFromAnotherTab("inactive");
+    await vi.waitFor(() => expect(ends).toEqual(["inactive"]));
+    manager.renewal?.resolve(signedInUser(300));
+    await settle();
+    signInElsewhere();
+
+    expect(await client.accessToken()).toBeNull();
+    expect(await client.currentSession({ restore: false })).toBeNull();
+  });
+
+  it("is dropped after the person leaves in another tab", async () => {
+    const { client, manager, ends } = await signedInClient();
+
+    manager.handlers.get("expiring")?.();
+    await settle();
+    tellFromAnotherTab("signed-out");
+    await vi.waitFor(() => expect(ends).toEqual(["signed-out-elsewhere"]));
+    manager.renewal?.resolve(signedInUser(300));
+    await settle();
+
+    expect(await client.accessToken()).toBeNull();
+    expect(await client.currentSession({ restore: false })).toBeNull();
+  });
+
+  // Until then the end still has to read the ID token, which spares the
+  // confirmation page of the provider.
+  it("is left for the end to remove while the end is on its way", async () => {
+    const { manager, passLimit } = await signedInClient();
+
+    manager.handlers.get("expiring")?.();
+    await settle();
+    passLimit();
+    manager.renewal?.resolve(signedInUser(300));
+    await settle();
+
+    expect(manager.removeUser).not.toHaveBeenCalled();
+    expect(manager.user).toMatchObject({ id_token: "id-token" });
   });
 });

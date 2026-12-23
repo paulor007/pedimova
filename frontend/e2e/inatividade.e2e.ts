@@ -19,6 +19,7 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { after, before, describe, it } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 
 import {
   chromium,
@@ -437,5 +438,123 @@ for (const browserName of CHOSEN) {
         await context.close();
       }
     });
+
+    // A reload seconds before the limit, with the provider taking its time:
+    // when it answers, the limit has passed, and asking for the session
+    // would renew it in the provider.
+    it(
+      "não pede a sessão ao Keycloak quando o limite passa antes de ele responder",
+      { timeout: 60_000 },
+      async () => {
+        const context = await newContext();
+        try {
+          await apiCallsOf(context);
+          const page = await context.newPage();
+          await signIn(page, "Atendente");
+          await context.clock.fastForward("29:56");
+
+          const discovery = await held(
+            context,
+            "**/.well-known/openid-configuration",
+          );
+          const calls = tokenCallsOf(page);
+          await page.goto(`${APP_URL}/app/produtos`, { waitUntil: "commit" });
+          // The page checked the limit, still ahead, and waits.
+          await discovery.arrived;
+          calls.length = 0;
+          await context.clock.fastForward(4_500);
+          await discovery.release("continue");
+
+          await page.waitForURL(/\/entrar\?.*sessao=inativa/);
+          await page.getByText(ENDED).waitFor();
+          assert.deepEqual(calls, []);
+        } finally {
+          await context.close();
+        }
+      },
+    );
+
+    // The Keycloak answers the renewals in time, but the answers reach the
+    // tabs after the end. The tab that did not go to the Keycloak keeps its
+    // page: a token kept there would open the area again, with the account
+    // of before, once another one enters in a third tab.
+    it(
+      "não reabre a conta anterior com uma renovação que chega depois do fim",
+      { timeout: 60_000 },
+      async () => {
+        const context = await newContext();
+        try {
+          await apiCallsOf(context);
+          const first = await context.newPage();
+          await signIn(first, "Atendente");
+          const second = await context.newPage();
+          await second.goto(`${APP_URL}/app`);
+          const tabs = [first, second];
+          for (const tab of tabs) {
+            await tab.getByRole("link", { name: "Clientes" }).first().click();
+            await tab.waitForURL(/\/app\/clientes$/);
+            await tab.evaluate(() => Reflect.set(globalThis, "samePage", true));
+          }
+
+          const token = /\/protocol\/openid-connect\/token$/;
+          const late: (() => Promise<void>)[] = [];
+          await context.route(token, async (route) => {
+            const response = await route.fetch();
+            late.push(() => route.fulfill({ response }));
+          });
+          await context.clock.fastForward("29:58");
+          while (late.length < tabs.length) {
+            await delay(50);
+          }
+          await context.clock.fastForward(2_500);
+          const ended = tabs.map((tab) =>
+            tab.waitForURL(/\/entrar\?.*sessao=inativa/),
+          );
+          await Promise.race(ended);
+          for (const arrive of late) {
+            // The tab that went to the Keycloak no longer waits for it.
+            await arrive().catch(() => {});
+          }
+          await context.unroute(token);
+          await Promise.all(ended);
+
+          const third = await context.newPage();
+          await signIn(third, "Administrador");
+
+          const stayed: Page[] = [];
+          for (const tab of tabs) {
+            if (await tab.evaluate(() => Reflect.has(globalThis, "samePage"))) {
+              stayed.push(tab);
+            }
+          }
+          assert.equal(stayed.length, 1, "one tab goes to the Keycloak");
+          const [tab] = stayed as [Page];
+          // Back to the panel, without loading the page again.
+          await tab.goBack({ waitUntil: "commit" });
+          const opened = await Promise.race([
+            tab
+              .waitForURL(
+                (url) =>
+                  url.pathname === "/entrar" &&
+                  url.searchParams.get("destino") === "/app",
+              )
+              .then(
+                () => "página de acesso",
+                () => "nada",
+              ),
+            tab
+              .getByRole("heading", { level: 1, name: "Painel" })
+              .waitFor()
+              .then(
+                () => "área interna",
+                () => "nada",
+              ),
+          ]);
+          assert.equal(opened, "página de acesso");
+        } finally {
+          await context.close();
+        }
+      },
+    );
   });
 }
