@@ -1,3 +1,4 @@
+import { GridBackground } from "../ui/GridBackground";
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
 import { ScrollReveal } from "./ScrollReveal";
 import { SectionMarker } from "./SectionMarker";
@@ -10,15 +11,7 @@ export function ArchitectureSection() {
       aria-labelledby="como-funciona-titulo"
       className="relative isolate overflow-hidden py-24 md:py-32"
     >
-      {/* Section background and gradient overlays */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10"
-      >
-        <div className="absolute inset-0 bg-section-grid opacity-60" />
-
-        <div className="absolute inset-0 bg-linear-to-b from-canvas via-transparent to-canvas" />
-      </div>
+      <GridBackground position="absolute" />
 
       <div className="page-container">
         <SectionMarker sectionId="como-funciona" />

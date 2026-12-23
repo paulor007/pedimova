@@ -2,23 +2,12 @@ import type { CSSProperties } from "react";
 import { Link } from "react-router";
 
 import { APP_MODULES } from "../../components/app/appModules";
-import {
-  navigationFor,
-  type AppModuleId,
-} from "../../components/app/appNavigation";
+import { navigationFor } from "../../components/app/appNavigation";
+import { MODULE_COLOR } from "../../components/app/moduleAppearance";
 import { PROFILE_APPEARANCE } from "../../components/app/profileAppearance";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { USER_PROFILE } from "../../domain/userProfile";
 import { useSession } from "../../auth/useSession";
-
-const MODULE_COLORS: Record<AppModuleId, string> = {
-  dashboard: "var(--color-accent)",
-  orders: "var(--color-domain-orders)",
-  customers: "var(--color-domain-masterdata)",
-  products: "var(--color-domain-masterdata)",
-  inventory: "var(--color-domain-inventory)",
-  payments: "var(--color-domain-payments)",
-};
 
 /** Starting point of every profile; indicators arrive with the panel module. */
 export function DashboardPage() {
@@ -77,7 +66,7 @@ export function DashboardPage() {
               key={item.id}
               style={
                 {
-                  "--domain": MODULE_COLORS[item.id],
+                  "--domain": MODULE_COLOR[item.id],
                 } as CSSProperties
               }
               className="group relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface p-5 transition duration-300 focus-within:border-(--domain)/40 hover:border-(--domain)/40 hover:glow-domain motion-safe:hover:-translate-y-1"
