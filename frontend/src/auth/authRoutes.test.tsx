@@ -96,6 +96,25 @@ describe("the internal area", () => {
     );
   });
 
+  // A reload or a new tab 30 minutes after the last interaction: the
+  // session the provider may still keep is not restored (ADR 0015).
+  it("tells that the session ended for lack of use", async () => {
+    const { router } = await open("/app/produtos", {
+      session: { status: "inactive" },
+    });
+
+    await expect
+      .element(
+        page.getByText(
+          "Sua sessão terminou depois de 30 minutos sem uso. Entre de novo para continuar.",
+        ),
+      )
+      .toBeVisible();
+    expect(addressOf(router)).toBe(
+      "/entrar?destino=/app/produtos&sessao=inativa",
+    );
+  });
+
   // The account lacks the profile in use, as when the profile kept in the
   // tab was changed by hand: the session ends, here and in the provider.
   it("ends a session whose account lacks the profile", async () => {
@@ -282,6 +301,34 @@ describe("leaving", () => {
 
     await vi.waitFor(() => {
       expect(addressOf(router)).toBe("/");
+    });
+  });
+
+  // The end for lack of use passes through the provider and comes back to
+  // the screen that was open, once the person enters again.
+  it("tells why after the end for lack of use", async () => {
+    const { router } = await open("/sair/retorno?state=abc", {
+      signOutResult: {
+        reason: "inactive",
+        returnPath: "/app/clientes?pagina=2",
+      },
+    });
+
+    await expect
+      .element(page.getByText(/terminou depois de 30 minutos sem uso/))
+      .toBeVisible();
+    expect(addressOf(router)).toBe(
+      "/entrar?destino=/app/clientes?pagina=2&sessao=inativa",
+    );
+  });
+
+  it("returns only to the internal area after the end for lack of use", async () => {
+    const { router } = await open("/sair/retorno?state=abc", {
+      signOutResult: { reason: "inactive", returnPath: "https://example.com" },
+    });
+
+    await vi.waitFor(() => {
+      expect(addressOf(router)).toBe("/entrar?destino=/app&sessao=inativa");
     });
   });
 

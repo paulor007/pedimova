@@ -174,6 +174,18 @@ async function keycloakAnswers(): Promise<boolean> {
   }
 }
 
+/**
+ * A token whose signature does not match, refused as invalid: 401, as a
+ * problem, with the Bearer challenge (ADR 0014).
+ */
+async function refusedAsInvalid(token: string) {
+  const answer = await callApi("GET", "/products", token);
+  assert.equal(answer.status, 401);
+  assert.match(answer.type, /application\/problem\+json/);
+  assert.match(answer.challenge ?? "", /^Bearer/);
+  assert.equal(answer.body?.status, 401);
+}
+
 async function until(check: () => Promise<boolean>, seconds: number) {
   const deadline = Date.now() + seconds * 1000;
   while (Date.now() < deadline) {
@@ -636,9 +648,12 @@ describe("O Keycloak", () => {
   it(
     "fora do ar não deixa entrar por outro caminho",
     { skip: CONTAINER ? false : "needs E2E_KEYCLOAK_CONTAINER" },
-    async () => {
+    async (t) => {
       const browser = await chromium.launch();
       const { access_token } = await tokensOf("Administrador");
+      const forged = access_token.slice(0, -4) + "AAAA";
+      // The baseline: with the keys at hand, the changed signature is seen.
+      await refusedAsInvalid(forged);
       try {
         const page = await browser.newPage();
         await signIn(page, "Administrador");
@@ -658,16 +673,35 @@ describe("O Keycloak", () => {
 
         // The API keeps refusing what it refused: no token, no entry.
         assert.equal((await callApi("GET", "/products")).status, 401);
-        const forged = access_token.slice(0, -4) + "AAAA";
-        assert.equal((await callApi("GET", "/products", forged)).status, 401);
+        // The API keeps the keys for 5 minutes from when it read them (ADR
+        // 0014), and this test cannot tell when that was. While it has them,
+        // the changed signature is seen: 401. Once they expire, no token can
+        // be checked, and the answer is 503. Both refuse the token; any other
+        // answer would be a way in.
+        const unchecked = await callApi("GET", "/products", forged);
+        if (unchecked.status === 401) {
+          t.diagnostic("Keycloak parado, chaves ainda guardadas pela API: 401");
+          assert.match(unchecked.challenge ?? "", /^Bearer/);
+        } else {
+          assert.equal(unchecked.status, 503, "only 401 or 503 refuse it");
+          t.diagnostic("Keycloak parado, chaves vencidas na API: 503");
+        }
+        assert.match(unchecked.type, /application\/problem\+json/);
+        assert.equal(unchecked.body?.status, unchecked.status);
       } finally {
         await browser.close();
         await docker("docker", ["start", CONTAINER as string]);
         await until(keycloakAnswers, 120);
       }
 
-      // Back up, the accounts enter again.
-      assert.ok((await tokensOf("Administrador")).access_token);
+      // Back up, the accounts enter again, and the API checks the tokens
+      // again without a restart.
+      const again = await tokensOf("Administrador");
+      assert.equal(
+        (await callApi("GET", "/products", again.access_token)).status,
+        200,
+      );
+      await refusedAsInvalid(forged);
     },
   );
 });

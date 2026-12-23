@@ -96,6 +96,10 @@ export function fakeAuthClient(options: FakeAuthOptions = {}): FakeAuthClient {
       this.endSession("expired");
     },
 
+    async endInactiveSession() {
+      this.endSession("inactive");
+    },
+
     endSession(end) {
       session = null;
       for (const listener of listeners) {

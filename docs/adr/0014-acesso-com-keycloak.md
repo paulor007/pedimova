@@ -2,6 +2,7 @@
 
 - Situação: Aceita
 - Data: 2026-12-16
+- Complementado pelo registro [0015](0015-fim-da-sessao-por-inatividade.md), que encerra a sessão por inatividade e muda a renovação dos tokens.
 
 ## Contexto
 

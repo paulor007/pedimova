@@ -99,6 +99,10 @@ async function requireSession(request: Request): Promise<Session> {
     params.set("sessao", "expirada");
   }
 
+  if (check?.status === "inactive") {
+    params.set("sessao", "inativa");
+  }
+
   throw redirect(`/entrar?${params}`);
 }
 
@@ -166,6 +170,11 @@ function noticeOf(params: URLSearchParams): AccessNotice | null {
       return {
         tone: "info",
         text: "A sessão foi encerrada em outra aba. Entre de novo para continuar.",
+      };
+    case "inativa":
+      return {
+        tone: "info",
+        text: "Sua sessão terminou depois de 30 minutos sem uso. Entre de novo para continuar.",
       };
     default:
       return null;
@@ -266,7 +275,17 @@ export async function signOutAction() {
 export async function signOutReturnLoader({ request }: LoaderFunctionArgs) {
   const state = await auth().completeSignOut(request.url);
 
-  return redirect(
-    state.reason === "denied" ? deniedAddress(state.profile) : "/",
-  );
+  switch (state.reason) {
+    case "denied":
+      return redirect(deniedAddress(state.profile));
+    case "inactive": {
+      const params = new URLSearchParams({
+        [RETURN_PARAM]: safeReturnPath(state.returnPath),
+        sessao: "inativa",
+      });
+      return redirect(`/entrar?${params}`);
+    }
+    default:
+      return redirect("/");
+  }
 }

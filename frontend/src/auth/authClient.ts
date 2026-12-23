@@ -10,7 +10,9 @@ export type SignInState = Readonly<{
 
 /** Why the session ends, for the page that follows. */
 export type SignOutState = Readonly<
-  { reason: "signed-out" } | { reason: "denied"; profile: UserProfile | null }
+  | { reason: "signed-out" }
+  | { reason: "denied"; profile: UserProfile | null }
+  | { reason: "inactive"; returnPath: string }
 >;
 
 export type SignInResult = Readonly<{
@@ -19,7 +21,7 @@ export type SignInResult = Readonly<{
 }>;
 
 /** Why the session of this tab ended while it was open. */
-export type SessionEnd = "expired" | "signed-out-elsewhere";
+export type SessionEnd = "expired" | "signed-out-elsewhere" | "inactive";
 
 /**
  * The identity provider failed to answer: it is down, or the network is.
@@ -65,6 +67,13 @@ export interface AuthClient {
 
   /** An API refused the token: the session is over. */
   reportSessionEnded(): void;
+
+  /**
+   * 30 minutes without interaction: ends the session of this tab and, from
+   * one tab only, the session of the identity provider. The address is the
+   * one to open after entering again.
+   */
+  endInactiveSession(returnPath: string): Promise<void>;
 
   /** Calls the listener when the session of this tab ends while open. */
   onSessionEnded(listener: (end: SessionEnd) => void): () => void;

@@ -2,41 +2,26 @@
 
 O que ainda falta no acesso descrito no registro [0014](adr/0014-acesso-com-keycloak.md): o risco de cada item, a proposta de correção e a atividade em que ela entra.
 
-Situação em 20/12/2026: nada desta página foi implementado. Nenhum item impede o uso local da plataforma. A proposta é resolver os itens N0 a N3, ou aceitá-los por decisão registrada, antes de qualquer ambiente acessível por outras pessoas.
+O item N0 foi resolvido pela AS.2, descrita no registro [0015](adr/0015-fim-da-sessao-por-inatividade.md). Os itens N1 a N5 continuam sem implementação. Nenhum deles impede o uso local da plataforma. A proposta é resolver os itens N1 a N3, ou aceitá-los por decisão registrada, antes de qualquer ambiente acessível por outras pessoas.
 
 | Item | Pendência                                                                       | Atividade                |
 | ---- | ------------------------------------------------------------------------------- | ------------------------ |
-| N0   | A sessão não termina por falta de interação da pessoa                           | AS.2                     |
+| N0   | A sessão não terminava por falta de interação da pessoa                         | AS.2 (resolvido)         |
 | N1   | Um token copiado antes da saída continua aceito até o fim da validade           | E2.2 (proposta)          |
 | N2   | A tolerância de relógio da API é o padrão de 60 segundos, sem decisão própria   | E2.2 (proposta)          |
 | N3   | O cliente `admin-cli` do realm aceita usuário e senha fora da página de entrada | E2.5 (proposta)          |
 | N4   | O serviço de cadastros escuta em todas as interfaces de rede                    | E1.8 (proposta)          |
 | N5   | O banco local de desenvolvimento tem um cadastro com aparência de dados reais   | Antes da E1.9 (proposta) |
 
-A AS.2 é a etapa do acesso seguro já definida para o N0. Para os demais itens, a atividade é uma proposta, a confirmar quando a etapa for autorizada.
+Para os itens N1 a N5, a atividade é uma proposta, a confirmar quando a etapa for autorizada.
 
-## N0 — Expiração por inatividade (AS.2)
+## N0 — Expiração por inatividade (AS.2, resolvido)
 
 **Requisito aprovado:** encerrar a sessão depois de 30 minutos sem interação da pessoa.
 
-**Como funciona hoje:**
+**Como era:** o Keycloak contava como uso cada renovação de token, e cada aba aberta renovava o seu sozinha. Com uma aba aberta, a sessão durava até o limite de 10 horas.
 
-- O realm tem o limite de 30 minutos sem uso (`ssoSessionIdleTimeout`), mas o Keycloak conta como uso qualquer renovação de token. Cada aba aberta renova o seu token sozinha, 30 segundos antes do vencimento, e por isso o limite não é atingido enquanto houver uma aba aberta.
-- Quando uma renovação falha, ou a API responde 401, a aba encerra só a própria sessão. A sessão do Keycloak e as outras abas não são avisadas.
-- Se a sessão do Keycloak continuar aberta, uma aba nova do mesmo navegador entra sem pedir a senha, mesmo depois de "Sua sessão expirou. Entre de novo.".
-- A saída é a única ação avisada às outras abas. Se o Keycloak não responder nessa hora, a sessão dele continua aberta até os seus próprios limites.
-
-**Risco:** um computador desbloqueado e esquecido com a plataforma aberta mantém a sessão por até 10 horas, o limite total.
-
-**O que a AS.2 precisa entregar:**
-
-1. **Medir a interação da pessoa.** Ponteiro, teclado, toque e a volta do foco para a aba contam; a renovação automática e as chamadas feitas sem a pessoa, não.
-2. **Renovar só com uso recente.** Sem interação há 30 minutos, a aba não renova o token.
-3. **Encerrar de verdade.** O fim por inatividade encerra a sessão das telas e a do Keycloak, para que recarregar ou abrir outra aba peça a senha. Falta decidir o que fazer quando o Keycloak não responde nessa hora.
-4. **Manter as abas em acordo.** A interação em uma aba vale para todas, e o fim por inatividade em uma encerra as demais, pelo mesmo canal que hoje avisa a saída.
-5. **Avisar antes.** Pouco antes do limite, um aviso acessível permite continuar.
-6. **Alinhar o realm.** O limite do Keycloak fica como segunda barreira, coerente com o das telas.
-7. **Testar.** Testes com relógio simulado e um teste de ponta a ponta com um limite curto, incluindo duas abas.
+**Como ficou:** a interação da pessoa é contada em conjunto por todas as abas do navegador. Aos 28 minutos sem interação, um aviso permite continuar; aos 30, a sessão termina nas telas e no Keycloak, e as telas param de renovar o token. Recarregar a página ou abrir outra aba depois do limite não restaura a sessão. O limite do Keycloak continua como segunda barreira. As regras, os limites e as alternativas descartadas estão no registro [0015](adr/0015-fim-da-sessao-por-inatividade.md).
 
 ## N1 — Token copiado antes da saída
 

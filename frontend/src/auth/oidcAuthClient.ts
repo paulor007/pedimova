@@ -1,4 +1,5 @@
 import {
+  ErrorTimeout,
   InMemoryWebStorage,
   UserManager,
   WebStorageStateStore,
@@ -19,6 +20,7 @@ import {
   SILENT_RETURN_PATH,
   type AuthConfig,
 } from "./authConfig";
+import type { InactivityTracker } from "./inactivity";
 import {
   checkSession,
   clearChosenProfile,
@@ -40,6 +42,9 @@ import {
  *   the storage of this tab only until the return.
  * - Choosing the profile only says which login page to show and which
  *   profile to enter with; the profiles come from the token.
+ * - After 30 minutes without interaction of the person, counted by the
+ *   tracker of inactivity, the tokens are no longer renewed and the session
+ *   ends, here and in the identity provider (ADR 0015).
  */
 
 /** Seconds before its expiry when an access token is renewed before a call. */
@@ -51,8 +56,15 @@ const PROVIDER_TIMEOUT_MS = 5_000;
 /** Tabs of this browser tell each other that the session ended. */
 const CHANNEL_NAME = "pedimova:sessao";
 const SIGNED_OUT = "signed-out";
+const INACTIVE = "inactive";
 
-export function oidcAuthClient(config: AuthConfig): AuthClient {
+/** Held by the one tab that ends the session in the identity provider. */
+const END_LOCK = "pedimova:fim-da-sessao";
+
+export function oidcAuthClient(
+  config: AuthConfig,
+  activity: InactivityTracker,
+): AuthClient {
   const manager = new UserManager({
     authority: config.authority,
     client_id: config.clientId,
@@ -66,8 +78,9 @@ export function oidcAuthClient(config: AuthConfig): AuthClient {
       store: window.sessionStorage,
       prefix: "pedimova.oidc.",
     }),
-    // Renewed in the background 30 s before it expires.
-    automaticSilentRenew: true,
+    // Renewed below, 30 s before it expires, only while the person uses
+    // the platform: the renewal of the library knows nothing of that.
+    automaticSilentRenew: false,
     accessTokenExpiringNotificationTimeInSeconds: 30,
     monitorSession: false,
     loadUserInfo: false,
@@ -86,24 +99,45 @@ export function oidcAuthClient(config: AuthConfig): AuthClient {
   let hadSession = false;
   let restored: Promise<void> | null = null;
   let renewing: Promise<User | null> | null = null;
+  // Whether the last renewal failed only for lack of a timely answer.
+  let renewalTimedOut = false;
   let signingOut: Promise<void> | null = null;
+  // A reload or a new tab after the limit: the session that the identity
+  // provider may still keep is not restored.
+  let blockedByInactivity = false;
+
+  function tell(end: SessionEnd) {
+    for (const listener of listeners) {
+      listener(end);
+    }
+  }
 
   async function endHere(end: SessionEnd) {
     await manager.removeUser();
     if (hadSession) {
       hadSession = false;
-      for (const listener of listeners) {
-        listener(end);
-      }
+      tell(end);
     }
   }
 
-  manager.events.addSilentRenewError(() => {
-    void endHere("expired");
+  manager.events.addAccessTokenExpiring(() => {
+    void renew().then((user) => {
+      // Refused, or the provider unreachable: the session ends now, as the
+      // renewal of the library did (ADR 0014). A late answer is tried again
+      // at the next call or when the token expires.
+      if (user === null && !renewalTimedOut && !activity.isOver()) {
+        void endHere("expired");
+      }
+    });
   });
   manager.events.addAccessTokenExpired(() => {
+    // Past the limit, the end for inactivity takes care of the session.
+    if (activity.isOver()) {
+      return;
+    }
     void renew().then((user) => {
-      if (user === null) {
+      // Checked again: the limit may pass while the renewal waits.
+      if (user === null && !activity.isOver()) {
         void endHere("expired");
       }
     });
@@ -112,13 +146,34 @@ export function oidcAuthClient(config: AuthConfig): AuthClient {
     if (event.data === SIGNED_OUT) {
       void endHere("signed-out-elsewhere");
     }
+    if (event.data === INACTIVE) {
+      void endHere("inactive");
+    }
   });
 
   // One renewal at a time: the realm accepts each refresh token only once.
+  // None after 30 minutes without interaction: the session is over.
   function renew(): Promise<User | null> {
+    if (activity.isOver()) {
+      return Promise.resolve(null);
+    }
     renewing ??= manager
       .signinSilent()
-      .catch(() => null)
+      .then(async (user) => {
+        // Arrived after the session of this tab ended: dropped. Kept, it
+        // would open the area again, with the account of before, as soon as
+        // another tab signs in. Until then, the end itself removes the
+        // tokens, after reading the ID token.
+        if (!hadSession) {
+          await manager.removeUser();
+          return null;
+        }
+        return user;
+      })
+      .catch((error: unknown) => {
+        renewalTimedOut = error instanceof ErrorTimeout;
+        return null;
+      })
       .finally(() => {
         renewing = null;
       });
@@ -143,22 +198,49 @@ export function oidcAuthClient(config: AuthConfig): AuthClient {
   // does not hold the page for the time limit of the hidden frame.
   async function user(): Promise<User | null> {
     restored ??= (async () => {
-      if ((await manager.getUser()) === null && (await providerAnswers())) {
-        await manager.signinSilent().catch(() => null);
+      if ((await manager.getUser()) !== null) {
+        return;
+      }
+      if (activity.isOver()) {
+        blockedByInactivity = true;
+        return;
+      }
+      // Checked again: the limit may pass while the provider answers, and
+      // asking for the session would renew it there.
+      if ((await providerAnswers()) && !activity.isOver()) {
+        const restoredUser = await manager.signinSilent().catch(() => null);
+        // Opening or reloading a page is an interaction of the person.
+        if (restoredUser !== null) {
+          activity.stay();
+        }
+      }
+      // The limit passed during a wait: what arrived is dropped.
+      if (activity.isOver()) {
+        blockedByInactivity = true;
+        await manager.removeUser();
       }
     })();
     await restored;
     return manager.getUser();
   }
 
-  return {
+  const client: AuthClient = {
     async currentSession({ restore = true } = {}) {
       let current = restore ? await user() : await manager.getUser();
       if (current === null) {
-        return null;
+        return blockedByInactivity ? { status: "inactive" } : null;
+      }
+      if (activity.isOver()) {
+        // The end for inactivity is on its way; nothing opens meanwhile.
+        return { status: "inactive" };
       }
       if (current.expired) {
         current = await renew();
+        // The limit may pass while the renewal waits: nothing opens, and
+        // the end for inactivity takes care of the session.
+        if (activity.isOver()) {
+          return { status: "inactive" };
+        }
         if (current === null) {
           hadSession = false;
           await manager.removeUser();
@@ -201,7 +283,9 @@ export function oidcAuthClient(config: AuthConfig): AuthClient {
         writeChosenProfile(chosen);
       }
       restored = Promise.resolve();
+      blockedByInactivity = false;
       hadSession = true;
+      activity.restart();
 
       return {
         check: checkSession(signedIn.profile, chosen),
@@ -217,13 +301,20 @@ export function oidcAuthClient(config: AuthConfig): AuthClient {
         const current = await manager.getUser();
         hadSession = false;
         clearChosenProfile();
-        channel?.postMessage(SIGNED_OUT);
+        channel?.postMessage(
+          state.reason === "inactive" ? INACTIVE : SIGNED_OUT,
+        );
 
         if (!(await providerAnswers())) {
           await manager.removeUser();
           throw new AuthUnavailableError(
             "The identity provider does not answer",
           );
+        }
+        // Kept after an end for lack of use: should the provider miss the
+        // end, a reload still does not restore its session.
+        if (state.reason !== "inactive") {
+          activity.forget();
         }
         await manager.signoutRedirect({
           id_token_hint: current?.id_token,
@@ -256,11 +347,38 @@ export function oidcAuthClient(config: AuthConfig): AuthClient {
       if ((current.expires_in ?? 0) <= RENEW_MARGIN_SECONDS) {
         current = await renew();
       }
+      // Checked after every wait: past the limit, no call of the screens
+      // carries the session, not even with a token that is still valid.
+      if (activity.isOver()) {
+        return null;
+      }
       return current?.access_token ?? null;
     },
 
     reportSessionEnded() {
+      // Past the limit, the end for inactivity takes care of the session:
+      // it removes the tokens after reading the ID token that spares the
+      // confirmation page of the provider.
+      if (activity.isOver()) {
+        return;
+      }
       void endHere("expired");
+    },
+
+    async endInactiveSession(returnPath) {
+      if (!hadSession) {
+        return;
+      }
+      try {
+        if (!(await endInProvider({ reason: "inactive", returnPath }))) {
+          // Another tab ends the session in the provider.
+          await endHere("inactive");
+        }
+      } catch {
+        // The provider does not answer: its session ends at its own limit,
+        // and this browser does not restore it after a reload.
+        tell("inactive");
+      }
     },
 
     onSessionEnded(listener) {
@@ -270,9 +388,43 @@ export function oidcAuthClient(config: AuthConfig): AuthClient {
       };
     },
   };
+
+  /** Whether this tab was the one that ended the session in the provider. */
+  function endInProvider(state: SignOutState): Promise<boolean> {
+    if (!("locks" in navigator)) {
+      return client.signOut(state).then(() => true);
+    }
+    // Held while the page leaves for the identity provider: a tab that
+    // comes a moment later finds it taken and ends only its own session.
+    return navigator.locks.request(
+      END_LOCK,
+      { ifAvailable: true },
+      async (lock) => {
+        if (lock === null) {
+          return false;
+        }
+        await client.signOut(state);
+        return true;
+      },
+    );
+  }
+
+  return client;
 }
 
 function signOutStateOf(value: unknown): SignOutState {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "reason" in value &&
+    value.reason === "inactive"
+  ) {
+    const returnPath = "returnPath" in value ? value.returnPath : "";
+    return {
+      reason: "inactive",
+      returnPath: typeof returnPath === "string" ? returnPath : "",
+    };
+  }
   if (
     typeof value === "object" &&
     value !== null &&
