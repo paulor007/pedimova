@@ -1,3 +1,4 @@
+import type { InitialEntry } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -127,7 +128,7 @@ function productsApi(initial: readonly Product[] = [BOTTLE, STAPLER]) {
 
 async function openProduct(
   products: ProductService,
-  path: string,
+  path: InitialEntry,
   profile: UserProfile = "ADMIN",
 ) {
   return renderScreen({
@@ -588,6 +589,45 @@ describe("the situation of a product", () => {
         /Não foi possível ativar ou desativar o produto agora\./,
       );
     expect(api.saved.get(BOTTLE_ID)?.active).toBe(true);
+  });
+});
+
+describe("leaving the form of a product", () => {
+  const LIST_SEARCH = "?situacao=ativo&pagina=2";
+  const back = () => page.getByRole("link", { name: "Voltar para produtos" });
+
+  it("goes back to the list with the filters the person had", async () => {
+    const { router } = await openProduct(productsApi().service, {
+      pathname: `/app/produtos/${BOTTLE_ID}`,
+      state: { listSearch: LIST_SEARCH },
+    });
+
+    await userEvent.click(back());
+
+    await expect
+      .element(page.getByRole("heading", { name: "Lista de produtos" }))
+      .toBeVisible();
+    expect(router.state.location.search).toBe(LIST_SEARCH);
+  });
+
+  it("keeps the way back after a new one is saved", async () => {
+    const { router } = await openProduct(productsApi().service, {
+      pathname: "/app/produtos/novo",
+      state: { listSearch: LIST_SEARCH },
+    });
+    await expect
+      .element(page.getByRole("link", { name: "Cancelar" }))
+      .toHaveAttribute("href", `/app/produtos${LIST_SEARCH}`);
+
+    await fillNewProduct();
+    await userEvent.click(save());
+
+    await expect
+      .poll(() => router.state.location.pathname)
+      .not.toMatch(/novo$/);
+    await expect
+      .element(back())
+      .toHaveAttribute("href", `/app/produtos${LIST_SEARCH}`);
   });
 });
 

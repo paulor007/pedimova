@@ -1,3 +1,4 @@
+import type { InitialEntry } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -127,7 +128,7 @@ function customersApi(initial: readonly Customer[] = [ANA]) {
 
 async function openCustomer(
   customers: CustomerService,
-  path: string,
+  path: InitialEntry,
   profile: UserProfile = "ATTENDANT",
 ) {
   return renderScreen({
@@ -538,6 +539,45 @@ describe("the situation of a customer", () => {
         .getByRole("button", { name: /^(Ativar|Desativar) cliente$/ })
         .elements(),
     ).toEqual([]);
+  });
+});
+
+describe("leaving the form of a customer", () => {
+  const LIST_SEARCH = "?situacao=ativo&pagina=2";
+  const back = () => page.getByRole("link", { name: "Voltar para clientes" });
+
+  it("goes back to the list with the filters the person had", async () => {
+    const { router } = await openCustomer(customersApi().service, {
+      pathname: `/app/clientes/${ANA_ID}`,
+      state: { listSearch: LIST_SEARCH },
+    });
+
+    await userEvent.click(back());
+
+    await expect
+      .element(page.getByRole("heading", { name: "Lista de clientes" }))
+      .toBeVisible();
+    expect(router.state.location.search).toBe(LIST_SEARCH);
+  });
+
+  it("keeps the way back after a new one is saved", async () => {
+    const { router } = await openCustomer(customersApi().service, {
+      pathname: "/app/clientes/novo",
+      state: { listSearch: LIST_SEARCH },
+    });
+    await expect
+      .element(page.getByRole("link", { name: "Cancelar" }))
+      .toHaveAttribute("href", `/app/clientes${LIST_SEARCH}`);
+
+    await fillNewCompany();
+    await userEvent.click(save());
+
+    await expect
+      .poll(() => router.state.location.pathname)
+      .not.toMatch(/novo$/);
+    await expect
+      .element(back())
+      .toHaveAttribute("href", `/app/clientes${LIST_SEARCH}`);
   });
 });
 

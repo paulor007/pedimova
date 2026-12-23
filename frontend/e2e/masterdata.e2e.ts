@@ -551,6 +551,51 @@ for (const browserName of CHOSEN) {
       await viewer.context().close();
     });
 
+    it("volta para a lista com os filtros, mesmo depois de recarregar", async () => {
+      const sku = `E2E-${tag}-4`;
+      const created = await api.post("/products", {
+        data: {
+          sku,
+          name: `Bandeja ${tag}`,
+          description: "",
+          category: "KITCHEN",
+          priceCents: 4590,
+          minimumStock: 2,
+        },
+      });
+      assert.equal(created.status(), 201);
+      const { id } = await created.json();
+      const page = await newPage();
+      await signIn(page, "Administrador");
+      const list = `${APP_URL}/app/produtos?busca=${sku}&categoria=KITCHEN&situacao=ativo`;
+
+      await page.goto(list);
+      await page
+        .getByRole("table", { name: "Produtos" })
+        .getByRole("link", { name: sku })
+        .click();
+      await page.waitForURL(new RegExp(`/app/produtos/${id}$`));
+      await page.reload();
+      await page.getByRole("link", { name: "Voltar para produtos" }).click();
+      await page.waitForURL(list);
+      await page.getByText("Mostrando 1–1 de 1 produto").waitFor();
+
+      // A new product, saved, keeps the same way back.
+      await page.getByRole("link", { name: "Novo produto" }).click();
+      await textbox(page, "SKU").fill(`E2E-${tag}-5`);
+      await textbox(page, "Nome").fill(`Bandeja grande ${tag}`);
+      await page.getByRole("combobox", { name: "Categoria" }).selectOption({
+        label: "Cozinha",
+      });
+      await textbox(page, "Preço").fill("6590");
+      await textbox(page, "Estoque mínimo").fill("1");
+      await page.getByRole("button", { name: "Salvar produto" }).click();
+      await page.waitForURL(new RegExp(`/app/produtos/${UUID}$`));
+      await page.getByRole("link", { name: "Voltar para produtos" }).click();
+      await page.waitForURL(list);
+      await page.context().close();
+    });
+
     it("diz que não carregou quando a API não responde, e tenta de novo", async () => {
       const page = await newPage();
       await signIn(page, "Administrador");

@@ -42,6 +42,7 @@ import { ListSkeleton } from "../records/ListSkeleton";
 import { SituationBadge } from "../records/SituationBadge";
 import { errorMessage } from "../records/errorMessage";
 import { useSearchBox } from "../records/useSearchBox";
+import { useListState } from "../records/listReturn";
 import { useListAddress } from "../records/useListAddress";
 import { useLoad } from "../records/useLoad";
 
@@ -193,6 +194,7 @@ export function ProductsPage() {
   const session = useSession();
   const canManage = can(session.profile, "products:manage");
   const searchRef = useRef<HTMLInputElement>(null);
+  const listState = useListState();
   const { filters, update } = useListAddress(readFilters, writeFilters);
   const searchBox = useSearchBox(filters.search, (search) =>
     update({ search }, { typing: true }),
@@ -266,7 +268,7 @@ export function ProductsPage() {
         module="products"
         action={
           canManage && (
-            <ButtonLink to="/app/produtos/novo">
+            <ButtonLink to="/app/produtos/novo" state={listState}>
               <Plus aria-hidden="true" className="size-4" />
               Novo produto
             </ButtonLink>
@@ -396,6 +398,7 @@ export function ProductsPage() {
                   rows={page.items}
                   getRowKey={(product) => product.id}
                   getRowHref={productHref}
+                  rowState={listState}
                   sort={{
                     columnId: filters.sortColumn,
                     direction: filters.direction,
@@ -409,6 +412,7 @@ export function ProductsPage() {
                   rows={page.items}
                   getRowKey={(product) => product.id}
                   getRowHref={productHref}
+                  rowState={listState}
                   renderCard={(product) => <ProductCard product={product} />}
                 />
               </div>

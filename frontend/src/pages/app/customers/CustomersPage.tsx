@@ -28,6 +28,7 @@ import { useSession } from "../../../auth/useSession";
 import { ListSkeleton } from "../records/ListSkeleton";
 import { SituationBadge } from "../records/SituationBadge";
 import { errorMessage } from "../records/errorMessage";
+import { useListState } from "../records/listReturn";
 import { useListAddress } from "../records/useListAddress";
 import { useLoad } from "../records/useLoad";
 import { useSearchBox } from "../records/useSearchBox";
@@ -155,6 +156,7 @@ export function CustomersPage() {
   const session = useSession();
   const canManage = can(session.profile, "customers:manage");
   const searchRef = useRef<HTMLInputElement>(null);
+  const listState = useListState();
   const { filters, update } = useListAddress(readFilters, writeFilters);
   const searchBox = useSearchBox(filters.search, (search) =>
     update({ search }, { typing: true }),
@@ -214,7 +216,7 @@ export function CustomersPage() {
         module="customers"
         action={
           canManage && (
-            <ButtonLink to="/app/clientes/novo">
+            <ButtonLink to="/app/clientes/novo" state={listState}>
               <Plus aria-hidden="true" className="size-4" />
               Novo cliente
             </ButtonLink>
@@ -335,6 +337,7 @@ export function CustomersPage() {
                   rows={page.items}
                   getRowKey={(customer) => customer.id}
                   getRowHref={customerHref}
+                  rowState={listState}
                   sort={{ columnId: "name", direction: filters.direction }}
                   onSortChange={handleSortChange}
                 />
@@ -345,6 +348,7 @@ export function CustomersPage() {
                   rows={page.items}
                   getRowKey={(customer) => customer.id}
                   getRowHref={customerHref}
+                  rowState={listState}
                   renderCard={(customer) => (
                     <CustomerCard customer={customer} />
                   )}

@@ -304,6 +304,28 @@ describe("the product list (T09)", () => {
   });
 });
 
+describe("the way back to the product list", () => {
+  it("goes with the product and with a new one", async () => {
+    const { router } = await showProducts(productsOver(CATALOG).service, {
+      path: "/app/produtos?situacao=ativo&ordem=price&sentido=desc",
+    });
+    const listSearch = "?situacao=ativo&ordem=price&sentido=desc";
+
+    await userEvent.click(table().getByRole("link").first());
+    await expect
+      .element(page.getByRole("heading", { name: "Um produto" }))
+      .toBeVisible();
+    expect(router.state.location.state).toEqual({ listSearch });
+
+    await router.navigate(-1);
+    await userEvent.click(page.getByRole("link", { name: "Novo produto" }));
+    await expect
+      .element(page.getByRole("heading", { name: "Novo produto" }))
+      .toBeVisible();
+    expect(router.state.location.state).toEqual({ listSearch });
+  });
+});
+
 describe("the empty product list", () => {
   it("invites who manages products to register the first one", async () => {
     await showProducts(productsOver([]).service);

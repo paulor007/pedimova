@@ -30,6 +30,8 @@ type DataTableProps<T> = {
   getRowKey: (row: T) => string;
   /** Address of the row's detail; the first cell becomes its link */
   getRowHref: (row: T) => string;
+  /** Kept in the history entry of the detail, such as the way back here */
+  rowState?: unknown;
   /** Keeps the scroll when the address changes inside the same page */
   preventScrollReset?: boolean;
   sort: SortState;
@@ -66,6 +68,7 @@ export function DataTable<T>({
   rows,
   getRowKey,
   getRowHref,
+  rowState,
   preventScrollReset,
   sort,
   onSortChange,
@@ -150,6 +153,7 @@ export function DataTable<T>({
                   {index === 0 ? (
                     <Link
                       to={getRowHref(row)}
+                      state={rowState}
                       preventScrollReset={preventScrollReset}
                       className="rounded-control font-medium text-fg hover:text-accent"
                     >

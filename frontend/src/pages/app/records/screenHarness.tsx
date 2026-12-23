@@ -2,6 +2,7 @@ import {
   createMemoryRouter,
   Outlet,
   RouterProvider,
+  type InitialEntry,
   type RouteObject,
 } from "react-router";
 import { render } from "vitest-browser-react";
@@ -39,7 +40,8 @@ export async function renderScreen({
   services,
   profile = "ADMIN",
 }: {
-  path: string;
+  /** The address, or an entry of the history with its state */
+  path: InitialEntry;
   routes: RouteObject[];
   services: Partial<PlatformServices>;
   profile?: UserProfile;

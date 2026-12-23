@@ -8,6 +8,8 @@ type CardListProps<T> = {
   getRowKey: (row: T) => string;
   /** Address of the row's detail; the whole card is the link */
   getRowHref: (row: T) => string;
+  /** Kept in the history entry of the detail, such as the way back here */
+  rowState?: unknown;
   /** Keeps the scroll when the address changes inside the same page */
   preventScrollReset?: boolean;
   /** The 3 or 4 main fields of one row */
@@ -20,6 +22,7 @@ export function CardList<T>({
   rows,
   getRowKey,
   getRowHref,
+  rowState,
   preventScrollReset,
   renderCard,
 }: CardListProps<T>) {
@@ -29,6 +32,7 @@ export function CardList<T>({
         <li key={getRowKey(row)}>
           <Link
             to={getRowHref(row)}
+            state={rowState}
             preventScrollReset={preventScrollReset}
             className="block rounded-card border border-line bg-surface p-4 transition-colors hover:bg-surface-raised/50"
           >
