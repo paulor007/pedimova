@@ -2,6 +2,7 @@
 
 - Situação: Aceita
 - Data: 2026-12-15
+- Complementado pelo registro [0016](0016-sair-de-um-cadastro-sem-perder-trabalho.md), que leva os filtros da lista ao registro aberto e pergunta antes de sair com alterações não salvas.
 
 ## Contexto
 
