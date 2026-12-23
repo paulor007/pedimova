@@ -1,6 +1,7 @@
 import { CircleAlert, Plus, RotateCw, SearchX, UsersRound } from "lucide-react";
 import { useRef } from "react";
 
+import { ScreenHeader } from "../../../components/app/ScreenHeader";
 import { Button } from "../../../components/ui/Button";
 import { ButtonLink } from "../../../components/ui/ButtonLink";
 import { Card } from "../../../components/ui/Card";
@@ -27,6 +28,7 @@ import { useSession } from "../../../auth/useSession";
 import { ListSkeleton } from "../records/ListSkeleton";
 import { SituationBadge } from "../records/SituationBadge";
 import { errorMessage } from "../records/errorMessage";
+import { useListState } from "../records/listReturn";
 import { useListAddress } from "../records/useListAddress";
 import { useLoad } from "../records/useLoad";
 import { useSearchBox } from "../records/useSearchBox";
@@ -154,6 +156,7 @@ export function CustomersPage() {
   const session = useSession();
   const canManage = can(session.profile, "customers:manage");
   const searchRef = useRef<HTMLInputElement>(null);
+  const listState = useListState();
   const { filters, update } = useListAddress(readFilters, writeFilters);
   const searchBox = useSearchBox(filters.search, (search) =>
     update({ search }, { typing: true }),
@@ -209,19 +212,23 @@ export function CustomersPage() {
 
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <ScreenHeader
+        module="customers"
+        action={
+          canManage && (
+            <ButtonLink to="/app/clientes/novo" state={listState}>
+              <Plus aria-hidden="true" className="size-4" />
+              Novo cliente
+            </ButtonLink>
+          )
+        }
+      >
         <p className="max-w-2xl text-fg-muted">
           Quem compra da empresa: os clientes ativos podem fazer novos pedidos.
         </p>
-        {canManage && (
-          <ButtonLink to="/app/clientes/novo">
-            <Plus aria-hidden="true" className="size-4" />
-            Novo cliente
-          </ButtonLink>
-        )}
-      </div>
+      </ScreenHeader>
 
-      <Card className="grid min-w-0 gap-5">
+      <Card highlighted className="grid min-w-0 gap-5">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-48 flex-1 lg:max-w-sm">
             <TextField
@@ -330,6 +337,7 @@ export function CustomersPage() {
                   rows={page.items}
                   getRowKey={(customer) => customer.id}
                   getRowHref={customerHref}
+                  rowState={listState}
                   sort={{ columnId: "name", direction: filters.direction }}
                   onSortChange={handleSortChange}
                 />
@@ -340,6 +348,7 @@ export function CustomersPage() {
                   rows={page.items}
                   getRowKey={(customer) => customer.id}
                   getRowHref={customerHref}
+                  rowState={listState}
                   renderCard={(customer) => (
                     <CustomerCard customer={customer} />
                   )}

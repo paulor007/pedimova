@@ -1,5 +1,5 @@
 import { Pencil, Plus, Save, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useLocation } from "react-router";
 
 import { APP_NAVIGATION } from "../components/app/appNavigation";
@@ -345,6 +345,20 @@ function InteractionSection() {
           <p className="text-sm text-fg-muted">Menus, janelas e avisos</p>
         </div>
       </div>
+
+      <Card
+        highlighted
+        className="mt-4"
+        style={
+          { "--domain": "var(--color-domain-masterdata)" } as CSSProperties
+        }
+      >
+        <p className="font-mono text-sm">Card highlighted</p>
+        <p className="text-sm text-fg-muted">
+          O cartão principal de uma tela da área interna: uma linha na cor do
+          módulo e um brilho discreto. Só um por tela.
+        </p>
+      </Card>
 
       <Card className="mt-6">
         <h3 className="text-lg font-semibold">Navegação por teclado</h3>

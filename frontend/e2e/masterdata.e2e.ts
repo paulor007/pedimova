@@ -551,6 +551,107 @@ for (const browserName of CHOSEN) {
       await viewer.context().close();
     });
 
+    it("volta para a lista com os filtros, mesmo depois de recarregar", async () => {
+      const sku = `E2E-${tag}-4`;
+      const created = await api.post("/products", {
+        data: {
+          sku,
+          name: `Bandeja ${tag}`,
+          description: "",
+          category: "KITCHEN",
+          priceCents: 4590,
+          minimumStock: 2,
+        },
+      });
+      assert.equal(created.status(), 201);
+      const { id } = await created.json();
+      const page = await newPage();
+      await signIn(page, "Administrador");
+      const list = `${APP_URL}/app/produtos?busca=${sku}&categoria=KITCHEN&situacao=ativo`;
+
+      await page.goto(list);
+      await page
+        .getByRole("table", { name: "Produtos" })
+        .getByRole("link", { name: sku })
+        .click();
+      await page.waitForURL(new RegExp(`/app/produtos/${id}$`));
+      await page.reload();
+      await page.getByRole("link", { name: "Voltar para produtos" }).click();
+      await page.waitForURL(list);
+      await page.getByText("Mostrando 1–1 de 1 produto").waitFor();
+
+      // A new product, saved, keeps the same way back.
+      await page.getByRole("link", { name: "Novo produto" }).click();
+      await textbox(page, "SKU").fill(`E2E-${tag}-5`);
+      await textbox(page, "Nome").fill(`Bandeja grande ${tag}`);
+      await page.getByRole("combobox", { name: "Categoria" }).selectOption({
+        label: "Cozinha",
+      });
+      await textbox(page, "Preço").fill("6590");
+      await textbox(page, "Estoque mínimo").fill("1");
+      await page.getByRole("button", { name: "Salvar produto" }).click();
+      await page.waitForURL(new RegExp(`/app/produtos/${UUID}$`));
+      await page.getByRole("link", { name: "Voltar para produtos" }).click();
+      await page.waitForURL(list);
+      await page.context().close();
+    });
+
+    it("pergunta antes de sair de um cadastro com alterações não salvas", async () => {
+      const name = `Copo de vidro ${tag}`;
+      const created = await api.post("/products", {
+        data: {
+          sku: `E2E-${tag}-6`,
+          name,
+          description: "",
+          category: "KITCHEN",
+          priceCents: 1290,
+          minimumStock: 0,
+        },
+      });
+      const { id } = await created.json();
+      const page = await newPage();
+      await signIn(page, "Administrador");
+      await page.goto(`${APP_URL}/app/produtos`);
+      await page.goto(`${APP_URL}/app/produtos/${id}`);
+      const question = page.getByRole("dialog", {
+        name: "Sair sem salvar as alterações?",
+      });
+      const menu = page.getByRole("navigation", { name: "Menu principal" });
+      await textbox(page, "Nome").fill(`${name} mudado`);
+
+      // By the menu: the person stays, with everything typed.
+      await menu.getByRole("link", { name: "Clientes" }).click();
+      await question.waitFor();
+      await picture(page, browserName, "sair-sem-salvar");
+      await question
+        .getByRole("button", { name: "Continuar editando" })
+        .click();
+      await question.waitFor({ state: "hidden" });
+      assert.equal(await textbox(page, "Nome").inputValue(), `${name} mudado`);
+
+      // By Sair: the session goes on until the person confirms.
+      await page.getByRole("button", { name: "Sair", exact: true }).click();
+      await question.waitFor();
+      await page.keyboard.press("Escape");
+      await question.waitFor({ state: "hidden" });
+
+      // Confirmed: the person goes where they asked, and nothing was saved.
+      await menu.getByRole("link", { name: "Clientes" }).click();
+      await question.getByRole("button", { name: "Sair sem salvar" }).click();
+      await page.waitForURL(/\/app\/clientes$/);
+      assert.equal((await readProduct(api, id)).name, name);
+
+      // By Back, from a form reached by the menu.
+      await page.getByRole("link", { name: "Novo cliente" }).click();
+      await textbox(page, "Nome").fill("Alguém");
+      await page.evaluate("history.back()");
+      await question.waitFor();
+      await page.waitForURL(/\/app\/clientes\/novo$/);
+      await question.getByRole("button", { name: "Sair sem salvar" }).click();
+      await page.waitForURL(/\/app\/clientes$/);
+      await page.context().close();
+    });
+
     it("diz que não carregou quando a API não responde, e tenta de novo", async () => {
       const page = await newPage();
       await signIn(page, "Administrador");
@@ -590,6 +691,36 @@ for (const browserName of CHOSEN) {
         }
         await page.context().close();
       }
+    });
+
+    it("cabe num celular, da lista ao cadastro, sem rolagem lateral", async () => {
+      const page = await newPage(390);
+      await signIn(page, "Administrador");
+      for (const [path, button] of [
+        ["produtos", "Salvar produto"],
+        ["clientes", "Salvar cliente"],
+      ]) {
+        await page.goto(`${APP_URL}/app/${path}`);
+        await page.getByText(/^Mostrando /).waitFor();
+        const first = page.locator(`main li a[href^="/app/${path}/"]`).first();
+        const record = await first.getAttribute("href");
+        for (const address of [
+          `/app/${path}`,
+          `/app/${path}/novo`,
+          record ?? "",
+        ]) {
+          await page.goto(`${APP_URL}${address}`);
+          await page
+            .getByText(/^Mostrando /)
+            .or(page.getByRole("button", { name: button }))
+            .waitFor();
+          const overflow = await page.evaluate<number>(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+          );
+          assert.equal(overflow, 0, `${address} rola ${overflow}px`);
+        }
+      }
+      await page.context().close();
     });
 
     it("mostra a lista em cartões num celular", async () => {

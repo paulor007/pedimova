@@ -97,17 +97,9 @@ export async function fillLogin(
   await page.waitForLoadState("domcontentloaded");
 }
 
-/**
- * Presses "Entrar como" of a profile on the access page. The card of the
- * profile rises 4 px under the mouse, in 300 ms; the pointer goes there
- * first and the press waits for the card to stop, as a person sees it
- * stopped before clicking. A press at once, at the edge of the button,
- * would be released off it.
- */
+/** Presses "Entrar como" of a profile on the access page. */
 export async function chooseProfile(page: Page, profile: Profile) {
-  const button = page.getByRole("button", { name: `Entrar como ${profile}` });
-  await button.hover();
-  await button.click();
+  await page.getByRole("button", { name: `Entrar como ${profile}` }).click();
 }
 
 /**

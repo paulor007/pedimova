@@ -1,7 +1,8 @@
-import { ArrowLeft, CircleAlert, RotateCw, Save, SearchX } from "lucide-react";
+import { CircleAlert, RotateCw, Save, SearchX } from "lucide-react";
 import type { FocusEvent, ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
+import { ScreenHeader } from "../../../components/app/ScreenHeader";
 import { ScreenMessage } from "../../../components/app/ScreenMessage";
 import { Alert } from "../../../components/ui/Alert";
 import { Button } from "../../../components/ui/Button";
@@ -35,10 +36,13 @@ import {
 } from "../../../services/customerService";
 import { useServices } from "../../../services/servicesContext";
 import { useSession } from "../../../auth/useSession";
+import { BackToList } from "../records/BackToList";
 import { errorMessage } from "../records/errorMessage";
+import { useListReturn } from "../records/listReturn";
 import { OutdatedAlert } from "../records/OutdatedAlert";
 import { SituationBadge } from "../records/SituationBadge";
 import { SituationCard } from "../records/SituationCard";
+import { UnsavedChangesDialog } from "../records/UnsavedChangesDialog";
 import { useLoad } from "../records/useLoad";
 import { useRecordEditor } from "../records/useRecordEditor";
 import {
@@ -65,20 +69,11 @@ const KIND_OPTIONS = (["PERSON", "COMPANY"] as const).map((kind) => ({
 
 const LIST_PATH = "/app/clientes";
 
-function BackToList() {
-  return (
-    <TextLink to={LIST_PATH} className="inline-flex items-center gap-1 text-sm">
-      <ArrowLeft aria-hidden="true" className="size-4" />
-      Voltar para clientes
-    </TextLink>
-  );
-}
-
 /** T08 for a new customer: only those who manage customers reach it. */
 export function NewCustomerPage() {
   return (
     <div className="grid max-w-3xl gap-6">
-      <BackToList />
+      <BackToList path={LIST_PATH}>Voltar para clientes</BackToList>
       <CustomerEditor customer={null} />
     </div>
   );
@@ -92,6 +87,7 @@ export function CustomerPage() {
   // The Atendente edits customers, but only the Administrador activates and
   // deactivates them; the heading still shows the situation to both.
   const canChangeSituation = can(session.profile, "customers:change-situation");
+  const back = useListReturn(LIST_PATH);
   const id = parseId<"Customer">(useParams().id ?? "");
   const loaded = useLoad(`customer ${id}`, (signal) =>
     id ? customers.get(id, { signal }) : Promise.resolve(null),
@@ -103,7 +99,7 @@ export function CustomerPage() {
   if (loaded.status === "error" && !kept) {
     return (
       <div className="grid max-w-3xl gap-6">
-        <BackToList />
+        <BackToList path={LIST_PATH}>Voltar para clientes</BackToList>
         <Card>
           <StateMessage
             role="alert"
@@ -127,7 +123,7 @@ export function CustomerPage() {
   if (detail === undefined) {
     return (
       <div className="grid max-w-3xl gap-6" aria-busy="true">
-        <BackToList />
+        <BackToList path={LIST_PATH}>Voltar para clientes</BackToList>
         <p aria-live="polite" className="sr-only">
           Carregando o cliente…
         </p>
@@ -148,7 +144,7 @@ export function CustomerPage() {
         icon={SearchX}
         overline="Cliente não encontrado"
         title="Não encontramos este cliente"
-        actions={<ButtonLink to={LIST_PATH}>Ver clientes</ButtonLink>}
+        actions={<ButtonLink to={back.to}>Ver clientes</ButtonLink>}
       >
         <p>O endereço pode ter sido digitado errado.</p>
       </ScreenMessage>
@@ -159,7 +155,7 @@ export function CustomerPage() {
 
   return (
     <div className="grid max-w-3xl gap-6">
-      <BackToList />
+      <BackToList path={LIST_PATH}>Voltar para clientes</BackToList>
       {loaded.status === "error" && (
         <Alert tone="danger" role="alert">
           {errorMessage(loaded.error)} A situação mostrada pode estar
@@ -218,6 +214,7 @@ function CustomerEditor({
   const { customers } = useServices();
   const toast = useToast();
   const navigate = useNavigate();
+  const back = useListReturn(LIST_PATH);
   const editor = useRecordEditor({
     record: customer,
     empty: EMPTY_CUSTOMER,
@@ -256,7 +253,10 @@ function CustomerEditor({
     if (created) {
       toast.success(`Cliente ${saved.name} cadastrado.`);
       // Back from the customer goes to the list, not to an empty form.
-      void navigate(`${LIST_PATH}/${saved.id}`, { replace: true });
+      void navigate(`${LIST_PATH}/${saved.id}`, {
+        replace: true,
+        state: back.state,
+      });
     } else {
       toast.success(`Cliente ${saved.name} salvo.`);
     }
@@ -289,13 +289,11 @@ function CustomerEditor({
 
   return (
     <>
-      <header className="grid gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-2xl font-semibold tracking-tight">
-            {editor.base ? editor.base.name : "Novo cliente"}
-          </h2>
-          {editor.base && <SituationBadge active={editor.base.active} />}
-        </div>
+      <ScreenHeader
+        module="customers"
+        title={editor.base ? editor.base.name : "Novo cliente"}
+        badge={editor.base && <SituationBadge active={editor.base.active} />}
+      >
         {editor.base && (
           <p className="text-sm text-fg-muted">
             {CUSTOMER_KIND[editor.base.kind].label} ·{" "}
@@ -305,7 +303,7 @@ function CustomerEditor({
             · atualizado em {formatDateTime(editor.base.updatedAt)}
           </p>
         )}
-      </header>
+      </ScreenHeader>
 
       {conflict && (
         <OutdatedAlert
@@ -318,7 +316,7 @@ function CustomerEditor({
         />
       )}
 
-      <Card>
+      <Card highlighted>
         <form
           noValidate
           aria-label={editor.base ? "Dados do cliente" : "Novo cliente"}
@@ -401,8 +399,8 @@ function CustomerEditor({
             />
           </div>
 
-          <fieldset className="grid gap-5">
-            <legend className="mb-1 text-sm font-semibold text-fg">
+          <fieldset className="mt-2 grid gap-5">
+            <legend className="mb-4 font-semibold text-fg">
               Endereço de entrega
             </legend>
             <div className="grid gap-5 sm:grid-cols-[10rem_1fr]">
@@ -498,7 +496,7 @@ function CustomerEditor({
               {editor.problem.kind === "missing" ? (
                 <>
                   {" "}
-                  <TextLink to={LIST_PATH}>Voltar para clientes</TextLink>
+                  <TextLink to={back.to}>Voltar para clientes</TextLink>
                 </>
               ) : (
                 " Os dados continuam no formulário."
@@ -527,7 +525,7 @@ function CustomerEditor({
                 </Button>
               )
             ) : (
-              <ButtonLink to={LIST_PATH} variant="ghost">
+              <ButtonLink to={back.to} variant="ghost">
                 Cancelar
               </ButtonLink>
             )}
@@ -536,6 +534,8 @@ function CustomerEditor({
       </Card>
 
       {situation?.(editor.dirty)}
+
+      <UnsavedChangesDialog dirty={editor.dirty} />
     </>
   );
 }
@@ -565,8 +565,8 @@ function CustomerDetails({ customer }: { customer: Customer }) {
   ];
   return (
     <>
-      <h2 className="text-2xl font-semibold tracking-tight">{customer.name}</h2>
-      <Card>
+      <ScreenHeader module="customers" title={customer.name} />
+      <Card highlighted>
         <dl className="grid gap-4 sm:grid-cols-[12rem_1fr]">
           {rows.map(([label, value]) => (
             <div key={label} className="contents">

@@ -1,3 +1,4 @@
+import type { InitialEntry } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -127,7 +128,7 @@ function productsApi(initial: readonly Product[] = [BOTTLE, STAPLER]) {
 
 async function openProduct(
   products: ProductService,
-  path: string,
+  path: InitialEntry,
   profile: UserProfile = "ADMIN",
 ) {
   return renderScreen({
@@ -187,7 +188,9 @@ describe("a new product (T10)", () => {
     await expect
       .element(page.getByRole("heading", { name: "Caneta esferográfica azul" }))
       .toBeVisible();
-    expect(router.state.location.pathname).toBe(`/app/produtos/${created?.id}`);
+    await expect
+      .poll(() => router.state.location.pathname)
+      .toBe(`/app/produtos/${created?.id}`);
     // Back goes to where the person came from, not to an empty form.
     expect(router.state.historyAction).toBe("REPLACE");
   });
@@ -588,6 +591,76 @@ describe("the situation of a product", () => {
         /Não foi possível ativar ou desativar o produto agora\./,
       );
     expect(api.saved.get(BOTTLE_ID)?.active).toBe(true);
+  });
+});
+
+describe("leaving the form of a product", () => {
+  const LIST_SEARCH = "?situacao=ativo&pagina=2";
+  const question = () =>
+    page.getByRole("dialog", { name: "Sair sem salvar as alterações?" });
+  const back = () => page.getByRole("link", { name: "Voltar para produtos" });
+
+  it("goes back to the list with the filters the person had", async () => {
+    const { router } = await openProduct(productsApi().service, {
+      pathname: `/app/produtos/${BOTTLE_ID}`,
+      state: { listSearch: LIST_SEARCH },
+    });
+
+    await userEvent.click(back());
+
+    await expect
+      .element(page.getByRole("heading", { name: "Lista de produtos" }))
+      .toBeVisible();
+    expect(router.state.location.search).toBe(LIST_SEARCH);
+  });
+
+  it("keeps the way back after a new one is saved, without a question", async () => {
+    const { router } = await openProduct(productsApi().service, {
+      pathname: "/app/produtos/novo",
+      state: { listSearch: LIST_SEARCH },
+    });
+    await expect
+      .element(page.getByRole("link", { name: "Cancelar" }))
+      .toHaveAttribute("href", `/app/produtos${LIST_SEARCH}`);
+
+    await fillNewProduct();
+    // Not even for a moment: the window would take the focus.
+    const opened = vi.spyOn(HTMLDialogElement.prototype, "showModal");
+    await userEvent.click(save());
+
+    await expect
+      .poll(() => router.state.location.pathname)
+      .not.toMatch(/novo$/);
+    await expect
+      .element(back())
+      .toHaveAttribute("href", `/app/produtos${LIST_SEARCH}`);
+    expect(opened).not.toHaveBeenCalled();
+    opened.mockRestore();
+  });
+
+  it("asks when there are changes, and not after they are discarded", async () => {
+    const { router } = await openProduct(
+      productsApi().service,
+      `/app/produtos/${BOTTLE_ID}`,
+    );
+    await expect.element(field("Nome")).toHaveValue("Garrafa térmica 1 L");
+    await userEvent.type(field("Nome"), " X");
+
+    await userEvent.click(back());
+    await expect.element(question()).toBeVisible();
+    await userEvent.click(
+      page.getByRole("button", { name: "Continuar editando" }),
+    );
+    await expect.element(field("Nome")).toHaveValue("Garrafa térmica 1 L X");
+    expect(router.state.location.pathname).toBe(`/app/produtos/${BOTTLE_ID}`);
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Descartar alterações" }),
+    );
+    await userEvent.click(back());
+    await expect
+      .element(page.getByRole("heading", { name: "Lista de produtos" }))
+      .toBeVisible();
   });
 });
 

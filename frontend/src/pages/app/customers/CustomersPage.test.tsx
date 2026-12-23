@@ -225,6 +225,28 @@ describe("the customer list (T07)", () => {
   });
 });
 
+describe("the way back to the customer list", () => {
+  it("goes with the customer and with a new one", async () => {
+    const { router } = await showCustomers(customersOver(CUSTOMERS).service, {
+      path: "/app/clientes?situacao=ativo&sentido=desc",
+    });
+    const listSearch = "?situacao=ativo&sentido=desc";
+
+    await userEvent.click(table().getByRole("link").first());
+    await expect
+      .element(page.getByRole("heading", { name: "Um cliente" }))
+      .toBeVisible();
+    expect(router.state.location.state).toEqual({ listSearch });
+
+    await router.navigate(-1);
+    await userEvent.click(page.getByRole("link", { name: "Novo cliente" }));
+    await expect
+      .element(page.getByRole("heading", { name: "Novo cliente" }))
+      .toBeVisible();
+    expect(router.state.location.state).toEqual({ listSearch });
+  });
+});
+
 describe("the customer list without customers", () => {
   it("invites who manages customers to register the first one", async () => {
     await showCustomers(customersOver([]).service);

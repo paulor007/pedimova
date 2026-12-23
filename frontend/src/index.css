@@ -64,6 +64,9 @@
   /* Functional glow: highlights the main action and live elements */
   --shadow-glow: 0 0 40px -8px
     color-mix(in oklab, var(--color-accent) 35%, transparent);
+  /* The main card of a screen, lifted from the background */
+  --shadow-depth: 0 12px 48px -16px
+    color-mix(in oklab, var(--color-accent) 22%, transparent);
   --shadow-dot: 0 0 8px currentColor;
   --text-shadow-glow: 0 0 24px
     color-mix(in oklab, var(--color-accent) 45%, transparent);

@@ -67,7 +67,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada    |
 | E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Planejada    |
 
-**Mudança de ordem:** a E2 começou antes do fim da E1. Já foram feitas a E1.1 a E1.7 e, da E2, a E2.1 (Keycloak com os quatro perfis), a E2.3 (permissões conferidas no serviço, com 401 e 403) e a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado). Seguem, nesta ordem: a E1.8 (a plataforma com um comando), a E1.9 (versão 0.1.0), a E2.2 (gateway, que depende da E1.8) e a E2.5 (versão 0.2.0). O motivo está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md).
+**Mudança de ordem:** a E2 começou antes do fim da E1. Já foram feitas a E1.1 a E1.7 e, da E2, a E2.1 (Keycloak com os quatro perfis), a E2.3 (permissões conferidas no serviço, com 401 e 403) e a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado). Seguem, nesta ordem: a E1.8 (a plataforma com um comando), a E1.9 (versão 0.1.0), a E2.2 (gateway, que depende da E1.8) e a E2.5 (versão 0.2.0). O motivo está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)).
 
 A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -150,6 +150,8 @@ Esses indicadores representam o escopo planejado e não funcionalidades já conc
 
 O projeto utiliza tokens para cores, tipografia, espaçamentos, bordas e outros elementos visuais, mantendo consistência entre os componentes.
 
+A página pública, a escolha de perfil, a página de entrada do Keycloak e a área interna usam o mesmo fundo: a grade discreta sobre o azul escuro. O Keycloak repete a grade no próprio tema, e um teste falha quando os dois lados deixam de coincidir. Dentro da área interna, cada tela usa a cor do seu módulo no ícone e na linha do cartão principal.
+
 **Acessibilidade**
 
 A implementação considera navegação por teclado, foco visível, contraste, descrições acessíveis e preferência por movimento reduzido.
@@ -177,7 +179,11 @@ Em desenvolvimento, o catálogo em `/design-system` mostra cada componente com s
 
 **Listas com estado no endereço**
 
-Busca, filtros, ordenação e página de uma lista ficam no endereço da página. O link pode ser compartilhado, a lista se mantém ao recarregar e o botão Voltar desfaz cada mudança.
+Busca, filtros, ordenação e página de uma lista ficam no endereço da página. O link pode ser compartilhado, a lista se mantém ao recarregar e o botão Voltar desfaz cada mudança. Um registro aberto a partir da lista volta a ela com os mesmos filtros.
+
+**Alterações não salvas**
+
+Sair de um cadastro com alterações não salvas, pelo menu, por um link, pelo Voltar ou pelo botão Sair, pergunta antes. O fim da sessão por inatividade não espera a resposta. As regras e os limites estão no registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md).
 
 **Testes automatizados**
 
@@ -309,9 +315,9 @@ E2E_APP_URL=http://localhost:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e:
 E2E_APP_URL=http://localhost:5173 npm run e2e:inatividade
 ```
 
-- `e2e/masterdata.e2e.ts` usa as telas de produtos e de clientes. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam.
+- `e2e/masterdata.e2e.ts` usa as telas de produtos e de clientes, do cadastro à volta para a lista com os filtros e à pergunta antes de sair sem salvar. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam.
 - `e2e/acesso.e2e.ts` prova o acesso: a página de entrada de cada perfil e a entrada nos quatro, a senha errada, o endereço direto sem sessão, a conta sem o perfil escolhido, o perfil sem permissão na tela e na API, os dados do navegador alterados, a recarga, a saída e a API com tokens reais, inválidos e de outro destino. Com `E2E_KEYCLOAK_ADMIN_PASSWORD` (a senha da conta do console do Keycloak, cujo usuário vai em `E2E_KEYCLOAK_ADMIN_USER` quando não é `admin`), prova também o bloqueio depois de senhas erradas e a sessão encerrada pelo Keycloak com as telas abertas; com `E2E_KEYCLOAK_CONTAINER` (o nome do contêiner), para e sobe o Keycloak para provar que ninguém entra sem ele. Essas três provas mudam o realm por um momento: rode-as num Keycloak descartável.
-- `e2e/inatividade.e2e.ts` prova o fim da sessão depois de 30 minutos sem interação, com o relógio do navegador adiantado pelo próprio teste: duas abas, o aviso aos 28 minutos, continuar numa aba, o fim em todas e no Keycloak, o computador que acorda além do limite, a recarga que não restaura a sessão, a chamada sem token enquanto o fim está a caminho, a tela que não abre com uma renovação terminada depois do limite, a recarga pouco antes do limite que não pede a sessão depois dele e a renovação que chega depois do fim e não reabre a conta anterior. Ele responde às chamadas da API por conta própria e precisa só das telas e do Keycloak.
+- `e2e/inatividade.e2e.ts` prova o fim da sessão depois de 30 minutos sem interação, com o relógio do navegador adiantado pelo próprio teste: duas abas, o aviso aos 28 minutos, continuar numa aba, o fim em todas e no Keycloak, o computador que acorda além do limite, a recarga que não restaura a sessão, a chamada sem token enquanto o fim está a caminho, a tela que não abre com uma renovação terminada depois do limite, a recarga pouco antes do limite que não pede a sessão depois dele, a renovação que chega depois do fim e não reabre a conta anterior e o fim que não espera por um formulário com alterações não salvas. Ele responde às chamadas da API por conta própria e precisa só das telas e do Keycloak.
 
 `E2E_AUTH_URL` indica outro Keycloak (por padrão, `http://localhost:8180/realms/pedimova`), `E2E_BROWSERS` escolhe os navegadores (por padrão, os três) e `E2E_SCREENSHOTS`, uma pasta, guarda uma captura de cada passo.
 

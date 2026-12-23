@@ -1,3 +1,4 @@
+import type { InitialEntry } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -127,7 +128,7 @@ function customersApi(initial: readonly Customer[] = [ANA]) {
 
 async function openCustomer(
   customers: CustomerService,
-  path: string,
+  path: InitialEntry,
   profile: UserProfile = "ATTENDANT",
 ) {
   return renderScreen({
@@ -199,7 +200,9 @@ describe("a new customer (T08)", () => {
     await expect
       .element(page.getByRole("heading", { name: "Papelaria Modelo Ltda" }))
       .toBeVisible();
-    expect(router.state.location.pathname).toMatch(/^\/app\/clientes\/0190/);
+    await expect
+      .poll(() => router.state.location.pathname)
+      .toMatch(/^\/app\/clientes\/0190/);
     expect(router.state.historyAction).toBe("REPLACE");
   });
 
@@ -538,6 +541,76 @@ describe("the situation of a customer", () => {
         .getByRole("button", { name: /^(Ativar|Desativar) cliente$/ })
         .elements(),
     ).toEqual([]);
+  });
+});
+
+describe("leaving the form of a customer", () => {
+  const LIST_SEARCH = "?situacao=ativo&pagina=2";
+  const question = () =>
+    page.getByRole("dialog", { name: "Sair sem salvar as alterações?" });
+  const back = () => page.getByRole("link", { name: "Voltar para clientes" });
+
+  it("goes back to the list with the filters the person had", async () => {
+    const { router } = await openCustomer(customersApi().service, {
+      pathname: `/app/clientes/${ANA_ID}`,
+      state: { listSearch: LIST_SEARCH },
+    });
+
+    await userEvent.click(back());
+
+    await expect
+      .element(page.getByRole("heading", { name: "Lista de clientes" }))
+      .toBeVisible();
+    expect(router.state.location.search).toBe(LIST_SEARCH);
+  });
+
+  it("keeps the way back after a new one is saved, without a question", async () => {
+    const { router } = await openCustomer(customersApi().service, {
+      pathname: "/app/clientes/novo",
+      state: { listSearch: LIST_SEARCH },
+    });
+    await expect
+      .element(page.getByRole("link", { name: "Cancelar" }))
+      .toHaveAttribute("href", `/app/clientes${LIST_SEARCH}`);
+
+    await fillNewCompany();
+    // Not even for a moment: the window would take the focus.
+    const opened = vi.spyOn(HTMLDialogElement.prototype, "showModal");
+    await userEvent.click(save());
+
+    await expect
+      .poll(() => router.state.location.pathname)
+      .not.toMatch(/novo$/);
+    await expect
+      .element(back())
+      .toHaveAttribute("href", `/app/clientes${LIST_SEARCH}`);
+    expect(opened).not.toHaveBeenCalled();
+    opened.mockRestore();
+  });
+
+  it("asks when there are changes, and not after they are discarded", async () => {
+    const { router } = await openCustomer(
+      customersApi().service,
+      `/app/clientes/${ANA_ID}`,
+    );
+    await expect.element(field("Nome")).toHaveValue("Ana Souza");
+    await userEvent.type(field("Nome"), " X");
+
+    await userEvent.click(back());
+    await expect.element(question()).toBeVisible();
+    await userEvent.click(
+      page.getByRole("button", { name: "Continuar editando" }),
+    );
+    await expect.element(field("Nome")).toHaveValue("Ana Souza X");
+    expect(router.state.location.pathname).toBe(`/app/clientes/${ANA_ID}`);
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Descartar alterações" }),
+    );
+    await userEvent.click(back());
+    await expect
+      .element(page.getByRole("heading", { name: "Lista de clientes" }))
+      .toBeVisible();
   });
 });
 

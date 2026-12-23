@@ -3,6 +3,7 @@
 - Situação: Aceita
 - Data: 2026-12-22
 - Complementa o registro [0014](0014-acesso-com-keycloak.md), nos itens 6 e 7.
+- Complementado pelo registro [0016](0016-sair-de-um-cadastro-sem-perder-trabalho.md): o fim da sessão não espera a pergunta sobre alterações não salvas.
 
 ## Contexto
 

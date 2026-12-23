@@ -57,6 +57,10 @@ function warningOf(page: Page) {
   return page.getByRole("dialog", { name: WARNING });
 }
 
+function questionOf(page: Page) {
+  return page.getByRole("dialog", { name: "Sair sem salvar as alterações?" });
+}
+
 /**
  * The calls of the page, and of its hidden frames, that ask the Keycloak
  * for tokens: a renewal, or a session restored after a reload.
@@ -317,6 +321,66 @@ for (const browserName of CHOSEN) {
         await page.getByText(ENDED).waitFor();
 
         assert.deepEqual(calls, []);
+        assert.equal(await providerSession(context), "ended");
+      } finally {
+        await context.close();
+      }
+    });
+
+    // One tab ends the session in the Keycloak and the other only its own,
+    // each by its own way out: neither may stop to ask about the form.
+    it("termina mesmo com alterações não salvas, com a pergunta aberta ou não", async () => {
+      const context = await newContext();
+      try {
+        const asking = await context.newPage();
+        await signIn(asking, "Administrador");
+        const typing = await context.newPage();
+        for (const page of [asking, typing]) {
+          await page.goto(`${APP_URL}/app/produtos/novo`);
+          await page
+            .getByRole("textbox", { name: "Nome", exact: true })
+            .fill("Produto pela metade");
+        }
+        await asking
+          .getByRole("navigation", { name: "Menu principal" })
+          .getByRole("link", { name: "Clientes" })
+          .click();
+        await questionOf(asking).waitFor();
+
+        await context.clock.fastForward("30:01");
+
+        for (const page of [asking, typing]) {
+          await page.waitForURL(/\/entrar\?.*sessao=inativa/);
+          await page.getByText(ENDED).waitFor();
+          assert.equal(await questionOf(page).count(), 0);
+          assert.equal(await page.getByRole("textbox").count(), 0);
+          assert.equal(
+            new URL(page.url()).searchParams.get("destino"),
+            "/app/produtos/novo",
+          );
+        }
+        assert.equal(await providerSession(context), "ended");
+      } finally {
+        await context.close();
+      }
+    });
+
+    it("sai na hora pelo aviso, mesmo com alterações não salvas", async () => {
+      const context = await newContext();
+      try {
+        const page = await context.newPage();
+        await signIn(page, "Administrador");
+        await page.goto(`${APP_URL}/app/produtos/novo`);
+        await page
+          .getByRole("textbox", { name: "Nome", exact: true })
+          .fill("Produto pela metade");
+
+        await context.clock.fastForward("28:30");
+        await warningOf(page)
+          .getByRole("button", { name: "Sair agora" })
+          .click();
+
+        await page.waitForURL(`${APP_URL}/`);
         assert.equal(await providerSession(context), "ended");
       } finally {
         await context.close();

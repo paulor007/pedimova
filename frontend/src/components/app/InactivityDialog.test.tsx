@@ -5,6 +5,7 @@ import { render } from "vitest-browser-react";
 
 import type { InactivityState, InactivityTracker } from "../../auth/inactivity";
 import { InactivityContext } from "../../auth/inactivityContext";
+import { SESSION_END } from "../../auth/sessionEnd";
 import { InactivityDialog } from "./InactivityDialog";
 
 /** A count of inactivity whose state the test sets, as the clock would. */
@@ -46,13 +47,21 @@ async function showDialog(initial: InactivityState) {
     { path: "/sair", action: signOut },
   ]);
 
+  // The state each navigation carried, as the screens would see it.
+  const leavings: unknown[] = [];
+  router.subscribe(({ navigation }) => {
+    if (navigation.location) {
+      leavings.push(navigation.location.state);
+    }
+  });
+
   await render(
     <InactivityContext value={fake.tracker}>
       <RouterProvider router={router} />
     </InactivityContext>,
   );
 
-  return { ...fake, signOut, dialog: page.getByRole("dialog") };
+  return { ...fake, signOut, leavings, dialog: page.getByRole("dialog") };
 }
 
 /** The state two minutes before the end, or the seconds given. */
@@ -113,13 +122,15 @@ describe("the warning before the end for lack of use", () => {
   });
 
   it("leaves through the same action as the Sair button", async () => {
-    const { tracker, signOut } = await showDialog(warning());
+    const { tracker, signOut, leavings } = await showDialog(warning());
 
     await page.getByRole("button", { name: "Sair agora" }).click();
 
     await vi.waitFor(() => {
       expect(signOut).toHaveBeenCalledOnce();
     });
+    // The time is up: no screen may ask something first.
+    expect(leavings).toContainEqual(SESSION_END);
     expect(tracker.stay).not.toHaveBeenCalled();
   });
 

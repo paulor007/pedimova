@@ -1,7 +1,8 @@
-import { ArrowLeft, CircleAlert, RotateCw, Save, SearchX } from "lucide-react";
+import { CircleAlert, RotateCw, Save, SearchX } from "lucide-react";
 import type { FocusEvent, ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 
+import { ScreenHeader } from "../../../components/app/ScreenHeader";
 import { ScreenMessage } from "../../../components/app/ScreenMessage";
 import { Alert } from "../../../components/ui/Alert";
 import { Button } from "../../../components/ui/Button";
@@ -28,10 +29,13 @@ import { formatCents } from "../../../lib/money";
 import { PRODUCT_FIELD_RULES } from "../../../services/productService";
 import { useServices } from "../../../services/servicesContext";
 import { useSession } from "../../../auth/useSession";
+import { BackToList } from "../records/BackToList";
 import { errorMessage } from "../records/errorMessage";
+import { useListReturn } from "../records/listReturn";
 import { OutdatedAlert } from "../records/OutdatedAlert";
 import { SituationBadge } from "../records/SituationBadge";
 import { SituationCard } from "../records/SituationCard";
+import { UnsavedChangesDialog } from "../records/UnsavedChangesDialog";
 import { useLoad } from "../records/useLoad";
 import { useRecordEditor } from "../records/useRecordEditor";
 import {
@@ -56,20 +60,11 @@ const CATEGORY_OPTIONS = PRODUCT_CATEGORIES.map((category) => ({
 
 const LIST_PATH = "/app/produtos";
 
-function BackToList() {
-  return (
-    <TextLink to={LIST_PATH} className="inline-flex items-center gap-1 text-sm">
-      <ArrowLeft aria-hidden="true" className="size-4" />
-      Voltar para produtos
-    </TextLink>
-  );
-}
-
 /** T10 for a new product: only those who manage products reach it. */
 export function NewProductPage() {
   return (
     <div className="grid max-w-3xl gap-6">
-      <BackToList />
+      <BackToList path={LIST_PATH}>Voltar para produtos</BackToList>
       <ProductEditor product={null} />
     </div>
   );
@@ -80,6 +75,7 @@ export function ProductPage() {
   const { products } = useServices();
   const session = useSession();
   const canManage = can(session.profile, "products:manage");
+  const back = useListReturn(LIST_PATH);
   const id = parseId<"Product">(useParams().id ?? "");
   const loaded = useLoad(`product ${id}`, (signal) =>
     id ? products.get(id, { signal }) : Promise.resolve(null),
@@ -91,7 +87,7 @@ export function ProductPage() {
   if (loaded.status === "error" && !kept) {
     return (
       <div className="grid max-w-3xl gap-6">
-        <BackToList />
+        <BackToList path={LIST_PATH}>Voltar para produtos</BackToList>
         <Card>
           <StateMessage
             role="alert"
@@ -115,7 +111,7 @@ export function ProductPage() {
   if (product === undefined) {
     return (
       <div className="grid max-w-3xl gap-6" aria-busy="true">
-        <BackToList />
+        <BackToList path={LIST_PATH}>Voltar para produtos</BackToList>
         <p aria-live="polite" className="sr-only">
           Carregando o produto…
         </p>
@@ -135,7 +131,7 @@ export function ProductPage() {
         icon={SearchX}
         overline="Produto não encontrado"
         title="Não encontramos este produto"
-        actions={<ButtonLink to={LIST_PATH}>Ver produtos</ButtonLink>}
+        actions={<ButtonLink to={back.to}>Ver produtos</ButtonLink>}
       >
         <p>O endereço pode ter sido digitado errado.</p>
       </ScreenMessage>
@@ -144,7 +140,7 @@ export function ProductPage() {
 
   return (
     <div className="grid max-w-3xl gap-6">
-      <BackToList />
+      <BackToList path={LIST_PATH}>Voltar para produtos</BackToList>
       {loaded.status === "error" && (
         <Alert tone="danger" role="alert">
           {errorMessage(loaded.error)} A situação mostrada pode estar
@@ -194,6 +190,7 @@ function ProductEditor({ product, onOutdated, situation }: ProductEditorProps) {
   const { products } = useServices();
   const toast = useToast();
   const navigate = useNavigate();
+  const back = useListReturn(LIST_PATH);
   const editor = useRecordEditor({
     record: product,
     empty: EMPTY_PRODUCT,
@@ -230,7 +227,10 @@ function ProductEditor({ product, onOutdated, situation }: ProductEditorProps) {
     if (created) {
       toast.success(`Produto ${saved.sku} cadastrado.`);
       // Back from the product goes to the list, not to an empty form.
-      void navigate(`${LIST_PATH}/${saved.id}`, { replace: true });
+      void navigate(`${LIST_PATH}/${saved.id}`, {
+        replace: true,
+        state: back.state,
+      });
     } else {
       toast.success(`Produto ${saved.sku} salvo.`);
     }
@@ -247,25 +247,22 @@ function ProductEditor({ product, onOutdated, situation }: ProductEditorProps) {
 
   return (
     <>
-      <header className="grid gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-2xl font-semibold tracking-tight">
-            {editor.base ? editor.base.name : "Novo produto"}
-          </h2>
-          {editor.base && <SituationBadge active={editor.base.active} />}
-        </div>
-        {!editor.base && (
-          <p className="text-sm text-fg-muted">
-            O produto novo começa com estoque zero.
-          </p>
-        )}
-        {editor.base && (
-          <p className="text-sm text-fg-muted">
-            <span className="font-mono">{editor.base.sku}</span> · atualizado em{" "}
-            {formatDateTime(editor.base.updatedAt)}
-          </p>
-        )}
-      </header>
+      <ScreenHeader
+        module="products"
+        title={editor.base ? editor.base.name : "Novo produto"}
+        badge={editor.base && <SituationBadge active={editor.base.active} />}
+      >
+        <p className="text-sm text-fg-muted">
+          {editor.base ? (
+            <>
+              <span className="font-mono">{editor.base.sku}</span> · atualizado
+              em {formatDateTime(editor.base.updatedAt)}
+            </>
+          ) : (
+            "O produto novo começa com estoque zero."
+          )}
+        </p>
+      </ScreenHeader>
 
       {conflict && (
         <OutdatedAlert
@@ -278,7 +275,7 @@ function ProductEditor({ product, onOutdated, situation }: ProductEditorProps) {
         />
       )}
 
-      <Card>
+      <Card highlighted>
         <form
           noValidate
           aria-label={editor.base ? "Dados do produto" : "Novo produto"}
@@ -394,7 +391,7 @@ function ProductEditor({ product, onOutdated, situation }: ProductEditorProps) {
               {editor.problem.kind === "missing" ? (
                 <>
                   {" "}
-                  <TextLink to={LIST_PATH}>Voltar para produtos</TextLink>
+                  <TextLink to={back.to}>Voltar para produtos</TextLink>
                 </>
               ) : (
                 " Os dados continuam no formulário."
@@ -423,7 +420,7 @@ function ProductEditor({ product, onOutdated, situation }: ProductEditorProps) {
                 </Button>
               )
             ) : (
-              <ButtonLink to={LIST_PATH} variant="ghost">
+              <ButtonLink to={back.to} variant="ghost">
                 Cancelar
               </ButtonLink>
             )}
@@ -432,6 +429,8 @@ function ProductEditor({ product, onOutdated, situation }: ProductEditorProps) {
       </Card>
 
       {situation?.(editor.dirty)}
+
+      <UnsavedChangesDialog dirty={editor.dirty} />
     </>
   );
 }
@@ -452,8 +451,8 @@ function ProductDetails({ product }: { product: Product }) {
   ];
   return (
     <>
-      <h2 className="text-2xl font-semibold tracking-tight">{product.name}</h2>
-      <Card>
+      <ScreenHeader module="products" title={product.name} />
+      <Card highlighted>
         <dl className="grid gap-4 sm:grid-cols-[12rem_1fr]">
           {rows.map(([label, value]) => (
             <div key={label} className="contents">

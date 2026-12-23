@@ -1,8 +1,11 @@
+import type { CSSProperties } from "react";
 import { Outlet, ScrollRestoration, useLoaderData } from "react-router";
 import { AppSidebar } from "../components/app/AppSidebar";
 import { AppTopBar } from "../components/app/AppTopBar";
 import { InactivityDialog } from "../components/app/InactivityDialog";
+import { MODULE_COLOR } from "../components/app/moduleAppearance";
 import { useAppRouteHandle } from "../components/app/appRouteHandle";
+import { GridBackground } from "../components/ui/GridBackground";
 import { SkipLink } from "../components/ui/SkipLink";
 import { pageTitle } from "../config/brand";
 import type { appLoader } from "../auth/authRoutes";
@@ -10,12 +13,23 @@ import type { appLoader } from "../auth/authRoutes";
 /** Shell of the internal area: side menu, top bar and the current screen. */
 export function AppLayout() {
   const { session } = useLoaderData<typeof appLoader>();
-  const title = useAppRouteHandle()?.title ?? "Painel";
+  const { title = "Painel", module = "dashboard" } = useAppRouteHandle() ?? {};
 
   return (
-    <div className="flex min-h-dvh">
+    <div
+      // The color of the module, for the icon and the main card of its screens.
+      style={{ "--domain": MODULE_COLOR[module] } as CSSProperties}
+      className="isolate flex min-h-dvh"
+    >
       <title>{pageTitle(title)}</title>
       <SkipLink targetId="conteudo" />
+
+      {/* Behind the content only: the menu and the top bar cover it. */}
+      <GridBackground position="fixed" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -top-40 -right-24 -z-10 size-128 max-w-full rounded-full bg-accent/7 blur-3xl"
+      />
 
       <AppSidebar profile={session.profile} />
 

@@ -12,6 +12,7 @@ import { DemoBadge } from "../components/app/DemoBadge";
 import { LogoMark } from "../components/brand/Logo";
 import { ScrollReveal } from "../components/site/ScrollReveal";
 import { ButtonLink } from "../components/ui/ButtonLink";
+import { GridBackground } from "../components/ui/GridBackground";
 import { StatusBadge } from "../components/ui/StatusBadge";
 
 import { pageTitle } from "../config/brand";
@@ -48,15 +49,7 @@ export function AccessPage() {
     <section className="relative isolate overflow-hidden">
       <title>{pageTitle("Acessar Plataforma")}</title>
 
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-section-grid opacity-50 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_0%,black,transparent)]"
-      />
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-48 left-1/4 -z-10 h-96 w-[40rem] max-w-full rounded-full bg-accent/10 blur-3xl"
-      />
+      <GridBackground position="absolute" />
 
       <div className="page-container py-12 sm:py-16 lg:py-20">
         <div className="grid gap-10 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] xl:items-center xl:gap-16">

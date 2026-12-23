@@ -8,6 +8,7 @@ import { configureAuth } from "./auth/currentAuth";
 import { inactivityTracker } from "./auth/inactivity";
 import { InactivityContext } from "./auth/inactivityContext";
 import { oidcAuthClient } from "./auth/oidcAuthClient";
+import { SESSION_END } from "./auth/sessionEnd";
 import { ToastProvider } from "./components/ui/toast/ToastProvider";
 import "./index.css";
 import { browserServices } from "./services/platformServices";
@@ -60,7 +61,10 @@ async function start() {
       sessao: NOTICE[end],
       destino: pathname + search,
     });
-    void router.navigate(`/entrar?${params}`, { replace: true });
+    void router.navigate(`/entrar?${params}`, {
+      replace: true,
+      state: SESSION_END,
+    });
   });
 
   // 30 minutes without interaction, in every tab: the session ends.
