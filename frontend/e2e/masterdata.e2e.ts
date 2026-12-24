@@ -97,6 +97,8 @@ async function picture(page: Page, browser: string, name: string) {
   await page.screenshot({
     path: `${SCREENSHOTS}/${browser}-${name}.png`,
     fullPage: true,
+    // The end of each animation, not the middle of it.
+    animations: "disabled",
   });
 }
 

@@ -97,9 +97,16 @@ export async function fillLogin(
   await page.waitForLoadState("domcontentloaded");
 }
 
-/** Presses "Entrar como" of a profile on the access page. */
+/**
+ * Presses "Entrar como" of a profile on the access page. A card takes its
+ * place when it comes into sight, 20 px above where it was: the pointer
+ * goes there first, and the press aims at the card already in place. A
+ * press aimed before that lands on the edge of the button.
+ */
 export async function chooseProfile(page: Page, profile: Profile) {
-  await page.getByRole("button", { name: `Entrar como ${profile}` }).click();
+  const button = page.getByRole("button", { name: `Entrar como ${profile}` });
+  await button.hover();
+  await button.click();
 }
 
 /**
