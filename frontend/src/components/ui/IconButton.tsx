@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "../../lib/cn";
 
-export type IconButtonTone = "default" | "danger";
+export type IconButtonTone = "default" | "quiet" | "danger";
 
 type IconButtonProps = Omit<
   ComponentProps<"button">,
@@ -17,6 +17,7 @@ type IconButtonProps = Omit<
 
 const toneClasses: Record<IconButtonTone, string> = {
   default: "text-fg hover:bg-surface-raised",
+  quiet: "text-fg-muted hover:bg-surface-raised hover:text-fg",
   danger: "text-danger hover:bg-danger/10",
 };
 
