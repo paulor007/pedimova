@@ -1,5 +1,5 @@
 import type { InitialEntry } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import type { Customer } from "../../../domain/customer";
@@ -37,6 +37,15 @@ const ANA: Customer = {
   createdAt: "2026-11-02T13:00:00Z",
   updatedAt: "2026-11-02T13:00:00Z",
   version: 2,
+};
+
+const SERRA_AZUL: Customer = {
+  ...ANA,
+  id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f0102" as CustomerId,
+  kind: "COMPANY",
+  name: "Empório Serra Azul Ltda",
+  document: "11222333000181",
+  email: "compras@serraazul.exemplo.com.br",
 };
 
 /** What the API of customers answers: no orders, which come in E4. */
@@ -541,6 +550,202 @@ describe("the situation of a customer", () => {
         .getByRole("button", { name: /^(Ativar|Desativar) cliente$/ })
         .elements(),
     ).toEqual([]);
+    await expect
+      .element(page.getByRole("button", { name: "Mais ações do cliente" }))
+      .not.toBeInTheDocument();
+  });
+});
+
+describe("the other actions of a customer", () => {
+  const more = () =>
+    page.getByRole("button", { name: "Mais ações do cliente" });
+  const action = (name: string) => page.getByRole("menuitem", { name });
+
+  /**
+   * Takes the place of the clipboard of the browser, and answers what the
+   * page copied. The real one belongs to the whole machine, and WebKit for
+   * Windows may have none.
+   */
+  function clipboard(answer: () => Promise<void> = () => Promise.resolve()) {
+    const writeText = vi.fn(answer);
+    replaceClipboard({ writeText });
+    return writeText;
+  }
+
+  function replaceClipboard(value: Partial<Clipboard> | undefined) {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value,
+    });
+  }
+
+  afterEach(() => {
+    // The one of the browser is in the prototype, and shows again.
+    Reflect.deleteProperty(navigator, "clipboard");
+  });
+
+  it("wait beside the button of the situation, which stays", async () => {
+    await openCustomer(
+      customersApi().service,
+      `/app/clientes/${ANA_ID}`,
+      "ADMIN",
+    );
+
+    await expect
+      .element(page.getByRole("button", { name: "Desativar cliente" }))
+      .toBeVisible();
+    await userEvent.click(more());
+    await expect.element(action("Copiar CPF")).toBeVisible();
+
+    expect(
+      page
+        .getByRole("menuitem")
+        .elements()
+        .map((item) => item.textContent),
+    ).toEqual(["Copiar CPF", "Copiar link do cliente"]);
+  });
+
+  it("copy the CPF as the screen writes it, changing nothing", async () => {
+    const api = customersApi();
+    const copied = clipboard();
+    await openCustomer(api.service, `/app/clientes/${ANA_ID}`, "ADMIN");
+
+    await userEvent.click(more());
+    await userEvent.click(action("Copiar CPF"));
+
+    await expect.element(page.getByText("CPF copiado.")).toBeVisible();
+    expect(copied).toHaveBeenCalledExactlyOnceWith("529.982.247-25");
+    expect(api.service.update).not.toHaveBeenCalled();
+    expect(api.service.activate).not.toHaveBeenCalled();
+    expect(api.service.deactivate).not.toHaveBeenCalled();
+  });
+
+  it("copy the CNPJ of a company, and offer no CPF", async () => {
+    const api = customersApi([SERRA_AZUL]);
+    const copied = clipboard();
+    await openCustomer(api.service, `/app/clientes/${SERRA_AZUL.id}`, "ADMIN");
+
+    await userEvent.click(more());
+    await expect.element(action("Copiar CNPJ")).toBeVisible();
+    expect(action("Copiar CPF").elements()).toHaveLength(0);
+    await userEvent.click(action("Copiar CNPJ"));
+
+    await expect.element(page.getByText("CNPJ copiado.")).toBeVisible();
+    expect(copied).toHaveBeenCalledExactlyOnceWith("11.222.333/0001-81");
+    expect(api.service.update).not.toHaveBeenCalled();
+  });
+
+  it("copy a link with nothing but the id", async () => {
+    const copied = clipboard();
+    await openCustomer(
+      customersApi().service,
+      {
+        pathname: `/app/clientes/${ANA_ID}`,
+        state: { listSearch: "?busca=ana" },
+      },
+      "ADMIN",
+    );
+
+    await userEvent.click(more());
+    await userEvent.click(action("Copiar link do cliente"));
+
+    await expect.element(page.getByText("Link copiado.")).toBeVisible();
+    expect(copied).toHaveBeenCalledExactlyOnceWith(
+      `${window.location.origin}/app/clientes/${ANA_ID}`,
+    );
+  });
+
+  it("say when the browser has no clipboard to offer", async () => {
+    // As in a page without HTTPS.
+    replaceClipboard(undefined);
+    await openCustomer(
+      customersApi().service,
+      `/app/clientes/${ANA_ID}`,
+      "ADMIN",
+    );
+
+    await userEvent.click(more());
+    await userEvent.click(action("Copiar CPF"));
+
+    await expect
+      .element(page.getByRole("alert"))
+      .toMatchTextContent(/Não foi possível copiar o CPF\./);
+    await expect
+      .element(page.getByText("CPF copiado."))
+      .not.toBeInTheDocument();
+  });
+
+  it("stay open to who has unsaved changes, with the saved values", async () => {
+    const api = customersApi();
+    const copied = clipboard();
+    await openCustomer(api.service, `/app/clientes/${ANA_ID}`, "ADMIN");
+    // The very field the menu copies: another CPF, valid and not saved.
+    await userEvent.fill(field("CPF"), "111.444.777-35");
+    await expect.element(field("CPF")).toHaveValue("111.444.777-35");
+    await expect
+      .element(page.getByRole("button", { name: "Desativar cliente" }))
+      .toBeDisabled();
+
+    await userEvent.click(more());
+    await userEvent.click(action("Copiar CPF"));
+
+    await expect.element(page.getByText("CPF copiado.")).toBeVisible();
+    expect(copied).toHaveBeenCalledExactlyOnceWith("529.982.247-25");
+    await expect.element(field("CPF")).toHaveValue("111.444.777-35");
+    expect(api.service.update).not.toHaveBeenCalled();
+  });
+
+  it("follow what was just saved, as the confirmation does", async () => {
+    const copied = clipboard();
+    await openCustomer(
+      customersApi().service,
+      `/app/clientes/${ANA_ID}`,
+      "ADMIN",
+    );
+    await userEvent.fill(field("CPF"), "111.444.777-35");
+    await userEvent.fill(field("Nome"), "Ana Souza Lima");
+    await userEvent.click(save());
+    await expect
+      .element(page.getByText("Cliente Ana Souza Lima salvo."))
+      .toBeVisible();
+
+    await userEvent.click(more());
+    await userEvent.click(action("Copiar CPF"));
+    await expect.element(page.getByText("CPF copiado.")).toBeVisible();
+    expect(copied).toHaveBeenCalledExactlyOnceWith("111.444.777-35");
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Desativar cliente" }),
+    );
+    await expect
+      .element(
+        page.getByRole("dialog", {
+          name: "Desativar o cliente Ana Souza Lima?",
+        }),
+      )
+      .toBeVisible();
+  });
+
+  it("copy, in a conflict, what the other person saved", async () => {
+    const api = customersApi();
+    const copied = clipboard();
+    await openCustomer(api.service, `/app/clientes/${ANA_ID}`, "ADMIN");
+    await userEvent.fill(field("Nome"), "Ana S. Lima");
+    api.changeBySomeoneElse(ANA_ID, {
+      document: "11144477735",
+      active: false,
+    });
+    await userEvent.click(save());
+    // The card already shows the situation the other person left.
+    await expect
+      .element(page.getByRole("button", { name: "Ativar cliente" }))
+      .toBeVisible();
+
+    await userEvent.click(more());
+    await userEvent.click(action("Copiar CPF"));
+
+    await expect.element(page.getByText("CPF copiado.")).toBeVisible();
+    expect(copied).toHaveBeenCalledExactlyOnceWith("111.444.777-35");
   });
 });
 

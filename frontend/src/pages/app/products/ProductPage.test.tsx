@@ -1,5 +1,5 @@
 import type { InitialEntry } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import type { ProductId } from "../../../domain/ids";
@@ -591,6 +591,133 @@ describe("the situation of a product", () => {
         /Não foi possível ativar ou desativar o produto agora\./,
       );
     expect(api.saved.get(BOTTLE_ID)?.active).toBe(true);
+  });
+});
+
+describe("the other actions of a product", () => {
+  const more = () =>
+    page.getByRole("button", { name: "Mais ações do produto" });
+  const action = (name: string) => page.getByRole("menuitem", { name });
+
+  /**
+   * Takes the place of the clipboard of the browser, and answers what the
+   * page copied. The real one belongs to the whole machine, and WebKit for
+   * Windows may have none.
+   */
+  function clipboard(answer: () => Promise<void> = () => Promise.resolve()) {
+    const writeText = vi.fn(answer);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    return writeText;
+  }
+
+  afterEach(() => {
+    // The one of the browser is in the prototype, and shows again.
+    Reflect.deleteProperty(navigator, "clipboard");
+  });
+
+  it("wait beside the button of the situation, which stays", async () => {
+    await openProduct(productsApi().service, `/app/produtos/${BOTTLE_ID}`);
+
+    await expect
+      .element(page.getByRole("button", { name: "Desativar produto" }))
+      .toBeVisible();
+    await userEvent.click(more());
+    await expect.element(action("Copiar SKU")).toBeVisible();
+
+    expect(
+      page
+        .getByRole("menuitem")
+        .elements()
+        .map((item) => item.textContent),
+    ).toEqual(["Copiar SKU", "Copiar link do produto"]);
+  });
+
+  it("copy the SKU as the screen writes it, changing nothing", async () => {
+    const api = productsApi();
+    const copied = clipboard();
+    await openProduct(api.service, `/app/produtos/${BOTTLE_ID}`);
+
+    await userEvent.click(more());
+    await userEvent.click(action("Copiar SKU"));
+
+    await expect.element(page.getByText("SKU copiado.")).toBeVisible();
+    expect(copied).toHaveBeenCalledExactlyOnceWith("COZ-001");
+    expect(api.service.update).not.toHaveBeenCalled();
+    expect(api.service.activate).not.toHaveBeenCalled();
+    expect(api.service.deactivate).not.toHaveBeenCalled();
+  });
+
+  it("copy a link with nothing but the id", async () => {
+    const copied = clipboard();
+    await openProduct(productsApi().service, {
+      pathname: `/app/produtos/${BOTTLE_ID}`,
+      state: { listSearch: "?busca=ana" },
+    });
+
+    await userEvent.click(more());
+    await userEvent.click(action("Copiar link do produto"));
+
+    await expect.element(page.getByText("Link copiado.")).toBeVisible();
+    expect(copied).toHaveBeenCalledExactlyOnceWith(
+      `${window.location.origin}/app/produtos/${BOTTLE_ID}`,
+    );
+  });
+
+  it("say when the browser did not let copy", async () => {
+    clipboard(() => Promise.reject(new DOMException("", "NotAllowedError")));
+    await openProduct(productsApi().service, `/app/produtos/${BOTTLE_ID}`);
+
+    await userEvent.click(more());
+    await userEvent.click(action("Copiar SKU"));
+
+    await expect
+      .element(page.getByRole("alert"))
+      .toMatchTextContent(/Não foi possível copiar o SKU\./);
+    await expect
+      .element(page.getByText("SKU copiado."))
+      .not.toBeInTheDocument();
+  });
+
+  it("stay open to who has unsaved changes, with the saved values", async () => {
+    const copied = clipboard();
+    await openProduct(productsApi().service, `/app/produtos/${BOTTLE_ID}`);
+    await userEvent.fill(field("SKU"), "COZ-999");
+    await expect
+      .element(page.getByRole("button", { name: "Desativar produto" }))
+      .toBeDisabled();
+
+    await userEvent.click(more());
+    await userEvent.click(action("Copiar SKU"));
+
+    await expect.element(page.getByText("SKU copiado.")).toBeVisible();
+    expect(copied).toHaveBeenCalledExactlyOnceWith("COZ-001");
+  });
+
+  it("follow what was just saved, as the confirmation does", async () => {
+    const copied = clipboard();
+    await openProduct(productsApi().service, `/app/produtos/${BOTTLE_ID}`);
+    await userEvent.fill(field("SKU"), "COZ-999");
+    await userEvent.click(save());
+    await expect
+      .element(page.getByText("Produto COZ-999 salvo."))
+      .toBeVisible();
+
+    await userEvent.click(more());
+    await userEvent.click(action("Copiar SKU"));
+    await expect.element(page.getByText("SKU copiado.")).toBeVisible();
+    expect(copied).toHaveBeenCalledExactlyOnceWith("COZ-999");
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Desativar produto" }),
+    );
+    await expect
+      .element(
+        page.getByRole("dialog", { name: "Desativar o produto COZ-999?" }),
+      )
+      .toBeVisible();
   });
 });
 

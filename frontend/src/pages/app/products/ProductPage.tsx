@@ -36,6 +36,7 @@ import { OutdatedAlert } from "../records/OutdatedAlert";
 import { SituationBadge } from "../records/SituationBadge";
 import { SituationCard } from "../records/SituationCard";
 import { UnsavedChangesDialog } from "../records/UnsavedChangesDialog";
+import { useCopyActions } from "../records/useCopyActions";
 import { useLoad } from "../records/useLoad";
 import { useRecordEditor } from "../records/useRecordEditor";
 import {
@@ -76,6 +77,7 @@ export function ProductPage() {
   const session = useSession();
   const canManage = can(session.profile, "products:manage");
   const back = useListReturn(LIST_PATH);
+  const copyActions = useCopyActions();
   const id = parseId<"Product">(useParams().id ?? "");
   const loaded = useLoad(`product ${id}`, (signal) =>
     id ? products.get(id, { signal }) : Promise.resolve(null),
@@ -152,11 +154,11 @@ export function ProductPage() {
           key={product.id}
           product={product}
           onOutdated={loaded.reload}
-          situation={(dirty) => (
+          situation={(stored, dirty) => (
             <SituationCard
               noun="produto"
-              name={product.sku}
-              active={product.active}
+              name={stored.sku}
+              active={stored.active}
               activeMeaning="Ativo: aparece para novos pedidos."
               inactiveMeaning="Inativo: não entra em novos pedidos. Os pedidos já feitos continuam como estão, e o produto pode ser ativado de novo."
               blockedReason={
@@ -164,6 +166,11 @@ export function ProductPage() {
                   ? "Salve ou descarte as alterações antes de mudar a situação."
                   : undefined
               }
+              moreActions={copyActions({
+                noun: "produto",
+                code: { label: "SKU", value: stored.sku },
+                path: `${LIST_PATH}/${product.id}`,
+              })}
               activate={() => products.activate(product.id)}
               deactivate={() => products.deactivate(product.id)}
               onChanged={loaded.reload}
@@ -182,8 +189,11 @@ type ProductEditorProps = {
   product: Product | null;
   /** Someone else changed the product: the screen reads it again */
   onOutdated?: () => void;
-  /** The card of the situation, which knows if the form has unsaved changes */
-  situation?: (dirty: boolean) => ReactNode;
+  /**
+   * The card of the situation: it shows the product as it is stored, and
+   * knows if the form has unsaved changes.
+   */
+  situation?: (stored: Product, dirty: boolean) => ReactNode;
 };
 
 function ProductEditor({ product, onOutdated, situation }: ProductEditorProps) {
@@ -428,7 +438,7 @@ function ProductEditor({ product, onOutdated, situation }: ProductEditorProps) {
         </form>
       </Card>
 
-      {situation?.(editor.dirty)}
+      {editor.stored && situation?.(editor.stored, editor.dirty)}
 
       <UnsavedChangesDialog dirty={editor.dirty} />
     </>
