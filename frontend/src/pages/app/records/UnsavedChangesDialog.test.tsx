@@ -13,6 +13,9 @@ import { render } from "vitest-browser-react";
 import { SESSION_END } from "../../../auth/sessionEnd";
 import { UnsavedChangesDialog } from "./UnsavedChangesDialog";
 
+/** Ends the save of the form: the test says when, not a clock. */
+let endSave = () => {};
+
 /** A form that the test changes and saves, with the question on it. */
 function EditorScreen() {
   const [dirty, setDirty] = useState(false);
@@ -26,7 +29,9 @@ function EditorScreen() {
       {/* As a save that ends while the question is open */}
       <button
         type="button"
-        onClick={() => window.setTimeout(() => setDirty(false), 300)}
+        onClick={() => {
+          endSave = () => setDirty(false);
+        }}
       >
         Salvar
       </button>
@@ -165,6 +170,7 @@ describe("leaving a form with unsaved changes", () => {
 
     await userEvent.click(page.getByRole("link", { name: "Painel" }));
     await expect.element(question()).toBeVisible();
+    endSave();
 
     await expect.element(heading("Tela do painel")).toBeVisible();
   });
