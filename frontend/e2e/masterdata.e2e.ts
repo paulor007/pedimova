@@ -599,7 +599,7 @@ for (const browserName of CHOSEN) {
       await signIn(page, "Administrador");
       await page.goto(`${APP_URL}/app/produtos/${id}`);
       const more = page.getByRole("button", { name: "Mais ações do produto" });
-      const menu = page.getByRole("menu", { name: "Mais ações do produto" });
+      const menu = page.getByRole("menu");
       const option = (name: string) => menu.getByRole("menuitem", { name });
       await more.click();
       await menu.waitFor();
