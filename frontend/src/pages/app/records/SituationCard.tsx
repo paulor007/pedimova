@@ -1,6 +1,7 @@
 import { Power, PowerOff } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { ActionMenu, type MenuAction } from "../../../components/ui/ActionMenu";
 import { Alert } from "../../../components/ui/Alert";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
@@ -21,6 +22,8 @@ type SituationCardProps = {
   inactiveMeaning: string;
   /** Why the situation cannot change now, such as unsaved changes */
   blockedReason?: string;
+  /** The secondary actions this person can take, in the menu beside it */
+  moreActions: readonly MenuAction[];
   activate: () => Promise<void>;
   deactivate: () => Promise<void>;
   /** After a change: the screen reads the record again */
@@ -31,7 +34,8 @@ type SituationCardProps = {
  * The situation of a product or a customer, and the action that changes
  * it. Deactivating asks first, with the exact verb; activating does not,
  * since it only gives back what deactivating took. Neither deletes the
- * record (RN17).
+ * record (RN17). What else can be done with the record waits in the menu
+ * beside it, unsaved changes or not: nothing there changes the situation.
  */
 export function SituationCard({
   noun,
@@ -40,6 +44,7 @@ export function SituationCard({
   activeMeaning,
   inactiveMeaning,
   blockedReason,
+  moreActions,
   activate,
   deactivate,
   onChanged,
@@ -90,7 +95,7 @@ export function SituationCard({
       )}
 
       <div className="grid gap-2">
-        <div>
+        <div className="flex items-center gap-1">
           <Button
             variant="secondary"
             disabled={blockedReason !== undefined}
@@ -113,6 +118,7 @@ export function SituationCard({
             )}
             {active ? `Desativar ${noun}` : `Ativar ${noun}`}
           </Button>
+          <ActionMenu label={`Mais ações do ${noun}`} actions={moreActions} />
         </div>
         {blockedReason && (
           <p id="situacao-bloqueada" className="text-sm text-fg-muted">

@@ -1,8 +1,9 @@
-import { Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { Copy, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useLocation } from "react-router";
 
 import { APP_NAVIGATION } from "../components/app/appNavigation";
+import { ActionMenu } from "../components/ui/ActionMenu";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { ExternalLink } from "../components/ui/ExternalLink";
@@ -288,6 +289,22 @@ function ComponentsSection() {
           <IconButton icon={Pencil} label="Editar cliente" />
 
           <IconButton icon={Trash2} label="Remover item" tone="danger" />
+        </div>
+
+        <h4 className="mt-6 text-sm text-fg-muted">
+          Menu de ações: as secundárias, ao lado da principal
+        </h4>
+
+        <div className="mt-2 flex items-center gap-1">
+          <Button variant="secondary">Desativar produto</Button>
+          <ActionMenu
+            label="Mais ações do produto"
+            actions={["Copiar SKU", "Copiar link do produto"].map((label) => ({
+              label,
+              icon: Copy,
+              onSelect: () => setLastClicked(label),
+            }))}
+          />
         </div>
 
         <h4 className="mt-6 text-sm text-fg-muted">Carregando</h4>

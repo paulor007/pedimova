@@ -67,7 +67,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada    |
 | E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Planejada    |
 
-**Mudança de ordem:** a E2 começou antes do fim da E1. Já foram feitas a E1.1 a E1.7 e, da E2, a E2.1 (Keycloak com os quatro perfis), a E2.3 (permissões conferidas no serviço, com 401 e 403) e a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado). Seguem, nesta ordem: a E1.8 (a plataforma com um comando), a E1.9 (versão 0.1.0), a E2.2 (gateway, que depende da E1.8) e a E2.5 (versão 0.2.0). O motivo está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)).
+**Mudança de ordem:** a E2 começou antes do fim da E1. Já foram feitas a E1.1 a E1.7 e, da E2, a E2.1 (Keycloak com os quatro perfis), a E2.3 (permissões conferidas no serviço, com 401 e 403) e a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado). Seguem, nesta ordem: a E1.8 (a plataforma com um comando), a E1.9 (versão 0.1.0), a E2.2 (gateway, que depende da E1.8) e a E2.5 (versão 0.2.0). O motivo está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)). A R2 põe as ações secundárias de um cadastro num menu ao lado da situação.
 
 A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -168,7 +168,7 @@ As telas são montadas com uma biblioteca própria de componentes, em `src/compo
 
 | Grupo     | Componentes                                                                                            |
 | --------- | ------------------------------------------------------------------------------------------------------ |
-| Ações     | Botão (com estado de carregamento) e botão de ícone                                                    |
+| Ações     | Botão (com estado de carregamento), botão de ícone e menu de ações                                     |
 | Campos    | Texto, seleção, texto longo, campos com máscara (CPF/CNPJ, CEP, telefone) e moeda                      |
 | Avisos    | Faixa de aviso, mensagens rápidas e mensagens de erro junto dos campos                                 |
 | Janelas   | Janela de confirmação e folha de filtros para o celular                                                |
@@ -184,6 +184,12 @@ Busca, filtros, ordenação e página de uma lista ficam no endereço da página
 **Alterações não salvas**
 
 Sair de um cadastro com alterações não salvas, pelo menu, por um link, pelo Voltar ou pelo botão Sair, pergunta antes. O fim da sessão por inatividade não espera a resposta. As regras e os limites estão no registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md).
+
+**Outras ações de um cadastro**
+
+Na seção Situação de um produto ou de um cliente, o botão de ativar ou desativar fica à vista, e as ações secundárias esperam num menu de três pontos ao lado dele: copiar o SKU, o CPF ou o CNPJ, e copiar o link do cadastro. O menu só aparece para quem pode mudar a situação, abre e se percorre pelo teclado, e cada tela entrega a ele só o que o perfil pode fazer.
+
+O link copiado leva só o identificador do cadastro: quem o abre precisa entrar, e vê o que o próprio perfil permite. O que foi copiado fica na área de transferência do computador, mesmo depois do fim da sessão.
 
 **Testes automatizados**
 
@@ -315,7 +321,7 @@ E2E_APP_URL=http://localhost:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e:
 E2E_APP_URL=http://localhost:5173 npm run e2e:inatividade
 ```
 
-- `e2e/masterdata.e2e.ts` usa as telas de produtos e de clientes, do cadastro à volta para a lista com os filtros e à pergunta antes de sair sem salvar. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam.
+- `e2e/masterdata.e2e.ts` usa as telas de produtos e de clientes, do cadastro à volta para a lista com os filtros, à pergunta antes de sair sem salvar e ao menu de ações. O que se copia vai à área de transferência do Chromium e, no Firefox e no WebKit, a uma de teste. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam.
 - `e2e/acesso.e2e.ts` prova o acesso: a página de entrada de cada perfil e a entrada nos quatro, a senha errada, o endereço direto sem sessão, a conta sem o perfil escolhido, o perfil sem permissão na tela e na API, os dados do navegador alterados, a recarga, a saída e a API com tokens reais, inválidos e de outro destino. Com `E2E_KEYCLOAK_ADMIN_PASSWORD` (a senha da conta do console do Keycloak, cujo usuário vai em `E2E_KEYCLOAK_ADMIN_USER` quando não é `admin`), prova também o bloqueio depois de senhas erradas e a sessão encerrada pelo Keycloak com as telas abertas; com `E2E_KEYCLOAK_CONTAINER` (o nome do contêiner), para e sobe o Keycloak para provar que ninguém entra sem ele. Essas três provas mudam o realm por um momento: rode-as num Keycloak descartável.
 - `e2e/inatividade.e2e.ts` prova o fim da sessão depois de 30 minutos sem interação, com o relógio do navegador adiantado pelo próprio teste: duas abas, o aviso aos 28 minutos, continuar numa aba, o fim em todas e no Keycloak, o computador que acorda além do limite, a recarga que não restaura a sessão, a chamada sem token enquanto o fim está a caminho, a tela que não abre com uma renovação terminada depois do limite, a recarga pouco antes do limite que não pede a sessão depois dele, a renovação que chega depois do fim e não reabre a conta anterior e o fim que não espera por um formulário com alterações não salvas. Ele responde às chamadas da API por conta própria e precisa só das telas e do Keycloak.
 
@@ -400,7 +406,7 @@ Com o serviço, o Keycloak e o frontend rodando, entre como **Administrador**, c
 1. Em **Produtos**, use **Novo produto** e salve sem preencher: cada campo obrigatório mostra o que falta. Preencha, salve e recarregue a página: o produto continua lá.
 2. Cadastre outro produto com o mesmo SKU: o campo SKU diz que ele já existe.
 3. Abra o produto em duas abas. Salve uma mudança na primeira e outra na segunda: a segunda mostra o que mudou e não grava nada até você escolher entre a versão atual e as suas alterações.
-4. Desative o produto, confirme, e veja a situação mudar. Na lista, busque pelo nome ou SKU, filtre por categoria e situação, ordene pelo preço e mude de página: o endereço guarda tudo, e Voltar refaz o caminho.
+4. Desative o produto, confirme, e veja a situação mudar. Nos três pontos ao lado do botão, copie o SKU e o link, e cole o link em outra aba. Na lista, busque pelo nome ou SKU, filtre por categoria e situação, ordene pelo preço e mude de página: o endereço guarda tudo, e Voltar refaz o caminho.
 5. Em **Clientes**, cadastre uma pessoa física: um CPF com dígito errado é recusado no próprio campo. Cadastre outra com o mesmo CPF: o campo diz que ele já existe. Troque para pessoa jurídica: o campo passa a ser o CNPJ, que aceita letras.
 6. Busque o cliente pelo CPF ou CNPJ, com ou sem pontuação, e desative-o.
 7. Saia e entre como **Financeiro**: o cliente aparece só para consulta, e **Novo cliente** não existe.

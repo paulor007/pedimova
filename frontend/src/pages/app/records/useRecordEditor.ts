@@ -92,6 +92,12 @@ export function useRecordEditor<
     }
   }
 
+  // The record as the server has it, for what is beside the form: the one
+  // just saved here, until the screen reads a newer one. It never has what
+  // is only typed, and in a conflict it is the version of the other person.
+  const stored =
+    record && base && base.version > record.version ? base : record;
+
   const clientErrors = config.validate(fields);
   const errors: Partial<Record<Field, string>> = {};
   for (const field of config.order) {
@@ -271,6 +277,7 @@ export function useRecordEditor<
 
   return {
     base,
+    stored,
     fields,
     setField,
     errors,

@@ -43,6 +43,7 @@ import { OutdatedAlert } from "../records/OutdatedAlert";
 import { SituationBadge } from "../records/SituationBadge";
 import { SituationCard } from "../records/SituationCard";
 import { UnsavedChangesDialog } from "../records/UnsavedChangesDialog";
+import { useCopyActions } from "../records/useCopyActions";
 import { useLoad } from "../records/useLoad";
 import { useRecordEditor } from "../records/useRecordEditor";
 import {
@@ -88,6 +89,7 @@ export function CustomerPage() {
   // deactivates them; the heading still shows the situation to both.
   const canChangeSituation = can(session.profile, "customers:change-situation");
   const back = useListReturn(LIST_PATH);
+  const copyActions = useCopyActions();
   const id = parseId<"Customer">(useParams().id ?? "");
   const loaded = useLoad(`customer ${id}`, (signal) =>
     id ? customers.get(id, { signal }) : Promise.resolve(null),
@@ -169,11 +171,11 @@ export function CustomerPage() {
           onOutdated={loaded.reload}
           situation={
             canChangeSituation
-              ? (dirty) => (
+              ? (stored, dirty) => (
                   <SituationCard
                     noun="cliente"
-                    name={customer.name}
-                    active={customer.active}
+                    name={stored.name}
+                    active={stored.active}
                     activeMeaning="Ativo: pode fazer novos pedidos."
                     inactiveMeaning="Inativo: não faz novos pedidos. O cadastro e os pedidos já feitos continuam guardados, e o cliente pode ser ativado de novo."
                     blockedReason={
@@ -181,6 +183,14 @@ export function CustomerPage() {
                         ? "Salve ou descarte as alterações antes de mudar a situação."
                         : undefined
                     }
+                    moreActions={copyActions({
+                      noun: "cliente",
+                      code: {
+                        label: CUSTOMER_KIND[stored.kind].document,
+                        value: maskDocument(stored.document),
+                      },
+                      path: `${LIST_PATH}/${customer.id}`,
+                    })}
                     activate={() => customers.activate(customer.id)}
                     deactivate={() => customers.deactivate(customer.id)}
                     onChanged={loaded.reload}
@@ -202,8 +212,11 @@ type CustomerEditorProps = {
   customer: Customer | null;
   /** Someone else changed the customer: the screen reads it again */
   onOutdated?: () => void;
-  /** The card of the situation, which knows if the form has unsaved changes */
-  situation?: (dirty: boolean) => ReactNode;
+  /**
+   * The card of the situation: it shows the customer as it is stored, and
+   * knows if the form has unsaved changes.
+   */
+  situation?: (stored: Customer, dirty: boolean) => ReactNode;
 };
 
 function CustomerEditor({
@@ -533,7 +546,7 @@ function CustomerEditor({
         </form>
       </Card>
 
-      {situation?.(editor.dirty)}
+      {editor.stored && situation?.(editor.stored, editor.dirty)}
 
       <UnsavedChangesDialog dirty={editor.dirty} />
     </>

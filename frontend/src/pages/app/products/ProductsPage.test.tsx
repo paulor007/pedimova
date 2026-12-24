@@ -165,12 +165,13 @@ describe("the product list (T09)", () => {
     expect(document.querySelector("[aria-busy='true']")).toBeNull();
   });
 
-  it("asks the API once for a search typed letter by letter", async () => {
+  it("asks the API once for a search, and puts it in the address", async () => {
     const { service, queries } = productsOver(CATALOG);
     const { router } = await showProducts(service);
     await expect.element(table()).toBeVisible();
 
-    await userEvent.type(
+    // The word at once: useSearchBox.test.tsx has the letters and the pause.
+    await userEvent.fill(
       page.getByRole("searchbox", { name: "Buscar produto" }),
       "gramp",
     );

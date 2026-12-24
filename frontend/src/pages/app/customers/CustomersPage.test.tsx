@@ -150,7 +150,8 @@ describe("the customer list (T07)", () => {
     const { router } = await showCustomers(service);
     await expect.element(table()).toBeVisible();
 
-    await userEvent.type(searchBox(), search);
+    // The word at once: useSearchBox.test.tsx has the letters and the pause.
+    await userEvent.fill(searchBox(), search);
 
     await expect.element(table().getByRole("row")).toHaveLength(2);
     await expect

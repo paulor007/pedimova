@@ -2,8 +2,8 @@
  * Products and customers from end to end: the screens in Chromium, Firefox
  * and WebKit, over the API of the masterdata service and its PostgreSQL,
  * entering through the Keycloak of the stack with the accounts of each
- * profile. Nothing here is simulated; the stack runs apart, as the README
- * tells:
+ * profile. Nothing here is simulated, except the clipboard where a test
+ * cannot read it; the stack runs apart, as the README tells:
  *
  *   E2E_APP_URL=http://localhost:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e
  *
@@ -97,6 +97,34 @@ async function picture(page: Page, browser: string, name: string) {
   await page.screenshot({
     path: `${SCREENSHOTS}/${browser}-${name}.png`,
     fullPage: true,
+    // The end of each animation, not the middle of it.
+    animations: "disabled",
+  });
+}
+
+/**
+ * Lets the test read what the page copies. Only Chromium shows its clipboard
+ * to a test, when asked. In the other two a stand-in keeps the text: they
+ * copy for real, but hide it, and WebKit for Windows may have no clipboard.
+ */
+async function openClipboard(page: Page, browser: string) {
+  if (browser === "chromium") {
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    return;
+  }
+
+  await page.addInitScript({
+    content: `{
+      let text = "";
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (copied) => { text = copied; },
+          readText: async () => text,
+        },
+      });
+    }`,
   });
 }
 
@@ -551,6 +579,88 @@ for (const browserName of CHOSEN) {
       await viewer.context().close();
     });
 
+    it("traz as outras ações num menu ao lado da situação, só para quem a muda", async () => {
+      const sku = `E2E-${tag}-7`;
+      const created = await api.post("/products", {
+        data: {
+          sku,
+          name: `Jarra de vidro ${tag}`,
+          description: "",
+          category: "KITCHEN",
+          priceCents: 3990,
+          minimumStock: 3,
+        },
+      });
+      assert.equal(created.status(), 201);
+      const { id } = await created.json();
+      const page = await newPage();
+      await openClipboard(page, browserName);
+      const copied = () => page.evaluate("navigator.clipboard.readText()");
+      await signIn(page, "Administrador");
+      await page.goto(`${APP_URL}/app/produtos/${id}`);
+      const more = page.getByRole("button", { name: "Mais ações do produto" });
+      const menu = page.getByRole("menu");
+      const option = (name: string) => menu.getByRole("menuitem", { name });
+      await more.click();
+      await menu.waitFor();
+      assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), [
+        "Copiar SKU",
+        "Copiar link do produto",
+      ]);
+      await picture(page, browserName, "menu-de-acoes");
+      await option("Copiar SKU").click();
+      await page.getByText("SKU copiado.").waitFor();
+      assert.equal(await copied(), sku);
+      assert.equal(await menu.count(), 0);
+
+      // By the keyboard, from the button to the action and back to it.
+      await more.focus();
+      await page.keyboard.press("ArrowUp");
+      await option("Copiar link do produto").waitFor();
+      await page.keyboard.press("Enter");
+      await page.getByText("Link copiado.").waitFor();
+      assert.equal(await copied(), `${APP_URL}/app/produtos/${id}`);
+      assert.equal(
+        await page.evaluate(
+          "document.activeElement?.getAttribute('aria-label')",
+        ),
+        "Mais ações do produto",
+      );
+      await page.keyboard.press("ArrowDown");
+      await menu.waitFor();
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "detached" });
+
+      // The main action is still there, and nothing was changed.
+      await page.getByRole("button", { name: "Desativar produto" }).waitFor();
+      assert.equal((await readProduct(api, id)).active, true);
+      await page.context().close();
+
+      // The Atendente sees the product and edits customers, without the menu.
+      const viewer = await newPage();
+      await signIn(viewer, "Atendente");
+      await viewer.goto(`${APP_URL}/app/produtos/${id}`);
+      await viewer
+        .getByRole("heading", { name: `Jarra de vidro ${tag}` })
+        .waitFor();
+      assert.equal(
+        await viewer.getByRole("button", { name: /^Mais ações/ }).count(),
+        0,
+      );
+      await viewer.goto(`${APP_URL}/app/clientes`);
+      await viewer
+        .getByRole("table", { name: "Clientes" })
+        .getByRole("link")
+        .first()
+        .click();
+      await viewer.getByRole("button", { name: "Salvar cliente" }).waitFor();
+      assert.equal(
+        await viewer.getByRole("button", { name: /^Mais ações/ }).count(),
+        0,
+      );
+      await viewer.context().close();
+    });
+
     it("volta para a lista com os filtros, mesmo depois de recarregar", async () => {
       const sku = `E2E-${tag}-4`;
       const created = await api.post("/products", {
@@ -719,6 +829,41 @@ for (const browserName of CHOSEN) {
           );
           assert.equal(overflow, 0, `${address} rola ${overflow}px`);
         }
+      }
+      await page.context().close();
+    });
+
+    it("abre o menu de ações por inteiro num celular", async () => {
+      const page = await newPage(390);
+      await signIn(page, "Administrador");
+      for (const [path, noun] of [
+        ["produtos", "produto"],
+        ["clientes", "cliente"],
+      ]) {
+        await page.goto(`${APP_URL}/app/${path}`);
+        await page.locator(`main li a[href^="/app/${path}/"]`).first().click();
+        const more = page.getByRole("button", {
+          name: `Mais ações do ${noun}`,
+        });
+        await more.click();
+        const menu = page.getByRole("menu", { name: `Mais ações do ${noun}` });
+        await menu.waitFor();
+        const [box, button] = [
+          await menu.boundingBox(),
+          await more.boundingBox(),
+        ];
+        assert.ok(box && button);
+        assert.ok(box.x >= 0 && box.x + box.width <= 390, `${noun}: ${box.x}`);
+        assert.ok(box.y >= 0 && box.y + box.height <= 900, `${noun}: ${box.y}`);
+        // Beside the button of the situation, in the same line.
+        const main = await page
+          .getByRole("button", { name: `Desativar ${noun}` })
+          .or(page.getByRole("button", { name: `Ativar ${noun}`, exact: true }))
+          .boundingBox();
+        assert.ok(main);
+        assert.ok(button.x - (main.x + main.width) <= 8);
+        assert.ok(Math.abs(button.y - main.y) <= 8);
+        await picture(page, browserName, `menu-${path}-celular`);
       }
       await page.context().close();
     });
