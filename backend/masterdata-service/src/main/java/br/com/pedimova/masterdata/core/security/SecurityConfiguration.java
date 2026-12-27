@@ -1,9 +1,7 @@
 package br.com.pedimova.masterdata.core.security;
 
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 
 import br.com.pedimova.masterdata.core.web.ApiHeaders;
 
@@ -20,10 +18,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.oauth2.core.OAuth2TokenValidator;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtClaimNames;
-import org.springframework.security.oauth2.jwt.JwtClaimValidator;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -47,6 +42,12 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(SecurityProperties.class)
 class SecurityConfiguration {
+
+	/**
+	 * How far apart the clocks of the provider and of the service may be. The gateway
+	 * tolerates the same (ADR 0019).
+	 */
+	static final Duration CLOCK_TOLERANCE = Duration.ofSeconds(15);
 
 	@Bean
 	SecurityFilterChain apiSecurity(HttpSecurity http, SecurityProblems problems, SecurityProperties properties,
@@ -109,13 +110,15 @@ class SecurityConfiguration {
 	}
 
 	/**
-	 * A token without an expiry would never expire: the validity check of Spring Security
-	 * passes it, so it is refused here. Keycloak gives every token one. Spring Boot adds
-	 * this check to those of the signature, the issuer, the audience and the dates.
+	 * The dates of a token. One without an expiry would never expire, so it is refused;
+	 * Keycloak gives every token one. Spring Boot adds this check to those of the
+	 * signature, the issuer and the audience.
 	 */
 	@Bean
-	OAuth2TokenValidator<Jwt> expiryRequired() {
-		return new JwtClaimValidator<Instant>(JwtClaimNames.EXP, Objects::nonNull);
+	JwtTimestampValidator validity() {
+		JwtTimestampValidator validity = new JwtTimestampValidator(CLOCK_TOLERANCE);
+		validity.setAllowEmptyExpiryClaim(false);
+		return validity;
 	}
 
 	@Bean
