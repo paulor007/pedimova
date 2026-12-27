@@ -16,7 +16,7 @@ public class ProductModelAssembler {
 	public ProductModel toModel(Product product) {
 		return new ProductModel(product.getId(), product.getSku(), product.getName(), product.getDescription(),
 				product.getCategory(), product.getPriceCents(), product.getMinimumStock(), product.isActive(),
-				product.getCreatedAt(), product.getUpdatedAt(), product.getVersion());
+				product.isInUse(), product.getCreatedAt(), product.getUpdatedAt(), product.getVersion());
 	}
 
 }

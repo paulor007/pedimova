@@ -1,5 +1,6 @@
 package br.com.pedimova.masterdata.api.exceptionhandler;
 
+import java.net.URI;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -8,6 +9,7 @@ import br.com.pedimova.masterdata.core.web.EntityTags;
 import br.com.pedimova.masterdata.domain.exception.BusinessException;
 import br.com.pedimova.masterdata.domain.exception.NotFoundException;
 import br.com.pedimova.masterdata.domain.exception.OutdatedVersionException;
+import br.com.pedimova.masterdata.domain.exception.RecordInUseException;
 import br.com.pedimova.masterdata.domain.exception.ValueInUseException;
 
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -40,6 +42,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
+	static final URI RECORD_IN_USE = URI.create("urn:pedimova:problem:record-in-use");
+
 	@ExceptionHandler(NotFoundException.class)
 	ResponseEntity<Object> handleNotFound(NotFoundException ex, WebRequest request) {
 		return problem(ex, HttpStatus.NOT_FOUND, ex.getMessage(), request);
@@ -51,6 +55,16 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	ResponseEntity<Object> handleValueInUse(ValueInUseException ex, WebRequest request) {
 		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
 		body.setProperty("errors", List.of(FieldProblem.of(ex.getField(), "Unique", ex.getMessage())));
+		return handleExceptionInternal(ex, body, new HttpHeaders(), HttpStatus.CONFLICT, request);
+	}
+
+	// The deletion of a record already used. 409 also answers two changes at
+	// the same instant, which reading again solves and this one does not, so
+	// the type tells them apart for a client.
+	@ExceptionHandler(RecordInUseException.class)
+	ResponseEntity<Object> handleRecordInUse(RecordInUseException ex, WebRequest request) {
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+		body.setType(RECORD_IN_USE);
 		return handleExceptionInternal(ex, body, new HttpHeaders(), HttpStatus.CONFLICT, request);
 	}
 

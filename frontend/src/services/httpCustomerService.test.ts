@@ -27,6 +27,7 @@ const MODEL: CustomerModel = {
   phone: "31998765432",
   address: ADDRESS,
   active: true,
+  inUse: false,
   createdAt: "2026-12-10T12:00:00Z",
   updatedAt: "2026-12-10T12:00:00Z",
   version: 2,

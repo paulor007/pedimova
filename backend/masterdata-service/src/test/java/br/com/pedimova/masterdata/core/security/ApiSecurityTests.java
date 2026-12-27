@@ -73,6 +73,8 @@ class ApiSecurityTests {
 				route(HttpMethod.PUT, "/products" + UNKNOWN, 400, 403, 403, 403),
 				route(HttpMethod.PUT, "/products" + UNKNOWN + "/active", 404, 403, 403, 403),
 				route(HttpMethod.DELETE, "/products" + UNKNOWN + "/active", 404, 403, 403, 403),
+				// Only ADMIN deletes for good (RN17); without If-Match, 428.
+				route(HttpMethod.DELETE, "/products" + UNKNOWN, 428, 403, 403, 403),
 				// Customers: STOCK_CLERK does not see them, FINANCE only reads them,
 				// and only ADMIN activates and deactivates them.
 				route(HttpMethod.GET, "/customers", 200, 200, 403, 200),
@@ -81,6 +83,8 @@ class ApiSecurityTests {
 				route(HttpMethod.PUT, "/customers" + UNKNOWN, 400, 400, 403, 403),
 				route(HttpMethod.PUT, "/customers" + UNKNOWN + "/active", 404, 403, 403, 403),
 				route(HttpMethod.DELETE, "/customers" + UNKNOWN + "/active", 404, 403, 403, 403),
+				// ATTENDANT creates and edits customers, but does not delete them.
+				route(HttpMethod.DELETE, "/customers" + UNKNOWN, 428, 403, 403, 403),
 				// A method the rules do not give a profile is refused to it before
 				// the service says it has no such route.
 				route(HttpMethod.PATCH, "/products" + UNKNOWN, 405, 403, 403, 403),

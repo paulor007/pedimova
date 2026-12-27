@@ -98,6 +98,7 @@ export interface CustomerModel {
   document: string;
   email: string;
   id: string;
+  inUse: boolean;
   kind: "PERSON" | "COMPANY";
   name: string;
   phone: string;
@@ -170,6 +171,7 @@ export interface ProductModel {
   createdAt: string;
   description: string;
   id: string;
+  inUse: boolean;
   minimumStock: number;
   name: string;
   priceCents: number;
@@ -253,6 +255,28 @@ export interface MasterdataPaths {
         404: Problem;
         409: Problem;
         412: Problem;
+        428: Problem;
+        503: Problem;
+      };
+    };
+    delete: {
+      path: {
+        id: string;
+      };
+      header: {
+        "If-Match": string;
+        /** What the person typed to confirm the deletion: the SKU of the product, or the CPF or CNPJ of the customer, without punctuation */
+        "Deletion-Confirmation": string;
+      };
+      responses: {
+        204: null;
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        404: Problem;
+        409: Problem;
+        412: Problem;
+        422: Problem;
         428: Problem;
         503: Problem;
       };
@@ -351,6 +375,28 @@ export interface MasterdataPaths {
         404: Problem;
         409: Problem;
         412: Problem;
+        428: Problem;
+        503: Problem;
+      };
+    };
+    delete: {
+      path: {
+        id: string;
+      };
+      header: {
+        "If-Match": string;
+        /** What the person typed to confirm the deletion: the SKU of the product, or the CPF or CNPJ of the customer, without punctuation */
+        "Deletion-Confirmation": string;
+      };
+      responses: {
+        204: null;
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        404: Problem;
+        409: Problem;
+        412: Problem;
+        422: Problem;
         428: Problem;
         503: Problem;
       };

@@ -10,6 +10,7 @@ import br.com.pedimova.masterdata.api.model.CustomerModel;
 import br.com.pedimova.masterdata.api.model.CustomerSummaryModel;
 import br.com.pedimova.masterdata.api.model.PageModel;
 import br.com.pedimova.masterdata.api.model.input.CustomerInput;
+import br.com.pedimova.masterdata.core.web.ApiHeaders;
 import br.com.pedimova.masterdata.core.web.EntityTags;
 import br.com.pedimova.masterdata.domain.filter.CustomerFilter;
 import br.com.pedimova.masterdata.domain.filter.CustomerSortColumn;
@@ -103,8 +104,7 @@ class CustomerController {
 
 	// The situation is a resource of its own, as for products: PUT puts the
 	// customer in the active state, DELETE takes it out, 204 also when it is
-	// already there. The customer itself is never deleted (RN17), and no route
-	// deletes one.
+	// already there.
 	@PutMapping("/{id}/active")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void activate(@PathVariable UUID id) {
@@ -115,6 +115,15 @@ class CustomerController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void deactivate(@PathVariable UUID id) {
 		this.customerService.deactivate(id);
+	}
+
+	// The customer itself goes away only if it was never used (RN17), as with
+	// products; the confirmation is the CPF or CNPJ, without punctuation.
+	@DeleteMapping("/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void delete(@PathVariable UUID id, @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
+			@RequestHeader(ApiHeaders.DELETION_CONFIRMATION) String confirmation) {
+		this.customerService.delete(id, EntityTags.versionIn(ifMatch), confirmation, CurrentAccount.get());
 	}
 
 	private ResponseEntity<CustomerModel> withVersion(ResponseEntity.BodyBuilder response, Customer customer) {

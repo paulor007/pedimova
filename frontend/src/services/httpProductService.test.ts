@@ -17,6 +17,7 @@ const MODEL: ProductModel = {
   priceCents: 2590,
   minimumStock: 3,
   active: true,
+  inUse: false,
   createdAt: "2026-12-10T12:00:00Z",
   updatedAt: "2026-12-11T09:30:00Z",
   version: 4,

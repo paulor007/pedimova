@@ -17,7 +17,7 @@ public class CustomerModelAssembler {
 	public CustomerModel toModel(Customer customer) {
 		return new CustomerModel(customer.getId(), customer.getKind(), customer.getName(), customer.getDocument(),
 				customer.getEmail(), customer.getPhone(), toModel(customer.getAddress()), customer.isActive(),
-				customer.getCreatedAt(), customer.getUpdatedAt(), customer.getVersion());
+				customer.isInUse(), customer.getCreatedAt(), customer.getUpdatedAt(), customer.getVersion());
 	}
 
 	private static AddressModel toModel(Address address) {

@@ -64,7 +64,7 @@ class MasterdataServiceApplicationTests {
 	}
 
 	// The situation of a customer, as that of a product: both routes answer
-	// 204 with no body, and no route deletes the customer itself.
+	// 204 with no body, and so does the one that deletes the customer itself.
 	@Test
 	void describesTheSituationOfACustomer() {
 		assertThat(mvc.get().uri("/v3/api-docs")).bodyJson()
@@ -77,9 +77,10 @@ class MasterdataServiceApplicationTests {
 			.containsKey("204")
 			.doesNotContainKey("200");
 		assertThat(mvc.get().uri("/v3/api-docs")).bodyJson()
-			.extractingPath("$.paths['/customers/{id}']")
+			.extractingPath("$.paths['/customers/{id}'].delete.responses")
 			.asMap()
-			.doesNotContainKey("delete");
+			.containsKey("204")
+			.doesNotContainKey("200");
 	}
 
 	// The edit screen has to send the version it read: the description says

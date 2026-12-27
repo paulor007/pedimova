@@ -12,6 +12,7 @@ import br.com.pedimova.masterdata.api.model.input.AddressInput;
 import br.com.pedimova.masterdata.api.model.input.CustomerInput;
 import br.com.pedimova.masterdata.api.model.input.ProductInput;
 import br.com.pedimova.masterdata.core.security.AccessRules;
+import br.com.pedimova.masterdata.core.web.ApiHeaders;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
@@ -118,6 +119,7 @@ class ApiDocumentation {
 		responses.values().forEach(ApiDocumentation::answerInJson);
 		boolean oneRecord = path.endsWith("/{id}");
 		boolean change = method == HttpMethod.PUT && oneRecord;
+		boolean deletion = method == HttpMethod.DELETE && oneRecord;
 		if (method == HttpMethod.GET && oneRecord) {
 			withVersion(responses.get("200"));
 			operation.addParametersItem(new Parameter().in("header")
@@ -155,12 +157,28 @@ class ApiDocumentation {
 			responses.addApiResponse("409", problem("A unique value, such as the SKU or the document, is taken "
 					+ "(errors points at it, rule Unique); or another change of the same version came first"));
 		}
-		if (change) {
+		if (deletion) {
+			describeConfirmation(operation);
+			responses.addApiResponse("409", problem("An order or a stock movement already used the record, which can "
+					+ "only be deactivated; type is urn:pedimova:problem:record-in-use"));
+			responses.addApiResponse("422",
+					problem("Deletion-Confirmation is not the SKU of the product or the document of the customer"));
+		}
+		if (change || deletion) {
 			responses.addApiResponse("412", problem("The version in If-Match is not the current one: read the "
 					+ "record again; a weak tag, a list of tags or a value that is not a version also answers 412"));
 			responses.addApiResponse("428",
 					problem("If-Match is missing, or is *: the change must name the " + "version it was made over"));
 		}
+	}
+
+	private static void describeConfirmation(Operation operation) {
+		operation.getParameters()
+			.stream()
+			.filter((parameter) -> ApiHeaders.DELETION_CONFIRMATION.equals(parameter.getName()))
+			.forEach(
+					(parameter) -> parameter.setDescription("What the person typed to confirm the deletion: the SKU of "
+							+ "the product, or the CPF or CNPJ of the customer, without punctuation"));
 	}
 
 	// springdoc writes */* when the controller does not name the type; the
