@@ -4,14 +4,12 @@ import { defineConfig, type ProxyOptions } from "vite";
 
 /*
  * The screens call the API at /api, on the address they were served from,
- * and the development server passes each call on to the service: no
- * address of a service inside the code, and no CORS. PEDIMOVA_API_TARGET
- * changes where the calls go; until the gateway (E1.8), the masterdata
- * service answers on 8081 and its routes have no /api in front.
+ * and the development server passes each call on to the gateway, as nginx
+ * does in the container (nginx.conf): no address of a service inside the
+ * code, and no CORS. PEDIMOVA_API_TARGET names another gateway.
  */
 const api: ProxyOptions = {
-  target: process.env.PEDIMOVA_API_TARGET || "http://127.0.0.1:8081",
-  rewrite: (path) => path.replace(/^\/api(?=\/|$)/, ""),
+  target: process.env.PEDIMOVA_API_TARGET || "http://127.0.0.1:8080",
 };
 
 /*
