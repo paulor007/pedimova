@@ -2,7 +2,7 @@
 
 O que ainda falta no acesso descrito no registro [0014](adr/0014-acesso-com-keycloak.md): o risco de cada item, a proposta de correção e a atividade em que ela entra.
 
-O item N0 foi resolvido pela AS.2, descrita no registro [0015](adr/0015-fim-da-sessao-por-inatividade.md). Os itens N1 a N5 continuam sem implementação. Nenhum deles impede o uso local da plataforma. A proposta é resolver os itens N1 a N3, ou aceitá-los por decisão registrada, antes de qualquer ambiente acessível por outras pessoas.
+O item N0 foi resolvido pela AS.2, descrita no registro [0015](adr/0015-fim-da-sessao-por-inatividade.md), e o N4, pela E1.8, descrita no [0018](adr/0018-gateway-e-a-plataforma-com-um-comando.md). Os itens N1, N2, N3 e N5 continuam pendentes. Nenhum deles impede o uso local da plataforma. A proposta é resolver os itens N1 a N3, ou aceitá-los por decisão registrada, antes de qualquer ambiente acessível por outras pessoas.
 
 | Item | Pendência                                                                       | Atividade                |
 | ---- | ------------------------------------------------------------------------------- | ------------------------ |
@@ -10,10 +10,10 @@ O item N0 foi resolvido pela AS.2, descrita no registro [0015](adr/0015-fim-da-s
 | N1   | Um token copiado antes da saída continua aceito até o fim da validade           | E2.2 (proposta)          |
 | N2   | A tolerância de relógio da API é o padrão de 60 segundos, sem decisão própria   | E2.2 (proposta)          |
 | N3   | O cliente `admin-cli` do realm aceita usuário e senha fora da página de entrada | E2.5 (proposta)          |
-| N4   | O serviço de cadastros escuta em todas as interfaces de rede                    | E1.8 (proposta)          |
-| N5   | O banco local de desenvolvimento tem um cadastro com aparência de dados reais   | Antes da E1.9 (proposta) |
+| N4   | O serviço de cadastros escutava em todas as interfaces de rede                  | E1.8 (resolvido)         |
+| N5   | O banco local de desenvolvimento tem um cadastro com aparência de dados reais   | No ambiente local        |
 
-Para os itens N1 a N5, a atividade é uma proposta, a confirmar quando a etapa for autorizada.
+Para os itens pendentes, a atividade é uma proposta, a confirmar quando a etapa for autorizada.
 
 ## N0 — Expiração por inatividade (AS.2, resolvido)
 
@@ -47,13 +47,11 @@ Para os itens N1 a N5, a atividade é uma proposta, a confirmar quando a etapa f
 
 **Proposta:** desativar esse fluxo, ou o próprio cliente, no arquivo do realm, com um teste de que o pedido é recusado. Deve estar pronto até a E2.5, que fecha a versão 0.2.0.
 
-## N4 — Endereço de rede do serviço de cadastros
+## N4 — Endereço de rede do serviço de cadastros (E1.8, resolvido)
 
-**Como funciona hoje:** sem `server.address`, o serviço atende em todas as interfaces do computador, na porta 8081. O banco e o Keycloak do `compose.yaml` atendem só em `127.0.0.1`.
+**Como era:** sem `server.address`, o serviço atendia em todas as interfaces do computador, na porta 8081, e outras máquinas da mesma rede alcançavam a API.
 
-**Risco:** em desenvolvimento, outras máquinas da mesma rede alcançam a API. Ela exige token nas rotas de dados, mas fica exposta sem necessidade.
-
-**Proposta:** atender só em `127.0.0.1` quando o serviço roda direto no computador. Na E1.8, com o serviço em contêiner, ele precisa atender na rede do contêiner, e quem limita o acesso é a porta publicada em `127.0.0.1`, como já acontece com o banco e o Keycloak.
+**Como ficou:** direto no computador, o serviço e o gateway atendem só em `127.0.0.1`. No Compose, o serviço atende na rede dos contêineres e não publica porta: só o gateway chega a ele, e o gateway é publicado em `127.0.0.1`.
 
 ## N5 — Dados do banco local de desenvolvimento
 
@@ -61,4 +59,4 @@ Para os itens N1 a N5, a atividade é uma proposta, a confirmar quando a etapa f
 
 **Risco:** uma captura de tela ou uma demonstração feita sobre esse banco exporia os dados, e a plataforma afirma usar apenas dados fictícios.
 
-**Proposta:** trocar o registro por um cliente fictício, pela própria tela, ou recriar o banco com dados de demonstração. É uma ação no ambiente local, sem mudança no código, a decidir antes da E1.9, que fecha a versão 0.1.0.
+**Proposta:** trocar o registro por um cliente fictício, pela própria tela, ou recriar o banco com dados de demonstração. É uma ação no ambiente local, sem mudança no código, a fazer por quem usa esse banco. Desde a R3, um cliente nunca usado também pode ser excluído de vez, pela tela.

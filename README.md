@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está em andamento: o serviço de cadastros, em Java, com PostgreSQL, cadastra, altera, ativa e desativa produtos e clientes, exclui os que nunca foram usados, e as telas de produtos e de clientes já usam a sua API. Parte da E2 — Acesso e perfis veio antes da E1.8: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, e a API recusa quem não tem permissão. As demais áreas ainda mostram dados ilustrativos.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está em andamento: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, e a API recusa quem não tem permissão. As demais áreas ainda mostram dados ilustrativos.
 
 ## O que é
 
@@ -56,7 +56,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 
 | Entrega                | O que passa a funcionar                                             | Situação     |
 | ---------------------- | ------------------------------------------------------------------- | ------------ |
-| E1 — Cadastros         | Cadastrar, editar, desativar e excluir produtos e clientes          | Em andamento |
+| E1 — Cadastros         | Cadastrar, editar, desativar e excluir produtos e clientes          | Concluída    |
 | E2 — Acesso e perfis   | Entrar com os quatro perfis e ver só o permitido                    | Em andamento |
 | E3 — Estoque           | Ajustar o estoque e ver as movimentações                            | Planejada    |
 | E4 — Pedidos e reserva | Criar pedidos que reservam estoque ou são cancelados por falta dele | Planejada    |
@@ -67,7 +67,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada    |
 | E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Planejada    |
 
-**Mudança de ordem:** a E2 começou antes do fim da E1. Já foram feitas a E1.1 a E1.7 e, da E2, a E2.1 (Keycloak com os quatro perfis), a E2.3 (permissões conferidas no serviço, com 401 e 403) e a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado). Seguem, nesta ordem: a E1.8 (a plataforma com um comando), a E1.9 (versão 0.1.0), a E2.2 (gateway, que depende da E1.8) e a E2.5 (versão 0.2.0). O motivo está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)). A R2 põe as ações secundárias de um cadastro num menu ao lado da situação. A R3 permite ao Administrador excluir de vez um cadastro que nunca foi usado (registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md)).
+**Mudança de ordem:** a E2 começou antes do fim da E1. A E1 está completa e, da E2, já foram feitas a E2.1 (Keycloak com os quatro perfis), a E2.3 (permissões conferidas no serviço, com 401 e 403) e a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado). Seguem, nesta ordem: a E2.2 (o token conferido também no gateway) e a E2.5 (versão 0.2.0). O motivo está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)). A R2 põe as ações secundárias de um cadastro num menu ao lado da situação. A R3 permite ao Administrador excluir de vez um cadastro que nunca foi usado (registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md)). A E1.8 põe o gateway na frente do serviço e a plataforma inteira num comando (registro [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md)), e a E1.9 fecha a entrega com o [roteiro de verificação](#roteiro-de-verificação-da-e1).
 
 A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -137,11 +137,12 @@ Esses indicadores representam o escopo planejado e não funcionalidades já conc
 | Qualidade de código | ESLint, Prettier                                                                                 | Em uso             |
 | Testes do frontend  | Vitest, no Node e no navegador (Playwright)                                                      | Em uso             |
 | Integração contínua | GitHub Actions                                                                                   | Em uso             |
-| Backend             | Java 25, Spring Boot 4.2, Spring Data JPA, springdoc-openapi, Spring Cloud Gateway, Resilience4j | Em construção (E1) |
-| Banco de dados      | PostgreSQL 18, Flyway, Testcontainers nos testes                                                 | Em construção (E1) |
-| Execução            | Docker Compose                                                                                   | Em construção (E1) |
+| Backend             | Java 25, Spring Boot 4.2, Spring Data JPA, springdoc-openapi, Spring Cloud Gateway               | Em uso (E1)        |
+| Banco de dados      | PostgreSQL 18, Flyway, Testcontainers nos testes                                                 | Em uso (E1)        |
+| Execução            | Docker Compose, com nginx nas telas                                                              | Em uso (E1)        |
 | Segurança           | Keycloak 26, OAuth 2.0 e OIDC com PKCE, Spring Security (JWT), oidc-client-ts                    | Em uso (E2)        |
 | Mensageria          | RabbitMQ                                                                                         | A partir da E3     |
+| Resiliência         | Resilience4j                                                                                     | Planejada          |
 | Observabilidade     | OpenTelemetry, Jaeger, Prometheus, Grafana                                                       | A partir da E4     |
 
 ### Decisões técnicas do frontend
@@ -247,55 +248,77 @@ frontend/src/
 
 ### Como executar
 
-Pré-requisitos:
-
-- Node.js 24 LTS
-- Git
-
-Clone o repositório:
+Para ver a plataforma inteira funcionando, só o Docker é necessário (o Docker Desktop, no Windows e no macOS) e, para baixar o código, o Git:
 
 ```bash
 git clone https://github.com/paulor007/pedimova.git
-cd pedimova/frontend
+cd pedimova
+docker compose up -d --build --wait
 ```
 
-Instale as dependências:
+O comando constrói o que é da Pedimova, sobe cada parte na ordem e termina quando todas estão prontas. A primeira vez baixa as imagens e as dependências e leva alguns minutos.
+
+Abra `http://localhost:5173`, com `localhost`: é o único endereço que o Keycloak aceita como retorno da entrada. Use **Acessar Plataforma**, escolha um dos perfis e entre com a conta desse perfil, listada em [`keycloak/README.md`](keycloak/README.md).
+
+| Parte                 | Endereço                | O que faz                                                    |
+| --------------------- | ----------------------- | ------------------------------------------------------------ |
+| Telas                 | `http://localhost:5173` | Serve as telas e repassa `/api` ao gateway                   |
+| Gateway               | `http://localhost:8080` | A porta única da API, em `/api/products` e `/api/customers`  |
+| Serviço de cadastros  | sem porta publicada     | Produtos e clientes; só o gateway chega a ele                |
+| PostgreSQL            | `127.0.0.1:5433`        | O banco do serviço de cadastros                              |
+| Keycloak              | `http://localhost:8180` | A página de entrada, as contas e os perfis                   |
+
+Todas as portas atendem só neste computador. Outros comandos úteis:
 
 ```bash
+docker compose ps         # o que está de pé, e se está pronto
+docker compose logs -f    # o que cada parte está dizendo
+docker compose down       # para tudo e guarda os dados
+```
+
+`docker compose down -v` também apaga o banco, com todos os cadastros.
+
+#### Para desenvolver
+
+Pré-requisitos: Node.js 24 LTS, para as telas, e Java 25, para os serviços.
+
+Para mexer nas telas, suba o resto no Docker e as telas pelo Vite, que atualiza a página a cada arquivo salvo. As duas formas usam o mesmo endereço, por isso as telas do Docker precisam estar paradas:
+
+```bash
+docker compose stop frontend
+docker compose up -d --build --wait gateway keycloak
+cd frontend
 npm ci
-```
-
-Para os testes de componentes, instale também o navegador que eles usam:
-
-```bash
-npx playwright install chromium
-```
-
-A entrada na área interna precisa do Keycloak, que roda no Docker. A partir da raiz do repositório:
-
-```bash
-docker compose up -d keycloak
-```
-
-Ele fica pronto em cerca de 30 segundos, em `http://localhost:8180`, com o realm `pedimova` e uma conta fictícia para cada perfil, listadas em [`keycloak/README.md`](keycloak/README.md).
-
-Inicie o ambiente de desenvolvimento, na pasta `frontend`:
-
-```bash
 npm run dev
 ```
 
-A aplicação poderá ser acessada em:
+A aplicação fica em `http://localhost:5173`. O Vite repassa `/api` para `http://127.0.0.1:8080`; outro gateway pode ser indicado em `PEDIMOVA_API_TARGET` ao iniciar o Vite. Uma build que fale com a API em outro endereço usa `VITE_API_URL` (veja `.env.example`). Para mexer nos serviços, veja [Gateway e serviço de cadastros](#gateway-e-serviço-de-cadastros-backend).
 
-`http://localhost:5173`
+Sem a API, as telas de produtos e de clientes mostram que não conseguiram carregar e oferecem tentar de novo; as demais áreas continuam funcionando com a demonstração. Sem o Keycloak, a página de acesso avisa que o serviço de acesso não respondeu, e não há outra forma de entrar.
 
-Use esse endereço, com `localhost`: é o único que o Keycloak aceita como retorno da entrada. Para conhecer a área interna, use **Acessar Plataforma**, escolha um dos perfis e entre com a conta desse perfil. Sem o Keycloak, a página de acesso avisa que o serviço de acesso não respondeu, e não há outra forma de entrar.
+Para os testes de componentes, instale também o navegador que eles usam: `npx playwright install chromium`.
 
-As telas de produtos e de clientes precisam do serviço de cadastros rodando (veja [Serviço de cadastros](#serviço-de-cadastros-backend)). Em desenvolvimento e na prévia, o Vite repassa os endereços `/api` para `http://127.0.0.1:8081`; outro endereço pode ser indicado em `PEDIMOVA_API_TARGET` ao iniciar o Vite. Uma build que fale com a API em outro endereço usa `VITE_API_URL` (veja `.env.example`). Sem o serviço, as duas telas mostram que não conseguiram carregar e oferecem tentar de novo; as demais áreas continuam funcionando com a demonstração.
+O catálogo de componentes, disponível apenas em desenvolvimento, fica em `http://localhost:5173/design-system`.
 
-O catálogo de componentes, disponível apenas em desenvolvimento, fica em:
+### Roteiro de verificação da E1
 
-`http://localhost:5173/design-system`
+Da pasta do projeto, com só o Docker instalado:
+
+1. Rode `docker compose up -d --build --wait`. O comando termina sem erro, e `docker compose ps` mostra as cinco partes como `healthy`.
+2. Abra `http://localhost:5173`, use **Acessar Plataforma**, escolha **Administrador** e entre com a conta desse perfil.
+3. Em **Produtos**, use **Novo produto** e salve sem preencher: cada campo obrigatório mostra o que falta. Preencha, salve e recarregue a página: o produto continua lá.
+4. Cadastre outro produto com o mesmo SKU: o campo SKU diz que ele já existe.
+5. Abra o produto em duas abas. Salve uma mudança na primeira e outra na segunda: a segunda mostra o que mudou e não grava nada até você escolher entre a versão atual e as suas alterações.
+6. Desative o produto, confirme, e veja a situação mudar. Nos três pontos ao lado do botão, copie o SKU e o link, e cole o link em outra aba. Na lista, busque pelo nome ou SKU, filtre por categoria e situação, ordene pelo preço e mude de página: o endereço guarda tudo, e Voltar refaz o caminho.
+7. Em **Clientes**, cadastre uma pessoa física, com dados fictícios: um CPF com dígito errado é recusado no próprio campo. Cadastre outra com o mesmo CPF: o campo diz que ele já existe. Troque para pessoa jurídica: o campo passa a ser o CNPJ, que aceita letras.
+8. Procure o CPF no log do banco, com `docker compose logs masterdata-db`: a recusa aparece com o nome da restrição, `customer_document_unique`, e o CPF não aparece.
+9. Busque o cliente pelo CPF ou CNPJ, com ou sem pontuação, e desative-o. Depois, nos três pontos, use **Excluir definitivamente**: o botão da janela só acende com o documento dele, e a lista volta sem o cliente. O mesmo documento pode ser cadastrado de novo.
+10. Saia e entre como **Financeiro**: o cliente aparece só para consulta, e **Novo cliente** não existe.
+11. Chame a API sem token, com `curl -i http://localhost:8080/api/customers`: 401, em `application/problem+json`. `http://localhost:8080/api/actuator/health` responde 404: o gateway só abre as rotas da API.
+12. Rode `docker compose stop masterdata-service` e recarregue a lista: ela diz que não conseguiu carregar. Rode `docker compose up -d --wait masterdata-service` e use **Tentar de novo**: a lista volta.
+13. Rode `docker compose down` e, depois, `docker compose up -d --wait`: os cadastros continuam lá.
+
+O acesso tem um roteiro próprio, em [Roteiro de verificação do acesso](#roteiro-de-verificação-do-acesso).
 
 ### Scripts disponíveis
 
@@ -314,36 +337,53 @@ O catálogo de componentes, disponível apenas em desenvolvimento, fica em:
 | `npm run e2e`          | Executa o teste de ponta a ponta dos cadastros   |
 | `npm run e2e:acesso`   | Executa o teste de ponta a ponta do acesso       |
 | `npm run e2e:inatividade` | Executa o teste de ponta a ponta da inatividade |
+| `npm run e2e:plataforma` | Executa o teste de ponta a ponta da plataforma no Docker |
 
 Para rodar os testes de componentes em outros navegadores, instale-os com `npx playwright install firefox webkit` e indique quais usar: `TEST_BROWSERS=firefox,webkit npx vitest run --project browser`.
 
-Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre o frontend, a API, um PostgreSQL e o Keycloak, entrando com as contas do realm. Eles não rodam na CI. Com tudo de pé:
+Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
 
 ```bash
-E2E_APP_URL=http://localhost:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e
-E2E_APP_URL=http://localhost:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e:acesso
-E2E_APP_URL=http://localhost:5173 npm run e2e:inatividade
+docker compose stop
+docker compose -p pedimova-e2e up -d --build --wait
+cd frontend
+E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:plataforma
+npm run e2e
+npm run e2e:acesso
+npm run e2e:inatividade
+docker compose -p pedimova-e2e down -v
 ```
 
+- `e2e/plataforma.e2e.ts` prova o que o comando único sobe: cada parte pronta, só as portas previstas e só neste computador, o caminho das telas ao serviço, o que o gateway não abre, o serviço que para e volta, e nenhum dado pessoal no log de nenhum contêiner. Ele só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/masterdata.e2e.ts` usa as telas de produtos e de clientes, do cadastro à volta para a lista com os filtros, à pergunta antes de sair sem salvar, ao menu de ações e à exclusão definitiva. Com `E2E_DB_CONTAINER`, o nome do contêiner do PostgreSQL, prova também que um cadastro já usado não sai e que a exclusão fica registrada. O que se copia vai à área de transferência do Chromium e, no Firefox e no WebKit, a uma de teste. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam.
 - `e2e/acesso.e2e.ts` prova o acesso: a página de entrada de cada perfil e a entrada nos quatro, a senha errada, o endereço direto sem sessão, a conta sem o perfil escolhido, o perfil sem permissão na tela e na API, os dados do navegador alterados, a recarga, a saída e a API com tokens reais, inválidos e de outro destino. Com `E2E_KEYCLOAK_ADMIN_PASSWORD` (a senha da conta do console do Keycloak, cujo usuário vai em `E2E_KEYCLOAK_ADMIN_USER` quando não é `admin`), prova também o bloqueio depois de senhas erradas e a sessão encerrada pelo Keycloak com as telas abertas; com `E2E_KEYCLOAK_CONTAINER` (o nome do contêiner), para e sobe o Keycloak para provar que ninguém entra sem ele. Essas três provas mudam o realm por um momento: rode-as num Keycloak descartável.
 - `e2e/inatividade.e2e.ts` prova o fim da sessão depois de 30 minutos sem interação, com o relógio do navegador adiantado pelo próprio teste: duas abas, o aviso aos 28 minutos, continuar numa aba, o fim em todas e no Keycloak, o computador que acorda além do limite, a recarga que não restaura a sessão, a chamada sem token enquanto o fim está a caminho, a tela que não abre com uma renovação terminada depois do limite, a recarga pouco antes do limite que não pede a sessão depois dele, a renovação que chega depois do fim e não reabre a conta anterior e o fim que não espera por um formulário com alterações não salvas. Ele responde às chamadas da API por conta própria e precisa só das telas e do Keycloak.
 
-`E2E_AUTH_URL` indica outro Keycloak (por padrão, `http://localhost:8180/realms/pedimova`), `E2E_BROWSERS` escolhe os navegadores (por padrão, os três) e `E2E_SCREENSHOTS`, uma pasta, guarda uma captura de cada passo.
+`E2E_APP_URL` e `E2E_API_URL` indicam outros endereços das telas e da API (por padrão, `http://localhost:5173` e `http://127.0.0.1:8080/api`), `E2E_AUTH_URL` indica outro Keycloak (por padrão, `http://localhost:8180/realms/pedimova`), `E2E_BROWSERS` escolhe os navegadores (por padrão, os três) e `E2E_SCREENSHOTS`, uma pasta, guarda uma captura de cada passo.
 
-### Serviço de cadastros (backend)
+### Gateway e serviço de cadastros (backend)
 
-Pré-requisitos: Java 25 (por exemplo, Eclipse Temurin) e Docker (o Docker Desktop, no Windows e no macOS). O Maven não precisa ser instalado: o serviço traz o Maven Wrapper (`mvnw`).
+O gateway (`backend/gateway`) recebe as chamadas em `/api` e as passa ao serviço de cadastros (`backend/masterdata-service`). Só passam as rotas listadas nele: uma rota nova da API precisa entrar em `ApiRoutes`. Quando o serviço não responde, o gateway diz o que houve: 503 sem conexão, 504 depois de 10 segundos. As decisões estão no registro [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md).
+
+Para rodar os dois direto no computador é preciso o Java 25 (por exemplo, Eclipse Temurin) e o Docker. O Maven não precisa ser instalado: cada projeto traz o Maven Wrapper (`mvnw`).
 
 A partir da raiz do repositório, suba o banco e o Keycloak, e depois o serviço:
 
 ```bash
-docker compose up -d masterdata-db keycloak
+docker compose stop frontend gateway masterdata-service
+docker compose up -d --wait masterdata-db keycloak
 cd backend/masterdata-service
 ./mvnw spring-boot:run
 ```
 
-O banco fica em `127.0.0.1:5433`, e o serviço cria as tabelas ao subir. Os dados continuam no volume do Docker quando o contêiner para: `docker compose stop` interrompe o banco, e `docker compose down -v` apaga o banco e os dados locais.
+Em outro terminal, o gateway:
+
+```bash
+cd backend/gateway
+./mvnw spring-boot:run
+```
+
+O banco fica em `127.0.0.1:5433`, e o serviço cria as tabelas ao subir. Os dados continuam no volume do Docker quando o contêiner para.
 
 O serviço responde em `http://localhost:8081/actuator/health` com HTTP 200:
 
@@ -354,11 +394,11 @@ O serviço responde em `http://localhost:8081/actuator/health` com HTTP 200:
 }
 ```
 
-Para compilar e rodar os testes: `./mvnw verify`. O Docker precisa estar em execução: os testes sobem um PostgreSQL próprio, num contêiner descartável, sem tocar no banco do Compose.
+Para compilar e rodar os testes de cada um: `./mvnw verify`. No serviço de cadastros, o Docker precisa estar em execução: os testes sobem um PostgreSQL próprio, num contêiner descartável, sem tocar no banco do Compose.
 
 No PowerShell, utilize `.\mvnw.cmd` no lugar de `./mvnw`. No Prompt de Comando, utilize `mvnw.cmd`.
 
-As rotas de produtos:
+As rotas de produtos, que o gateway abre com `/api` na frente:
 
 - `GET /products`: a lista, em páginas de 20, com os parâmetros `search` (parte do nome ou do SKU), `category`, `active`, `sortColumn` (`SKU`, `NAME` ou `PRICE`), `direction` (`ASC` ou `DESC`) e `page`, a partir de 1;
 - `GET /products/{id}`: um produto, com a versão no cabeçalho `ETag` (como `"3"`), ou 404 quando ele não existe. Com `If-None-Match` trazendo essa etiqueta, a resposta é 304, sem corpo;
@@ -403,20 +443,7 @@ A lista mostra o tipo, o nome, o documento, o e-mail, o telefone e a situação.
 
 Toda rota de produtos e de clientes exige um token de acesso do Keycloak no cabeçalho `Authorization: Bearer`, e cada perfil só chama o que a matriz de permissões permite (veja [Acesso e segurança](#acesso-e-segurança)).
 
-Com o serviço rodando, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`. A mesma descrição, com os tipos de conteúdo, as respostas de erro de cada rota, os cabeçalhos de versão e as regras do CPF e do CNPJ, fica em [`contracts/masterdata-service.openapi.json`](contracts/README.md), que um teste mantém igual ao código.
-
-#### Roteiro de verificação dos cadastros
-
-Com o serviço, o Keycloak e o frontend rodando, entre como **Administrador**, com a conta desse perfil:
-
-1. Em **Produtos**, use **Novo produto** e salve sem preencher: cada campo obrigatório mostra o que falta. Preencha, salve e recarregue a página: o produto continua lá.
-2. Cadastre outro produto com o mesmo SKU: o campo SKU diz que ele já existe.
-3. Abra o produto em duas abas. Salve uma mudança na primeira e outra na segunda: a segunda mostra o que mudou e não grava nada até você escolher entre a versão atual e as suas alterações.
-4. Desative o produto, confirme, e veja a situação mudar. Nos três pontos ao lado do botão, copie o SKU e o link, e cole o link em outra aba. Na lista, busque pelo nome ou SKU, filtre por categoria e situação, ordene pelo preço e mude de página: o endereço guarda tudo, e Voltar refaz o caminho.
-5. Em **Clientes**, cadastre uma pessoa física: um CPF com dígito errado é recusado no próprio campo. Cadastre outra com o mesmo CPF: o campo diz que ele já existe. Troque para pessoa jurídica: o campo passa a ser o CNPJ, que aceita letras.
-6. Busque o cliente pelo CPF ou CNPJ, com ou sem pontuação, e desative-o. Depois, nos três pontos, use **Excluir definitivamente**: o botão da janela só acende com o documento dele, e a lista volta sem o cliente. O mesmo documento pode ser cadastrado de novo.
-7. Saia e entre como **Financeiro**: o cliente aparece só para consulta, e **Novo cliente** não existe.
-8. Pare o serviço e recarregue a lista: ela diz que não conseguiu carregar. Suba o serviço de novo e use **Tentar de novo**.
+Com o serviço rodando direto no computador, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`. A mesma descrição, com os tipos de conteúdo, as respostas de erro de cada rota, os cabeçalhos de versão e as regras do CPF e do CNPJ, fica em [`contracts/masterdata-service.openapi.json`](contracts/README.md), que um teste mantém igual ao código.
 
 ### Acesso e segurança
 
@@ -486,14 +513,14 @@ Quando a plataforma for publicada, haverá dois ambientes separados:
 
 #### Roteiro de verificação do acesso
 
-Com o serviço, o Keycloak e o frontend rodando:
+Com a plataforma de pé:
 
 1. Abra `http://localhost:5173/app/clientes` sem ter entrado: a página de acesso pede um perfil e, depois de entrar, volta a esse endereço.
 2. Escolha **Estoquista**: a página de entrada do Keycloak mostra o perfil, com a cor dele. Digite uma senha errada: "Usuário ou senha incorretos.". Entre com a conta do estoquista.
 3. Abra `http://localhost:5173/app/clientes`: o estoquista vê a página de acesso negado, e o menu não mostra Clientes.
 4. Saia, escolha **Administrador** e entre com a conta do estoquista: a página de acesso diz que a conta não tem esse perfil, e nada abre.
 5. Entre como **Administrador**, com a conta dele, e recarregue a página: a sessão continua. Abra as ferramentas do navegador: o `localStorage` não tem token; do acesso, tem só a chave `pedimova.ultimaInteracao`, com o momento da última interação.
-6. Chame a API sem token, por exemplo `curl -i http://127.0.0.1:8081/customers`: 401, em `application/problem+json`.
+6. Chame a API sem token, por exemplo `curl -i http://localhost:8080/api/customers`: 401, em `application/problem+json`.
 7. Saia: a página inicial volta, e `/app` pede para entrar de novo, com a senha.
 8. Pare o Keycloak (`docker compose stop keycloak`) e tente entrar: a página diz que o serviço de acesso não respondeu. Uma aba em que você já tinha entrado volta à página de acesso em até 5 minutos, com "Sua sessão expirou. Entre de novo.". Suba-o de novo com `docker compose start keycloak`.
 
