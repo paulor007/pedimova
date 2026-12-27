@@ -45,6 +45,17 @@ class ProductionHttpsTests {
 			.containsHeader("Strict-Transport-Security");
 	}
 
+	// The gateway takes the /api off the path and says so: an address the
+	// service writes has to put it back, or it leads nowhere.
+	@Test
+	void writesAddressesAsTheGatewayOpensThem() {
+		assertThat(this.mvc.get()
+			.uri("http://service.internal:8081/products")
+			.header("X-Forwarded-Host", "api.pedimova.test")
+			.header("X-Forwarded-Prefix", "/api")).hasStatus3xxRedirection()
+			.hasHeader(HttpHeaders.LOCATION, "https://api.pedimova.test/api/products");
+	}
+
 	@Test
 	void answersHttpsWithHsts() {
 		assertThat(this.mvc.get().uri("https://api.pedimova.test/actuator/health")).hasStatusOk()
