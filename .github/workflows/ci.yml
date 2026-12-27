@@ -119,3 +119,80 @@ jobs:
       # -ntp (no transfer progress) leaves out the progress of each download.
       - name: Build and tests
         run: ./mvnw -B -ntp verify
+
+  # The gateway, a Maven project of its own.
+  gateway:
+    name: Gateway
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend/gateway
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: backend/gateway/pom.xml
+
+      - name: Build and tests
+        run: ./mvnw -B -ntp verify
+
+  # The whole platform with the one command of the README, on a machine that
+  # has only Docker, and the end-to-end tests over it.
+  platform:
+    name: Platform
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      E2E_BROWSERS: chromium
+      E2E_COMPOSE_PROJECT: pedimova
+      E2E_DB_CONTAINER: pedimova-masterdata-db-1
+      E2E_KEYCLOAK_CONTAINER: pedimova-keycloak-1
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # An account for the console of the Keycloak, which some proofs of the
+      # access need, with a password only this run knows.
+      - name: Account of the console
+        run: |
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          printf 'KC_BOOTSTRAP_ADMIN_USERNAME=admin\nKC_BOOTSTRAP_ADMIN_PASSWORD=%s\n' "$password" > keycloak/.env.admin
+          echo "E2E_KEYCLOAK_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      - name: One command
+        run: docker compose up -d --build --wait --wait-timeout 300
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+        working-directory: frontend
+
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+
+      - name: Platform
+        run: npm run e2e:plataforma
+        working-directory: frontend
+
+      - name: Products and customers
+        run: npm run e2e
+        working-directory: frontend
+
+      - name: Access and profiles
+        run: npm run e2e:acesso
+        working-directory: frontend
+
+      - name: What the containers said
+        if: failure()
+        run: docker compose ps -a && docker compose logs --tail 200
