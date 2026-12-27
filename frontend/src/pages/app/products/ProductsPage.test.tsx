@@ -79,6 +79,7 @@ function productsOver(rows: readonly ProductSummary[]) {
     update: unused,
     activate: unused,
     deactivate: unused,
+    delete: unused,
   };
   return { service, queries, list };
 }

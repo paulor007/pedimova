@@ -26,7 +26,7 @@ import { parseId, type CustomerId } from "../../../domain/ids";
 import { ORDER_STATUS } from "../../../domain/orderStatus";
 import { can } from "../../../domain/permissions";
 import { formatDateTime } from "../../../lib/dates";
-import { maskDocument } from "../../../lib/documents";
+import { maskDocument, normalizeDocument } from "../../../lib/documents";
 import { maskCep, maskPhone } from "../../../lib/masks";
 import { formatCents } from "../../../lib/money";
 import {
@@ -88,6 +88,9 @@ export function CustomerPage() {
   // The Atendente edits customers, but only the Administrador activates and
   // deactivates them; the heading still shows the situation to both.
   const canChangeSituation = can(session.profile, "customers:change-situation");
+  const canDelete = can(session.profile, "customers:delete");
+  const toast = useToast();
+  const navigate = useNavigate();
   const back = useListReturn(LIST_PATH);
   const copyActions = useCopyActions();
   const id = parseId<"Customer">(useParams().id ?? "");
@@ -180,7 +183,7 @@ export function CustomerPage() {
                     inactiveMeaning="Inativo: não faz novos pedidos. O cadastro e os pedidos já feitos continuam guardados, e o cliente pode ser ativado de novo."
                     blockedReason={
                       dirty
-                        ? "Salve ou descarte as alterações antes de mudar a situação."
+                        ? `Salve ou descarte as alterações antes de mudar a situação${canDelete && !stored.inUse ? " ou excluir" : ""}.`
                         : undefined
                     }
                     moreActions={copyActions({
@@ -191,6 +194,32 @@ export function CustomerPage() {
                       },
                       path: `${LIST_PATH}/${customer.id}`,
                     })}
+                    deletion={
+                      !canDelete
+                        ? undefined
+                        : stored.inUse
+                          ? {
+                              refusal:
+                                "Já foi usado em pedidos: pode ser desativado, mas não excluído.",
+                            }
+                          : {
+                              code: {
+                                label: CUSTOMER_KIND[stored.kind].document,
+                                value: maskDocument(stored.document),
+                              },
+                              normalize: normalizeDocument,
+                              run: (confirmation) =>
+                                customers.delete(
+                                  { id: stored.id, version: stored.version },
+                                  confirmation,
+                                ),
+                              onGone: (message) => {
+                                toast.success(message);
+                                // Back must not open the customer that is gone.
+                                void navigate(back.to, { replace: true });
+                              },
+                            }
+                    }
                     activate={() => customers.activate(customer.id)}
                     deactivate={() => customers.deactivate(customer.id)}
                     onChanged={loaded.reload}

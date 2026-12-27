@@ -38,6 +38,10 @@ export type CreatedPeriod = Readonly<{
  * - OUTDATED: the record changed since it was read; read it again before
  *   changing it, so that the change of someone else is not lost.
  * - NOT_FOUND: the record of the change no longer exists.
+ * - IN_USE: an order or a stock movement already used the record, which can
+ *   only be deactivated (RN17); asking again never works.
+ * - UNCONFIRMED: what was typed to confirm a deletion is not the code of the
+ *   record; nothing was deleted.
  * - FORBIDDEN: the profile of the session may not do this; the API refused
  *   it, whatever the screen showed.
  * - SESSION_ENDED: the API no longer accepts the session; entering again is
@@ -48,6 +52,8 @@ export type ServiceErrorKind =
   | "INVALID"
   | "OUTDATED"
   | "NOT_FOUND"
+  | "IN_USE"
+  | "UNCONFIRMED"
   | "FORBIDDEN"
   | "SESSION_ENDED";
 

@@ -36,6 +36,7 @@ function noProducts(): ProductService {
     update: never,
     activate: never,
     deactivate: never,
+    delete: never,
   };
 }
 

@@ -313,6 +313,7 @@ describe("generateDemoData (D4)", () => {
         "createdAt",
         "description",
         "id",
+        "inUse",
         "minimumStock",
         "name",
         "priceCents",

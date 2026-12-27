@@ -169,6 +169,10 @@ export type CallMessages = Readonly<{
   outdated?: string;
   /** When the record of a change no longer exists */
   notFound?: string;
+  /** When the record was already used, and cannot be deleted */
+  inUse?: string;
+  /** When the confirmation of a deletion is not the code of the record */
+  unconfirmed?: string;
 }>;
 
 const INVALID = "Confira os campos destacados.";
@@ -177,14 +181,23 @@ const FORBIDDEN = "Seu perfil não permite esta ação.";
 const OUTDATED =
   "Este cadastro mudou depois que você o abriu. Confira a versão atual antes de salvar.";
 const NOT_FOUND = "Este cadastro não existe mais.";
+const IN_USE =
+  "Este cadastro já foi usado e não pode ser excluído. Você pode desativá-lo.";
+const UNCONFIRMED =
+  "O que você digitou não é o código deste cadastro. Nada foi excluído.";
+
+/** The type the API gives the problem of deleting a record already used. */
+const RECORD_IN_USE = "urn:pedimova:problem:record-in-use";
 
 /**
  * Turns an answer that is not the success of the call into a ServiceError
  * a screen can act on, with its message:
  *
  * - 400, and 409 with fields (a value already taken): INVALID;
- * - 412 (another version), 428 (no version) and 409 without fields (two
- *   changes at the same moment): OUTDATED;
+ * - 409 with the type of a record in use: IN_USE;
+ * - 412 (another version), 428 (no version) and any other 409 (two changes
+ *   at the same moment): OUTDATED;
+ * - 422 (a deletion confirmed with something else): UNCONFIRMED;
  * - 404: NOT_FOUND;
  * - 401 (no valid token): SESSION_ENDED; 403 (a profile without the
  *   permission): FORBIDDEN;
@@ -204,6 +217,9 @@ export function failureOf(
         cause,
       });
     case 409:
+      if ((answer.body as Partial<Problem> | null)?.type === RECORD_IN_USE) {
+        return new ServiceError("IN_USE", messages.inUse ?? IN_USE, { cause });
+      }
       return fields.length > 0
         ? new ServiceError("INVALID", messages.invalid ?? INVALID, {
             fields,
@@ -217,6 +233,12 @@ export function failureOf(
       return new ServiceError("OUTDATED", messages.outdated ?? OUTDATED, {
         cause,
       });
+    case 422:
+      return new ServiceError(
+        "UNCONFIRMED",
+        messages.unconfirmed ?? UNCONFIRMED,
+        { cause },
+      );
     case 404:
       return new ServiceError("NOT_FOUND", messages.notFound ?? NOT_FOUND, {
         cause,
@@ -284,6 +306,19 @@ export async function call<Body>(
 /** If-Match for a change over this version: the ETag the API gave it. */
 export function ifMatch(version: number): Readonly<Record<string, string>> {
   return { "If-Match": `"${version}"` };
+}
+
+/**
+ * The headers of a deletion (RN17): the version the person read, and what
+ * they typed to confirm it, which the API compares with the record. It goes
+ * in a header because addresses are kept in logs, and a document is personal
+ * data.
+ */
+export function deletionHeaders(
+  version: number,
+  confirmation: string,
+): Readonly<Record<string, string>> {
+  return { ...ifMatch(version), "Deletion-Confirmation": confirmation };
 }
 
 /**

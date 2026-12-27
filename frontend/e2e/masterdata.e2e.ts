@@ -8,13 +8,18 @@
  *   E2E_APP_URL=http://localhost:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e
  *
  * E2E_BROWSERS picks the browsers (all three by default) and
- * E2E_SCREENSHOTS, a folder, keeps a picture of each step. Every run makes
+ * E2E_SCREENSHOTS, a folder, keeps a picture of each step. With
+ * E2E_DB_CONTAINER, the name of the container of the PostgreSQL, a test marks
+ * records as used, as orders and stock will once they exist (RN17), and reads
+ * the history of deletions, which no route shows. Every run makes
  * records of its own, with SKUs and documents no other run has: it needs a
  * database of its own, never one with data that matters.
  */
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { after, before, describe, it } from "node:test";
+import { promisify } from "node:util";
 
 import {
   chromium,
@@ -32,6 +37,8 @@ const BROWSERS: Record<string, BrowserType> = { chromium, firefox, webkit };
 const CHOSEN = (process.env.E2E_BROWSERS ?? "chromium,firefox,webkit").split(
   ",",
 );
+
+const DB_CONTAINER = process.env.E2E_DB_CONTAINER;
 
 /** A part of every SKU and name of this run, so runs never meet. */
 const RUN = Date.now().toString(36).toUpperCase().slice(-6);
@@ -155,6 +162,16 @@ async function expectFieldMessage(
 
 function textbox(page: Page, name: string) {
   return page.getByRole("textbox", { name, exact: true });
+}
+
+/** Runs SQL in the database of the masterdata service, and answers the text. */
+async function sql(statement: string): Promise<string> {
+  const { stdout } = await promisify(execFile)("docker", [
+    ...["exec", DB_CONTAINER as string],
+    ...["psql", "-U", "masterdata", "-d", "masterdata"],
+    ...["-v", "ON_ERROR_STOP=1", "-qtA", "-c", statement],
+  ]);
+  return stdout.trim();
 }
 
 async function readProduct(api: Api, id: string) {
@@ -606,6 +623,7 @@ for (const browserName of CHOSEN) {
       assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), [
         "Copiar SKU",
         "Copiar link do produto",
+        "Excluir definitivamente",
       ]);
       await picture(page, browserName, "menu-de-acoes");
       await option("Copiar SKU").click();
@@ -617,6 +635,7 @@ for (const browserName of CHOSEN) {
       await more.focus();
       await page.keyboard.press("ArrowUp");
       await option("Copiar link do produto").waitFor();
+      await page.keyboard.press("ArrowUp");
       await page.keyboard.press("Enter");
       await page.getByText("Link copiado.").waitFor();
       assert.equal(await copied(), `${APP_URL}/app/produtos/${id}`);
@@ -660,6 +679,295 @@ for (const browserName of CHOSEN) {
       );
       await viewer.context().close();
     });
+
+    it("exclui um produto nunca usado e volta para a lista como estava", async () => {
+      const sku = `E2E-${tag}-8`;
+      const data = {
+        sku,
+        name: `Cadastro por engano ${tag}`,
+        description: "",
+        category: "KITCHEN",
+        priceCents: 990,
+        minimumStock: 0,
+      };
+      const created = await api.post("/products", { data });
+      assert.equal(created.status(), 201);
+      const { id, inUse } = await created.json();
+      assert.equal(inUse, false);
+      const page = await newPage();
+      await signIn(page, "Administrador");
+      const search = `?busca=${sku.toLowerCase()}`;
+      const nothingFound = page.getByText(
+        "Mude a busca, a categoria ou a situação escolhida.",
+      );
+      await page.goto(`${APP_URL}/app/produtos${search}`);
+      await page
+        .getByRole("table", { name: "Produtos" })
+        .getByRole("link", { name: new RegExp(tag) })
+        .click();
+
+      const more = page.getByRole("button", { name: "Mais ações do produto" });
+      const dialog = page.getByRole("dialog");
+      const code = dialog.getByRole("textbox");
+      const confirm = dialog.getByRole("button", {
+        name: "Excluir definitivamente",
+      });
+      await more.click();
+      await page
+        .getByRole("menuitem", { name: "Excluir definitivamente" })
+        .click();
+      await dialog
+        .getByRole("heading", {
+          name: `Excluir definitivamente o produto ${sku}?`,
+        })
+        .waitFor();
+      // The SKU of another product, and Enter: the window waits.
+      await code.fill(`E2E-${tag}-7`);
+      assert.equal(await confirm.isDisabled(), true);
+      await page.keyboard.press("Enter");
+      assert.equal(await dialog.isVisible(), true);
+      assert.equal((await readProduct(api, id)).version, 0);
+      await code.fill(sku.toLowerCase());
+      await picture(page, browserName, "produto-excluir");
+      await confirm.click();
+
+      await page.getByText(`Produto ${sku} excluído.`).waitFor();
+      await page.waitForURL(`${APP_URL}/app/produtos${search}`);
+      await nothingFound.waitFor();
+      await picture(page, browserName, "produto-excluido");
+      assert.equal((await api.get(`/products/${id}`)).status(), 404);
+      // Back does not open what is gone: the list took its place.
+      await page.goBack();
+      await nothingFound.waitFor();
+      assert.ok(page.url().endsWith(`/app/produtos${search}`), page.url());
+
+      // The SKU is free again, for another record.
+      const again = await api.post("/products", { data });
+      assert.equal(again.status(), 201);
+      assert.notEqual((await again.json()).id, id);
+      await page.context().close();
+    });
+
+    it("exclui um cliente só pelo Administrador e com o CPF certo", async () => {
+      const document = newCpf();
+      const name = `Cliente por engano ${tag}`;
+      const created = await api.post("/customers", {
+        data: {
+          kind: "PERSON",
+          name,
+          document,
+          email: `engano.${tag.toLowerCase()}@exemplo.com.br`,
+          phone: "31987654321",
+          address: {
+            postalCode: "30140071",
+            street: "Rua dos Exemplos",
+            number: "10",
+            complement: null,
+            district: "Centro",
+            city: "Belo Horizonte",
+            state: "MG",
+          },
+        },
+      });
+      assert.equal(created.status(), 201);
+      const { id } = await created.json();
+      const path = `/customers/${id}`;
+      const deletion = (confirmation: string, version = 0) => ({
+        headers: {
+          "If-Match": `"${version}"`,
+          "Deletion-Confirmation": confirmation,
+        },
+      });
+
+      // The Atendente edits the customer, and neither the screen nor the API
+      // lets them delete it.
+      const attendant = apiAs("Atendente");
+      assert.equal(
+        (await attendant.delete(path, deletion(document))).status(),
+        403,
+      );
+      await attendant.dispose();
+      const viewer = await newPage();
+      await signIn(viewer, "Atendente");
+      await viewer.goto(`${APP_URL}/app/clientes/${id}`);
+      await viewer.getByRole("button", { name: "Salvar cliente" }).waitFor();
+      assert.equal(await viewer.getByText(/exclu/i).count(), 0);
+      await viewer.context().close();
+
+      // The API checks the confirmation by itself, and does not teach it.
+      const wrong = await api.delete(path, deletion(newCpf()));
+      assert.equal(wrong.status(), 422);
+      assert.doesNotMatch(await wrong.text(), new RegExp(document));
+      assert.equal(
+        (await api.delete(path, { headers: { "If-Match": '"0"' } })).status(),
+        400,
+      );
+      assert.equal(
+        (await api.delete(path, deletion(document, 9))).status(),
+        412,
+      );
+      assert.equal((await api.get(path)).status(), 200);
+
+      const page = await newPage();
+      await signIn(page, "Administrador");
+      await page.goto(`${APP_URL}/app/clientes/${id}`);
+      await page.getByRole("button", { name: "Mais ações do cliente" }).click();
+      await page
+        .getByRole("menuitem", { name: "Excluir definitivamente" })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("textbox").fill(maskCpf(document));
+      await picture(page, browserName, "cliente-excluir");
+      await page.keyboard.press("Enter");
+
+      await page.getByText(`Cliente ${name} excluído.`).waitFor();
+      await page.waitForURL(`${APP_URL}/app/clientes`);
+      assert.equal((await api.get(path)).status(), 404);
+      await page.context().close();
+    });
+
+    it("não exclui o que outra pessoa mudou com a janela aberta", async () => {
+      const sku = `E2E-${tag}-9`;
+      const data = {
+        sku,
+        name: `Bandeja ${tag}`,
+        description: "",
+        category: "KITCHEN",
+        priceCents: 2990,
+        minimumStock: 0,
+      };
+      const created = await api.post("/products", { data });
+      assert.equal(created.status(), 201);
+      const { id } = await created.json();
+      const page = await newPage();
+      await signIn(page, "Administrador");
+      await page.goto(`${APP_URL}/app/produtos/${id}`);
+      await page.getByRole("button", { name: "Mais ações do produto" }).click();
+      await page
+        .getByRole("menuitem", { name: "Excluir definitivamente" })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("textbox").fill(sku);
+
+      const changed = await api.put(`/products/${id}`, {
+        headers: { "If-Match": '"0"' },
+        data: { ...data, name: `Bandeja grande ${tag}` },
+      });
+      assert.equal(changed.status(), 200);
+      await page.keyboard.press("Enter");
+
+      await page
+        .getByRole("alert")
+        .filter({
+          hasText:
+            "Este produto mudou depois que você o abriu, e nada foi excluído.",
+        })
+        .waitFor();
+      await page
+        .getByRole("heading", { name: `Bandeja grande ${tag}` })
+        .waitFor();
+      assert.equal(await dialog.count(), 0);
+      assert.equal((await readProduct(api, id)).version, 1);
+      await page.context().close();
+    });
+
+    it(
+      "não exclui o que já foi usado, e registra o que excluiu",
+      { skip: DB_CONTAINER ? false : "needs E2E_DB_CONTAINER" },
+      async () => {
+        const create = async (number: number) => {
+          const created = await api.post("/products", {
+            data: {
+              sku: `E2E-${tag}-${number}`,
+              name: `Copo medidor ${number} ${tag}`,
+              description: "",
+              category: "KITCHEN",
+              priceCents: 1290,
+              minimumStock: 0,
+            },
+          });
+          assert.equal(created.status(), 201);
+          return ((await created.json()) as { id: string }).id;
+        };
+        const [used, neverUsed] = [await create(10), await create(11)];
+        const deletion = (number: number, version: number) => ({
+          headers: {
+            "If-Match": `"${version}"`,
+            "Deletion-Confirmation": `E2E-${tag}-${number}`,
+          },
+        });
+        // Opened before the first use: the screen still offers the deletion.
+        const page = await newPage();
+        await signIn(page, "Administrador");
+        await page.goto(`${APP_URL}/app/produtos/${used}`);
+        await page
+          .getByRole("button", { name: "Mais ações do produto" })
+          .click();
+        await page
+          .getByRole("menuitem", { name: "Excluir definitivamente" })
+          .click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("textbox").fill(`E2E-${tag}-10`);
+
+        await sql(
+          `UPDATE product SET in_use_since = now(), version = version + 1 WHERE id = '${used}'`,
+        );
+        await page.keyboard.press("Enter");
+
+        await page
+          .getByRole("alert")
+          .filter({
+            hasText:
+              "Este produto já foi usado em pedidos ou no estoque e não pode ser excluído.",
+          })
+          .waitFor();
+        await page
+          .getByText(
+            "Já foi usado em pedidos ou no estoque: pode ser desativado, mas não excluído.",
+          )
+          .waitFor();
+        assert.equal(await dialog.count(), 0);
+        await picture(page, browserName, "produto-em-uso");
+        await page
+          .getByRole("button", { name: "Mais ações do produto" })
+          .click();
+        const menu = page.getByRole("menu");
+        await menu.waitFor();
+        assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), [
+          "Copiar SKU",
+          "Copiar link do produto",
+        ]);
+        await page.context().close();
+
+        // The API refuses it whatever the version, and so does the database.
+        const refused = await api.delete(`/products/${used}`, deletion(10, 1));
+        assert.equal(refused.status(), 409);
+        assert.equal(
+          (await refused.json()).type,
+          "urn:pedimova:problem:record-in-use",
+        );
+        await assert.rejects(
+          sql(`DELETE FROM product WHERE id = '${used}'`),
+          /a product in use cannot be deleted/,
+        );
+        assert.equal((await readProduct(api, used)).inUse, true);
+
+        // What goes away leaves who and when, once.
+        assert.equal(
+          (
+            await api.delete(`/products/${neverUsed}`, deletion(11, 0))
+          ).status(),
+          204,
+        );
+        assert.equal(
+          await sql(
+            `SELECT kind, sku, account_id IS NOT NULL, account_name IS NOT NULL
+             FROM deletion_record WHERE record_id IN ('${used}', '${neverUsed}')`,
+          ),
+          `PRODUCT|E2E-${tag}-11|t|t`,
+        );
+      },
+    );
 
     it("volta para a lista com os filtros, mesmo depois de recarregar", async () => {
       const sku = `E2E-${tag}-4`;
@@ -846,7 +1154,7 @@ for (const browserName of CHOSEN) {
           name: `Mais ações do ${noun}`,
         });
         await more.click();
-        const menu = page.getByRole("menu", { name: `Mais ações do ${noun}` });
+        const menu = page.getByRole("menu");
         await menu.waitFor();
         const [box, button] = [
           await menu.boundingBox(),

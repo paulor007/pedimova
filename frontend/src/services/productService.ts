@@ -52,7 +52,8 @@ export type ProductDraft = Readonly<
  * Products as the screens see them. A write rejects with a ServiceError:
  * INVALID with the fields the API refused, such as a SKU already taken;
  * OUTDATED when the product changed after it was read; NOT_FOUND when it
- * no longer exists; UNAVAILABLE when the API does not answer.
+ * no longer exists; UNAVAILABLE when the API does not answer. A deletion
+ * also rejects with IN_USE and UNCONFIRMED.
  */
 export type ProductService = Readonly<{
   list: (
@@ -71,6 +72,16 @@ export type ProductService = Readonly<{
   ) => Promise<Product>;
   /** Puts the product back in new orders (RN02); nothing if already active */
   activate: (id: ProductId, options?: CallOptions) => Promise<void>;
-  /** Takes the product out of new orders, never deleting it (RN17) */
+  /** Takes the product out of new orders; it can be activated again */
   deactivate: (id: ProductId, options?: CallOptions) => Promise<void>;
+  /**
+   * Deletes the product for good, over the version it was read in, only if
+   * it was never used (RN17). The confirmation is what the person typed:
+   * its SKU.
+   */
+  delete: (
+    product: Pick<Product, "id" | "version">,
+    confirmation: string,
+    options?: CallOptions,
+  ) => Promise<void>;
 }>;

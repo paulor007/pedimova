@@ -134,6 +134,7 @@ describe("a write in the demonstration", () => {
       products.update(before!, draft),
       products.activate(first.id),
       products.deactivate(first.id),
+      products.delete(before!, before!.sku),
     ];
 
     for (const write of writes) {

@@ -248,6 +248,7 @@ describe("the fields of a customer saved", () => {
     id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f0101" as CustomerId,
     ...draftOf(COMPANY),
     active: true,
+    inUse: false,
     createdAt: "2026-11-02T13:00:00Z",
     updatedAt: "2026-11-02T13:00:00Z",
     version: 1,

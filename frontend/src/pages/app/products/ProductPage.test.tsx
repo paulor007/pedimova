@@ -25,6 +25,7 @@ const BOTTLE: Product = {
   priceCents: 8990,
   minimumStock: 5,
   active: true,
+  inUse: true,
   createdAt: "2026-11-02T13:00:00Z",
   updatedAt: "2026-11-02T13:00:00Z",
   version: 3,
@@ -38,6 +39,7 @@ const STAPLER: Product = {
   description: "",
   category: "OFFICE",
   priceCents: 2590,
+  inUse: false,
   version: 0,
 };
 
@@ -89,6 +91,7 @@ function productsApi(initial: readonly Product[] = [BOTTLE, STAPLER]) {
         id,
         ...draft,
         active: true,
+        inUse: false,
         createdAt: "2026-12-15T15:00:00Z",
         updatedAt: "2026-12-15T15:00:00Z",
         version: 0,
@@ -115,6 +118,25 @@ function productsApi(initial: readonly Product[] = [BOTTLE, STAPLER]) {
     }),
     deactivate: vi.fn<ProductService["deactivate"]>(async (id) => {
       change(id, { active: false });
+    }),
+    delete: vi.fn<ProductService["delete"]>(async ({ id, version }) => {
+      const current = saved.get(id);
+      if (!current) {
+        throw new ServiceError("NOT_FOUND", "Este produto não existe mais.");
+      }
+      if (current.inUse) {
+        throw new ServiceError(
+          "IN_USE",
+          "Este produto já foi usado em pedidos ou no estoque e não pode ser excluído. Você pode desativá-lo.",
+        );
+      }
+      if (current.version !== version) {
+        throw new ServiceError(
+          "OUTDATED",
+          "Este produto mudou depois que você o abriu, e nada foi excluído. Confira a versão atual.",
+        );
+      }
+      saved.delete(id);
     }),
   } satisfies ProductService;
 
@@ -718,6 +740,259 @@ describe("the other actions of a product", () => {
         page.getByRole("dialog", { name: "Desativar o produto COZ-999?" }),
       )
       .toBeVisible();
+  });
+});
+
+describe("deleting a product for good (RN17)", () => {
+  const STAPLER_PATH = `/app/produtos/${STAPLER_ID}`;
+  const more = () =>
+    page.getByRole("button", { name: "Mais ações do produto" });
+  const action = () =>
+    page.getByRole("menuitem", { name: "Excluir definitivamente" });
+  const dialog = () => page.getByRole("dialog");
+  const code = () => dialog().getByRole("textbox", { name: "SKU do produto" });
+  const confirm = () =>
+    dialog().getByRole("button", { name: "Excluir definitivamente" });
+
+  async function askToDelete() {
+    await userEvent.click(more());
+    await userEvent.click(action());
+    await expect.element(dialog()).toBeVisible();
+  }
+
+  it("goes back to the list as it was, leaving no way back to it", async () => {
+    const api = productsApi();
+    const { router } = await openProduct(api.service, {
+      pathname: STAPLER_PATH,
+      state: { listSearch: "?busca=gramp&pagina=2" },
+    });
+
+    await askToDelete();
+    await expect
+      .element(dialog())
+      .toHaveAccessibleName("Excluir definitivamente o produto ESC-002?");
+    await expect.element(code()).toHaveFocus();
+    // The SKU in any case, as in the form.
+    await userEvent.keyboard("esc-002");
+    await userEvent.click(confirm());
+
+    await expect
+      .element(page.getByRole("heading", { name: "Lista de produtos" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByText("Produto ESC-002 excluído."))
+      .toBeVisible();
+    expect(api.service.delete).toHaveBeenCalledExactlyOnceWith(
+      { id: STAPLER_ID, version: 0 },
+      "ESC-002",
+    );
+    expect(router.state.location).toMatchObject({
+      pathname: "/app/produtos",
+      search: "?busca=gramp&pagina=2",
+    });
+    expect(router.state.historyAction).toBe("REPLACE");
+  });
+
+  it("waits for the whole SKU of this product", async () => {
+    const api = productsApi();
+    await openProduct(api.service, STAPLER_PATH);
+    await askToDelete();
+    await expect.element(confirm()).toBeDisabled();
+
+    for (const typed of ["ESC-00", "COZ-001", "ESC-0022", "Grampeador"]) {
+      await userEvent.fill(code(), typed);
+      await expect.element(confirm()).toBeDisabled();
+      await userEvent.keyboard("{Enter}");
+      // A submit that reaches the form without the button.
+      dialog().element().querySelector("form")?.requestSubmit();
+    }
+    expect(api.service.delete).not.toHaveBeenCalled();
+
+    await userEvent.fill(code(), "ESC-002");
+    await expect.element(confirm()).toBeEnabled();
+  });
+
+  it("changes nothing when the person gives up, and asks again from zero", async () => {
+    const api = productsApi();
+    await openProduct(api.service, STAPLER_PATH);
+    await askToDelete();
+    await userEvent.fill(code(), "ESC-002");
+
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Manter produto" }),
+    );
+
+    await expect.element(dialog()).not.toBeInTheDocument();
+    await expect.element(more()).toHaveFocus();
+    expect(api.service.delete).not.toHaveBeenCalled();
+    await askToDelete();
+    await expect.element(code()).toHaveValue("");
+    await expect.element(confirm()).toBeDisabled();
+  });
+
+  it("is not offered for a product already used, and says why", async () => {
+    await openProduct(productsApi().service, `/app/produtos/${BOTTLE_ID}`);
+
+    await expect
+      .element(
+        page.getByText(
+          "Já foi usado em pedidos ou no estoque: pode ser desativado, mas não excluído.",
+        ),
+      )
+      .toBeVisible();
+    await userEvent.click(more());
+    await expect
+      .element(page.getByRole("menuitem", { name: "Copiar SKU" }))
+      .toBeVisible();
+    await expect.element(action()).not.toBeInTheDocument();
+  });
+
+  it("gives up when the product was used with the window open", async () => {
+    const api = productsApi();
+    await openProduct(api.service, STAPLER_PATH);
+    await askToDelete();
+    await userEvent.fill(code(), "ESC-002");
+    api.changeBySomeoneElse(STAPLER_ID, { inUse: true });
+
+    await userEvent.click(confirm());
+
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent(
+        "Este produto já foi usado em pedidos ou no estoque e não pode ser excluído. Você pode desativá-lo.",
+      );
+    await expect.element(dialog()).not.toBeInTheDocument();
+    // Read again, the screen no longer offers what the API refuses.
+    await expect.element(page.getByText(/^Já foi usado/)).toBeVisible();
+    expect(api.saved.has(STAPLER_ID)).toBe(true);
+  });
+
+  it("deletes nothing over a version the person did not read", async () => {
+    const api = productsApi();
+    await openProduct(api.service, STAPLER_PATH);
+    await askToDelete();
+    await userEvent.fill(code(), "ESC-002");
+    api.changeBySomeoneElse(STAPLER_ID, { name: "Grampeador industrial" });
+
+    await userEvent.click(confirm());
+
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent(
+        "Este produto mudou depois que você o abriu, e nada foi excluído. Confira a versão atual.",
+      );
+    await expect
+      .element(page.getByRole("heading", { name: "Grampeador industrial" }))
+      .toBeVisible();
+    expect(api.saved.has(STAPLER_ID)).toBe(true);
+
+    await askToDelete();
+    await userEvent.fill(code(), "ESC-002");
+    await userEvent.click(confirm());
+    await expect
+      .element(page.getByText("Produto ESC-002 excluído."))
+      .toBeVisible();
+    expect(api.service.delete).toHaveBeenLastCalledWith(
+      { id: STAPLER_ID, version: 1 },
+      "ESC-002",
+    );
+  });
+
+  // The first answer is lost on the way, after the deletion was done.
+  it("can be tried again when no answer comes", async () => {
+    const api = productsApi();
+    api.service.delete.mockImplementationOnce(async ({ id }) => {
+      api.saved.delete(id);
+      throw new ServiceError(
+        "UNAVAILABLE",
+        "Não foi possível excluir o produto agora. Tente de novo.",
+      );
+    });
+    await openProduct(api.service, STAPLER_PATH);
+    await askToDelete();
+    await userEvent.fill(code(), "ESC-002");
+    await userEvent.click(confirm());
+    await expect
+      .element(dialog().getByRole("alert"))
+      .toHaveTextContent(
+        "Não foi possível excluir o produto agora. Tente de novo.",
+      );
+    await expect.element(code()).toHaveValue("ESC-002");
+
+    await userEvent.click(confirm());
+
+    await expect
+      .element(page.getByText("Produto ESC-002 já não existe mais."))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("heading", { name: "Lista de produtos" }))
+      .toBeVisible();
+  });
+
+  it("deletes once, however many times it is confirmed", async () => {
+    const api = productsApi();
+    const answer = deferred<void>();
+    api.service.delete.mockImplementationOnce(() => answer.promise);
+    await openProduct(api.service, STAPLER_PATH);
+    await askToDelete();
+    await userEvent.fill(code(), "ESC-002");
+
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .element(dialog().getByRole("button", { name: "Excluindo…" }))
+      .toHaveAttribute("aria-disabled", "true");
+    await userEvent.keyboard("{Enter}");
+    dialog().element().querySelector("form")?.requestSubmit();
+    // Escape does not leave a deletion halfway.
+    await userEvent.keyboard("{Escape}");
+    await expect.element(dialog()).toBeVisible();
+
+    answer.resolve();
+    await expect
+      .element(page.getByText("Produto ESC-002 excluído."))
+      .toBeVisible();
+    expect(api.service.delete).toHaveBeenCalledOnce();
+  });
+
+  it("waits for the changes of the form to be saved or discarded", async () => {
+    await openProduct(productsApi().service, STAPLER_PATH);
+    await userEvent.type(field("Nome"), " preto");
+
+    await expect
+      .element(
+        page.getByText(
+          "Salve ou descarte as alterações antes de mudar a situação ou excluir.",
+        ),
+      )
+      .toBeVisible();
+    await userEvent.click(more());
+    await expect.element(action()).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(action(), { force: true });
+    await expect.element(dialog()).not.toBeInTheDocument();
+  });
+
+  it("asks for the SKU just saved, over its version", async () => {
+    const api = productsApi();
+    await openProduct(api.service, STAPLER_PATH);
+    await userEvent.fill(field("SKU"), "ESC-099");
+    await userEvent.click(save());
+    await expect
+      .element(page.getByText("Produto ESC-099 salvo."))
+      .toBeVisible();
+
+    await askToDelete();
+    await userEvent.fill(code(), "ESC-002");
+    await expect.element(confirm()).toBeDisabled();
+    await userEvent.fill(code(), "ESC-099");
+    await userEvent.click(confirm());
+
+    await expect
+      .element(page.getByText("Produto ESC-099 excluído."))
+      .toBeVisible();
+    expect(api.service.delete).toHaveBeenCalledExactlyOnceWith(
+      { id: STAPLER_ID, version: 1 },
+      "ESC-099",
+    );
   });
 });
 

@@ -1,6 +1,6 @@
 import type { StatusTone } from "./common";
 
-/** Situation of a product or a customer: never deleted, only deactivated (RN17). */
+/** Situation of a product or a customer, which people turn on and off (RN17). */
 export function situationOf(active: boolean): {
   label: string;
   tone: StatusTone;

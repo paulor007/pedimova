@@ -58,6 +58,39 @@ describe("checkInvariants", () => {
     });
   });
 
+  describe("use (RN17)", () => {
+    it("finds a customer and a product of an order not marked as used", () => {
+      const cited = order(1042);
+      const [item] = cited.items;
+
+      expect(
+        checkInvariants(
+          changed({
+            customers: data.customers.map((c) =>
+              c.id === cited.customer.id ? { ...c, inUse: false } : c,
+            ),
+            products: data.products.map((p) =>
+              p.id === item.productId ? { ...p, inUse: false } : p,
+            ),
+          }),
+        ),
+      ).toEqual([
+        `customer ${cited.customer.id}: cited, but not in use`,
+        `${item.sku}: cited, but not in use`,
+      ]);
+    });
+
+    it("accepts what nothing cites yet as never used", () => {
+      const cited = new Set(data.orders.map((o) => o.customer.id));
+      const free = data.customers.filter((c) => !cited.has(c.id));
+
+      expect(free.every((c) => !c.inUse)).toBe(true);
+      expect(
+        data.customers.filter((c) => cited.has(c.id)).every((c) => c.inUse),
+      ).toBe(true);
+    });
+  });
+
   describe("stock", () => {
     const balanceOf = (sku: string) =>
       one(data.balances, (b) => b.productId === product(sku).id);

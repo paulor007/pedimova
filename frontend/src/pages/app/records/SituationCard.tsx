@@ -1,4 +1,4 @@
-import { Power, PowerOff } from "lucide-react";
+import { Power, PowerOff, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { ActionMenu, type MenuAction } from "../../../components/ui/ActionMenu";
@@ -7,6 +7,7 @@ import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import { useToast } from "../../../components/ui/toast/useToast";
+import { DeletionDialog, type Deletion } from "./DeletionDialog";
 import { errorMessage } from "./errorMessage";
 import { SituationBadge } from "./SituationBadge";
 
@@ -24,6 +25,11 @@ type SituationCardProps = {
   blockedReason?: string;
   /** The secondary actions this person can take, in the menu beside it */
   moreActions: readonly MenuAction[];
+  /**
+   * For who may delete the record: how to, or why it cannot be deleted any
+   * more, such as after its first order. The others see neither.
+   */
+  deletion?: Deletion | Readonly<{ refusal: string }>;
   activate: () => Promise<void>;
   deactivate: () => Promise<void>;
   /** After a change: the screen reads the record again */
@@ -33,9 +39,10 @@ type SituationCardProps = {
 /**
  * The situation of a product or a customer, and the action that changes
  * it. Deactivating asks first, with the exact verb; activating does not,
- * since it only gives back what deactivating took. Neither deletes the
- * record (RN17). What else can be done with the record waits in the menu
- * beside it, unsaved changes or not: nothing there changes the situation.
+ * since it only gives back what deactivating took. What else can be done
+ * with the record waits in the menu beside it. Copying works with unsaved
+ * changes or not; deleting, the last one, waits for them as the situation
+ * does, and only exists for a record never used (RN17).
  */
 export function SituationCard({
   noun,
@@ -45,15 +52,33 @@ export function SituationCard({
   inactiveMeaning,
   blockedReason,
   moreActions,
+  deletion,
   activate,
   deactivate,
   onChanged,
 }: SituationCardProps) {
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [running, setRunning] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const runningRef = useRef(false);
+  const canDelete = deletion !== undefined && "run" in deletion;
+  const actions: readonly MenuAction[] = canDelete
+    ? [
+        ...moreActions,
+        {
+          label: "Excluir definitivamente",
+          icon: Trash2,
+          tone: "danger",
+          disabled: blockedReason !== undefined,
+          onSelect: () => {
+            setFailure(null);
+            setDeleting(true);
+          },
+        },
+      ]
+    : moreActions;
 
   async function run(action: () => Promise<void>, done: string) {
     // A second click while the first runs changes nothing.
@@ -118,12 +143,15 @@ export function SituationCard({
             )}
             {active ? `Desativar ${noun}` : `Ativar ${noun}`}
           </Button>
-          <ActionMenu label={`Mais ações do ${noun}`} actions={moreActions} />
+          <ActionMenu label={`Mais ações do ${noun}`} actions={actions} />
         </div>
         {blockedReason && (
           <p id="situacao-bloqueada" className="text-sm text-fg-muted">
             {blockedReason}
           </p>
+        )}
+        {deletion && "refusal" in deletion && (
+          <p className="text-sm text-fg-muted">{deletion.refusal}</p>
         )}
       </div>
 
@@ -145,6 +173,20 @@ export function SituationCard({
           setFailure(null);
         }}
       />
+
+      {canDelete && (
+        <DeletionDialog
+          open={deleting}
+          noun={noun}
+          name={name}
+          deletion={deletion}
+          onClose={() => setDeleting(false)}
+          onRefused={(message) => {
+            setFailure(message);
+            onChanged();
+          }}
+        />
+      )}
     </Card>
   );
 }

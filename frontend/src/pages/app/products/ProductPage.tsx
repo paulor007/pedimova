@@ -76,6 +76,9 @@ export function ProductPage() {
   const { products } = useServices();
   const session = useSession();
   const canManage = can(session.profile, "products:manage");
+  const canDelete = can(session.profile, "products:delete");
+  const toast = useToast();
+  const navigate = useNavigate();
   const back = useListReturn(LIST_PATH);
   const copyActions = useCopyActions();
   const id = parseId<"Product">(useParams().id ?? "");
@@ -163,7 +166,7 @@ export function ProductPage() {
               inactiveMeaning="Inativo: não entra em novos pedidos. Os pedidos já feitos continuam como estão, e o produto pode ser ativado de novo."
               blockedReason={
                 dirty
-                  ? "Salve ou descarte as alterações antes de mudar a situação."
+                  ? `Salve ou descarte as alterações antes de mudar a situação${canDelete && !stored.inUse ? " ou excluir" : ""}.`
                   : undefined
               }
               moreActions={copyActions({
@@ -171,6 +174,29 @@ export function ProductPage() {
                 code: { label: "SKU", value: stored.sku },
                 path: `${LIST_PATH}/${product.id}`,
               })}
+              deletion={
+                !canDelete
+                  ? undefined
+                  : stored.inUse
+                    ? {
+                        refusal:
+                          "Já foi usado em pedidos ou no estoque: pode ser desativado, mas não excluído.",
+                      }
+                    : {
+                        code: { label: "SKU", value: stored.sku },
+                        normalize: skuInput,
+                        run: (confirmation) =>
+                          products.delete(
+                            { id: stored.id, version: stored.version },
+                            confirmation,
+                          ),
+                        onGone: (message) => {
+                          toast.success(message);
+                          // Back must not open the product that is gone.
+                          void navigate(back.to, { replace: true });
+                        },
+                      }
+              }
               activate={() => products.activate(product.id)}
               deactivate={() => products.deactivate(product.id)}
               onChanged={loaded.reload}

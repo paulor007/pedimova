@@ -6,6 +6,7 @@ import {
   apiBaseUrl,
   call,
   failureOf,
+  deletionHeaders,
   fieldsOf,
   httpClient,
   ifMatch,
@@ -342,7 +343,12 @@ describe("an answer that is not the success", () => {
     ],
     [403, undefined, "FORBIDDEN", "Seu perfil não permite esta ação."],
     [405, undefined, "UNAVAILABLE", "Não foi possível salvar agora."],
-    [422, undefined, "UNAVAILABLE", "Não foi possível salvar agora."],
+    [
+      422,
+      undefined,
+      "UNCONFIRMED",
+      "O que você digitou não é o código deste cadastro. Nada foi excluído.",
+    ],
     [500, undefined, "UNAVAILABLE", "Não foi possível salvar agora."],
     [503, undefined, "UNAVAILABLE", "Não foi possível salvar agora."],
   ] as const)("%i with fields %j is %s", (status, errors, kind, message) => {
@@ -351,6 +357,23 @@ describe("an answer that is not the success", () => {
 
     expect(error).toBeInstanceOf(ServiceError);
     expect([error.kind, error.message]).toEqual([kind, message]);
+  });
+
+  // The one 409 that reading the record again does not solve.
+  it("tells a record in use by the type of the problem", () => {
+    const { body } = problem(
+      409,
+      undefined,
+      "urn:pedimova:problem:record-in-use",
+    );
+
+    expect(
+      failureOf({ status: 409, body, etag: null }, MESSAGES),
+    ).toMatchObject({
+      kind: "IN_USE",
+      message:
+        "Este cadastro já foi usado e não pode ser excluído. Você pode desativá-lo.",
+    });
   });
 
   it("uses the messages of the call, when it has them", () => {
@@ -454,6 +477,15 @@ describe("a call", () => {
         MESSAGES,
       ),
     ).rejects.toBe("gone");
+  });
+});
+
+describe("the headers of a deletion", () => {
+  it("are the version read and what the person typed", () => {
+    expect(deletionHeaders(7, "ESC-010")).toEqual({
+      "If-Match": '"7"',
+      "Deletion-Confirmation": "ESC-010",
+    });
   });
 });
 

@@ -39,6 +39,7 @@ function someProducts(): ProductService {
             priceCents: 8990,
             minimumStock: 5,
             active: true,
+            inUse: true,
             createdAt: "2026-11-02T13:00:00Z",
             updatedAt: "2026-11-02T13:00:00Z",
             version: 0,
@@ -49,6 +50,7 @@ function someProducts(): ProductService {
     update: never,
     activate: never,
     deactivate: never,
+    delete: never,
   };
 }
 
@@ -69,6 +71,7 @@ function someCustomers(): CustomerService {
     update: never,
     activate: never,
     deactivate: never,
+    delete: never,
   };
 }
 

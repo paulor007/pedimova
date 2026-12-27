@@ -28,8 +28,13 @@ export type Product = Readonly<{
   priceCents: number;
   /** Below this available quantity the stock shows an alert (RF08) */
   minimumStock: number;
-  /** Only active products enter new orders (RN02); never deleted (RN17) */
+  /** Only active products enter new orders (RN02) */
   active: boolean;
+  /**
+   * An order or a stock movement already used it, even if it was cancelled
+   * later: from then on it is deactivated, never deleted (RN17)
+   */
+  inUse: boolean;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
   version: number;
