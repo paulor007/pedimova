@@ -700,6 +700,17 @@ class CustomerControllerTests {
 			.doesNotContain("52998224725", "Maria", "contato@example.com", "31998765432");
 	}
 
+	@Test
+	void takesTheDocumentOfADeletedCustomerAgain() {
+		UUID id = insert("PERSON", "Maria da Silva", "52998224725", true);
+		assertThat(deleteCustomer(id, "\"0\"", "52998224725")).hasStatus(HttpStatus.NO_CONTENT);
+
+		assertThat(postCustomer(customer("PERSON", "Maria Souza", "52998224725"))).hasStatus(HttpStatus.CREATED)
+			.bodyJson()
+			.extractingPath("$.id")
+			.isNotEqualTo(id.toString());
+	}
+
 	// A customer with the address of every test; the kind, the name, the
 	// document and the situation vary.
 	private UUID insert(String kind, String name, String document, boolean active) {
