@@ -50,7 +50,7 @@ O console fica em http://localhost:8180/admin. Essa conta é temporária e local
 - **Fluxo de entrada:** o cliente das telas, `pedimova-web`, aceita só o código de autorização com PKCE S256. Ele é público, sem segredo no navegador; os endereços de retorno e de saída aceitos são somente os da aplicação. O cliente `admin-cli`, que o Keycloak cria em todo realm, ainda aceita usuário e senha direto; a API recusa os tokens dele (item N3 das [pendências](../docs/pendencias-do-acesso.md)).
 - **Senhas:** ficam no Keycloak, que guarda apenas o hash. Usuário ou senha errados recebem a mesma mensagem, sem dizer qual dos dois errou.
 - **Tentativas:** depois de 5 senhas erradas, a conta espera 1 minuto antes de tentar de novo; a espera cresce até 15 minutos.
-- **Sessão:** o token de acesso vale 5 minutos e é renovado em segundo plano enquanto a pessoa usa a plataforma. Cada renovação troca o token de renovação, e o anterior deixa de valer. Os limites da sessão estão em [Limites da sessão](#limites-da-sessão).
+- **Sessão:** o token de acesso vale 2 minutos e é renovado em segundo plano enquanto a pessoa usa a plataforma. Cada renovação troca o token de renovação, e o anterior deixa de valer. Os limites da sessão estão em [Limites da sessão](#limites-da-sessão).
 - **Tokens:** o token de acesso leva o papel da conta em `realm_access.roles` e o serviço de cadastros na audiência (`pedimova-masterdata`); não leva e-mail. O token de identidade leva os perfis em `perfis`, para as telas.
 - **Página de entrada:** sem cadastro, sem recuperação de senha e sem "lembrar de mim". A política de segurança de conteúdo não permite scripts externos nem inline.
 - **Registros:** os eventos de entrada, saída e erro ficam no Keycloak por 7 dias e não vão para o log do contêiner, que não registra usuários nem endereços.
@@ -59,7 +59,7 @@ O console fica em http://localhost:8180/admin. Essa conta é temporária e local
 
 | Configuração do realm   | Valor               | Efeito                                                                   |
 | ----------------------- | ------------------- | ------------------------------------------------------------------------ |
-| `accessTokenLifespan`   | 300 s (5 minutos)   | Validade nominal do token de acesso; a API aceita até 60 segundos a mais |
+| `accessTokenLifespan`   | 120 s (2 minutos)   | Validade nominal do token de acesso; a API aceita até 15 segundos a mais |
 | `ssoSessionIdleTimeout` | 1800 s (30 minutos) | Encerra a sessão do Keycloak 30 minutos depois do último uso             |
 | `ssoSessionMaxLifespan` | 36000 s (10 horas)  | Encerra a sessão do Keycloak 10 horas depois da entrada, mesmo com uso   |
 

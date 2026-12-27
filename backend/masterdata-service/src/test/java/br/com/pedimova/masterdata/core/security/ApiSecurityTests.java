@@ -215,17 +215,21 @@ class ApiSecurityTests {
 		assertThat(result).body().asString().doesNotContain(token);
 	}
 
-	// A token that is still within a minute of its expiry passes: the clocks
-	// of two machines are never exactly equal.
+	// The clocks of two machines are never exactly equal: 15 seconds after its
+	// expiry a token still passes, and no more than that.
 	@Test
-	void toleratesAMinuteOfDifferenceBetweenClocks() {
-		Instant now = Instant.now();
-		String token = TestIdentityProvider.sign(TestIdentityProvider.claimsFor("ATTENDANT")
-			.issueTime(Date.from(now.minus(Duration.ofMinutes(5))))
-			.expirationTime(Date.from(now.minus(Duration.ofSeconds(20))))
-			.build());
+	void toleratesOnlyASmallDifferenceBetweenClocks() {
+		assertThat(request(HttpMethod.GET, "/customers", expiredFor(8))).hasStatusOk();
+		assertThat(request(HttpMethod.GET, "/customers", expiredFor(20))).hasStatus(HttpStatus.UNAUTHORIZED);
+	}
 
-		assertThat(request(HttpMethod.GET, "/customers", token)).hasStatusOk();
+	private static String expiredFor(long seconds) {
+		Instant expiry = Instant.now().minusSeconds(seconds);
+		return TestIdentityProvider.sign(TestIdentityProvider.claimsFor("ATTENDANT")
+			.issueTime(Date.from(expiry.minus(Duration.ofMinutes(2))))
+			.notBeforeTime(Date.from(expiry.minus(Duration.ofMinutes(2))))
+			.expirationTime(Date.from(expiry))
+			.build());
 	}
 
 	// Only the realm roles that are one of the four profiles count. A role

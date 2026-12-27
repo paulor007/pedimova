@@ -36,8 +36,9 @@ services:
       timeout: 3s
       retries: 10
 
-  # The single door of the API. Each service stays in the network of the
-  # containers, without a port of its own on this computer.
+  # The single door of the API: no call gets past it without a valid access
+  # token. Each service stays in the network of the containers, without a port
+  # of its own on this computer.
   gateway:
     build:
       context: backend/gateway
@@ -47,6 +48,9 @@ services:
       # Every address of the container; the port below limits who reaches it.
       SERVER_ADDRESS: 0.0.0.0
       PEDIMOVA_SERVICES_MASTERDATA: http://masterdata-service:8081
+      # The issuer written in the tokens stays the address of the browser; the
+      # keys are read inside the network of the containers.
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -72,8 +76,7 @@ services:
     environment:
       SERVER_ADDRESS: 0.0.0.0
       SPRING_DATASOURCE_URL: jdbc:postgresql://masterdata-db:5432/masterdata
-      # The issuer written in the tokens stays the address of the browser; the
-      # keys are read inside the network of the containers.
+      # The service checks each token again, with the same keys as the gateway.
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
       # Only the gateway reaches the service here, and it writes the X-Forwarded
       # headers itself: the address of a new record is the one the person used,

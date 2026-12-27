@@ -44,6 +44,15 @@ final class RecordingService implements AutoCloseable {
 		this.server.start();
 	}
 
+	static RecordingService start() {
+		try {
+			return new RecordingService();
+		}
+		catch (IOException ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
 	String address() {
 		return "http://127.0.0.1:" + this.server.getAddress().getPort();
 	}

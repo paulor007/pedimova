@@ -3,6 +3,7 @@
 - Situação: Aceita
 - Data: 2026-12-16
 - Complementado pelo registro [0015](0015-fim-da-sessao-por-inatividade.md), que encerra a sessão por inatividade e muda a renovação dos tokens.
+- Complementado pelo registro [0019](0019-token-conferido-no-gateway.md): o gateway também confere o token, que passa a valer 2 minutos, com 15 segundos de tolerância de relógio.
 
 ## Contexto
 

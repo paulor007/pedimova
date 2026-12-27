@@ -19,7 +19,7 @@ import { promisify } from "node:util";
 
 import { chromium } from "playwright";
 
-import { API_URL, APP_URL, apiAs, signIn } from "./auth.ts";
+import { API_URL, APP_URL, apiAs, signIn, tokensOf } from "./auth.ts";
 
 const PROJECT = process.env.E2E_COMPOSE_PROJECT ?? "";
 assert.ok(PROJECT, "E2E_COMPOSE_PROJECT names the stack this test may change");
@@ -149,7 +149,7 @@ describe("A plataforma com um comando", () => {
     assert.equal((await fetch(`${APP_URL}/assets/nada.js`)).status, 404);
   });
 
-  it("leva a chamada das telas ao serviço, e o serviço confere o token", async () => {
+  it("só deixa passar uma chamada com token, e a leva ao serviço", async () => {
     for (const base of [`${APP_URL}/api`, API_URL]) {
       const refused = await fetch(`${base}/products`);
       assert.equal(refused.status, 401);
@@ -178,11 +178,14 @@ describe("A plataforma com um comando", () => {
     await api.dispose();
   });
 
-  it("não abre o que não é rota da API", async () => {
+  it("não abre o que não é rota da API, nem para quem entrou", async () => {
+    const { access_token } = await tokensOf("Administrador");
+    const headers = { Authorization: `Bearer ${access_token}` };
     for (const base of [`${APP_URL}/api`, API_URL]) {
       for (const path of ["/actuator/health", "/v3/api-docs", "/orders"]) {
-        const answer = await fetch(`${base}${path}`);
-        assert.equal(answer.status, 404, `${base}${path}`);
+        const url = `${base}${path}`;
+        assert.equal((await fetch(url)).status, 401, url);
+        assert.equal((await fetch(url, { headers })).status, 404, url);
       }
     }
   });
@@ -194,7 +197,13 @@ describe("A plataforma com um comando", () => {
       await signIn(page, "Administrador");
       await compose("stop", "masterdata-service");
 
-      const answer = await fetch(`${APP_URL}/api/products`);
+      // Without a token, the gateway refuses the call by itself.
+      const refused = await fetch(`${APP_URL}/api/products`);
+      assert.equal(refused.status, 401);
+      const { access_token } = await tokensOf("Administrador");
+      const answer = await fetch(`${APP_URL}/api/products`, {
+        headers: { Authorization: `Bearer ${access_token}` },
+      });
       assert.equal(answer.status, 503);
       assert.match(await answer.text(), /not available/);
 
