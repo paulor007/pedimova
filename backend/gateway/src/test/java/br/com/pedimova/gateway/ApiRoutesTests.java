@@ -1,6 +1,5 @@
 package br.com.pedimova.gateway;
 
-import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -33,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The gateway over the network, from both sides: a client that sends what a browser
- * would, and a service that keeps what reached it.
+ * would, with a valid token, and a service that keeps what reached it.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "spring.http.clients.read-timeout=500ms")
 @ExtendWith(OutputCaptureExtension.class)
@@ -41,7 +40,9 @@ class ApiRoutesTests {
 
 	private static final String ID = "01a2b92a-fd50-7a7f-9216-735cfa93cd8b";
 
-	private static final RecordingService masterdata = start();
+	private static final String TOKEN = TestIdentityProvider.tokenFor("ADMIN");
+
+	private static final RecordingService masterdata = RecordingService.start();
 
 	private final HttpClient client = HttpClient.newHttpClient();
 
@@ -54,6 +55,7 @@ class ApiRoutesTests {
 	@DynamicPropertySource
 	static void services(DynamicPropertyRegistry registry) {
 		registry.add("pedimova.services.masterdata", masterdata::address);
+		TestIdentityProvider.register(registry);
 	}
 
 	@AfterAll
@@ -78,8 +80,7 @@ class ApiRoutesTests {
 	@Test
 	void passesOnWhatAChangeCarries() throws Exception {
 		String body = "{\"name\":\"Pão de queijo\"}";
-		HttpRequest change = request("/api/products/" + ID).header("Authorization", "Bearer the-token")
-			.header("Content-Type", "application/json")
+		HttpRequest change = request("/api/products/" + ID).header("Content-Type", "application/json")
 			.header("If-Match", "\"3\"")
 			.PUT(BodyPublishers.ofString(body))
 			.build();
@@ -89,7 +90,7 @@ class ApiRoutesTests {
 		Received received = masterdata.received().getFirst();
 		assertThat(received.method()).isEqualTo("PUT");
 		assertThat(received.body()).isEqualTo(body);
-		assertThat(received.headers()).containsEntry("Authorization", List.of("Bearer the-token"))
+		assertThat(received.headers()).containsEntry("Authorization", List.of("Bearer " + TOKEN))
 			.containsEntry("If-match", List.of("\"3\""));
 		assertThat(received.headers().getFirst("Content-Type")).startsWith("application/json");
 	}
@@ -197,7 +198,8 @@ class ApiRoutesTests {
 	}
 
 	private HttpRequest.Builder request(String path) {
-		return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + this.port + path));
+		return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + this.port + path))
+			.header("Authorization", "Bearer " + TOKEN);
 	}
 
 	private HttpResponse<String> send(HttpRequest.Builder request) throws Exception {
@@ -206,15 +208,6 @@ class ApiRoutesTests {
 
 	private HttpResponse<String> send(HttpRequest request) throws Exception {
 		return this.client.send(request, BodyHandlers.ofString());
-	}
-
-	private static RecordingService start() {
-		try {
-			return new RecordingService();
-		}
-		catch (IOException ex) {
-			throw new IllegalStateException(ex);
-		}
 	}
 
 }

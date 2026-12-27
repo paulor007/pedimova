@@ -20,8 +20,8 @@ import static org.springframework.cloud.gateway.server.mvc.handler.HandlerFuncti
  * never reaches one.
  *
  * <p>
- * The gateway passes the access token on without reading it: each service checks the
- * token and the profile by itself (ADR 0014).
+ * A call gets here only with a valid access token (SecurityConfiguration), which goes on
+ * to the service as it came.
  */
 @Configuration(proxyBeanMethods = false)
 class ApiRoutes {

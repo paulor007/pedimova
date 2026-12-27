@@ -37,6 +37,7 @@ class ServiceDownTests {
 			String address = "http://127.0.0.1:" + free.getLocalPort();
 			registry.add("pedimova.services.masterdata", () -> address);
 		}
+		TestIdentityProvider.register(registry);
 	}
 
 	@Test
@@ -55,7 +56,9 @@ class ServiceDownTests {
 	}
 
 	private HttpResponse<String> get(String path) throws Exception {
-		HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + this.port + path)).build();
+		HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + this.port + path))
+			.header("Authorization", "Bearer " + TestIdentityProvider.tokenFor("ADMIN"))
+			.build();
 		return HttpClient.newHttpClient().send(request, BodyHandlers.ofString());
 	}
 
