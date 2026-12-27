@@ -1,11 +1,11 @@
 /*
  * Products and customers from end to end: the screens in Chromium, Firefox
- * and WebKit, over the API of the masterdata service and its PostgreSQL,
+ * and WebKit, over the gateway, the masterdata service and its PostgreSQL,
  * entering through the Keycloak of the stack with the accounts of each
  * profile. Nothing here is simulated, except the clipboard where a test
  * cannot read it; the stack runs apart, as the README tells:
  *
- *   E2E_APP_URL=http://localhost:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e
+ *   npm run e2e
  *
  * E2E_BROWSERS picks the browsers (all three by default) and
  * E2E_SCREENSHOTS, a folder, keeps a picture of each step. With

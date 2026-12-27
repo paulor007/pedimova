@@ -23,6 +23,7 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0015](0015-fim-da-sessao-por-inatividade.md) | Fim da sessão por inatividade | Aceita, complementada por 0016 |
 | [0016](0016-sair-de-um-cadastro-sem-perder-trabalho.md) | Sair de um cadastro sem perder trabalho | Aceita |
 | [0017](0017-exclusao-definitiva-de-cadastros.md) | Exclusão definitiva de cadastros nunca usados | Aceita |
+| [0018](0018-gateway-e-a-plataforma-com-um-comando.md) | Gateway e a plataforma com um comando | Aceita |
 
 ## Modelo
 

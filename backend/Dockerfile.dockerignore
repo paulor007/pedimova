@@ -1,0 +1,6 @@
+# Only what builds the service, and nothing a machine left behind.
+*
+!.mvn
+!mvnw
+!pom.xml
+!src/main

@@ -12,7 +12,8 @@ import { readFile } from "node:fs/promises";
 import { request, type APIRequestContext, type Page } from "playwright";
 
 export const APP_URL = process.env.E2E_APP_URL ?? "http://localhost:5173";
-export const API_URL = process.env.E2E_API_URL ?? "http://127.0.0.1:8081";
+/** The API as the gateway opens it, with /api at the end */
+export const API_URL = process.env.E2E_API_URL ?? "http://127.0.0.1:8080/api";
 /** The realm, as the screens see it */
 export const AUTH_URL =
   process.env.E2E_AUTH_URL ?? "http://localhost:8180/realms/pedimova";
@@ -249,7 +250,6 @@ export function apiAs(profile: Profile): Api {
       await context?.dispose();
       const { access_token } = await tokensOf(profile);
       context = await request.newContext({
-        baseURL: API_URL,
         extraHTTPHeaders: { Authorization: `Bearer ${access_token}` },
       });
       since = Date.now();
@@ -257,11 +257,16 @@ export function apiAs(profile: Profile): Api {
     return context;
   }
 
+  // Joined by hand: as a base address, the /api of the gateway would be lost.
   return {
-    get: async (...args) => (await current()).get(...args),
-    post: async (...args) => (await current()).post(...args),
-    put: async (...args) => (await current()).put(...args),
-    delete: async (...args) => (await current()).delete(...args),
+    get: async (path, options) =>
+      (await current()).get(`${API_URL}${path}`, options),
+    post: async (path, options) =>
+      (await current()).post(`${API_URL}${path}`, options),
+    put: async (path, options) =>
+      (await current()).put(`${API_URL}${path}`, options),
+    delete: async (path, options) =>
+      (await current()).delete(`${API_URL}${path}`, options),
     dispose: async () => {
       await context?.dispose();
     },

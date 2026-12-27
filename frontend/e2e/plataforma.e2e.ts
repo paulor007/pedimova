@@ -1,0 +1,281 @@
+/*
+ * The platform as one command brings it up (compose.yaml): what answers on
+ * this computer and what does not, the way of a call from the screens to the
+ * service, a service that stops, and no personal data in any log. The
+ * screens themselves are in the other end-to-end tests. The stack runs
+ * apart, as the README tells:
+ *
+ *   E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:plataforma
+ *
+ * E2E_COMPOSE_PROJECT is the name of the Compose project that is up. The
+ * test creates records and stops the masterdata service for a moment: it
+ * needs a stack of its own, and never runs without the name of one.
+ */
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { connect } from "node:net";
+import { describe, it } from "node:test";
+import { promisify } from "node:util";
+
+import { chromium } from "playwright";
+
+import { API_URL, APP_URL, apiAs, signIn } from "./auth.ts";
+
+const PROJECT = process.env.E2E_COMPOSE_PROJECT ?? "";
+assert.ok(PROJECT, "E2E_COMPOSE_PROJECT names the stack this test may change");
+
+const run = promisify(execFile);
+
+async function compose(...args: string[]): Promise<string> {
+  const { stdout, stderr } = await run(
+    "docker",
+    ["compose", "-p", PROJECT, ...args],
+    { cwd: new URL("../..", import.meta.url), maxBuffer: 64 * 1024 * 1024 },
+  );
+  return stdout + stderr;
+}
+
+type Container = Readonly<{
+  Service: string;
+  Health: string;
+  Publishers: { URL: string; PublishedPort: number }[] | null;
+}>;
+
+async function containers(): Promise<Container[]> {
+  const { stdout } = await run("docker", [
+    ...["compose", "-p", PROJECT, "ps", "--format", "json"],
+  ]);
+  return stdout
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as Container);
+}
+
+/** Whether something on this computer answers on the port. */
+function answersOn(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect({ host: "127.0.0.1", port });
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once("error", () => resolve(false));
+  });
+}
+
+/** A valid CPF no other run has (fictitious data). */
+function newCpf(): string {
+  const digits = Array.from({ length: 9 }, () =>
+    Math.floor(Math.random() * 10),
+  );
+  for (const start of [10, 11]) {
+    const sum = digits.reduce(
+      (total, digit, i) => total + digit * (start - i),
+      0,
+    );
+    const remainder = sum % 11;
+    digits.push(remainder < 2 ? 0 : 11 - remainder);
+  }
+  return digits.join("");
+}
+
+function customer(document: string, mark: string) {
+  return {
+    kind: "PERSON",
+    name: `Pessoa ${mark}`,
+    document,
+    email: `${mark}@exemplo.com.br`,
+    phone: "31987654321",
+    address: {
+      postalCode: "30140071",
+      street: `Rua ${mark}`,
+      number: "10",
+      complement: null,
+      district: "Centro",
+      city: "Belo Horizonte",
+      state: "MG",
+    },
+  };
+}
+
+describe("A plataforma com um comando", () => {
+  it("está pronta por inteiro, e só responde neste computador", async () => {
+    const all = await containers();
+    assert.deepEqual(all.map((c) => `${c.Service} ${c.Health}`).sort(), [
+      "frontend healthy",
+      "gateway healthy",
+      "keycloak healthy",
+      "masterdata-db healthy",
+      "masterdata-service healthy",
+    ]);
+
+    const published = all.flatMap((c) =>
+      (c.Publishers ?? [])
+        .filter((p) => p.PublishedPort > 0)
+        .map((p) => `${c.Service} ${p.URL}:${p.PublishedPort}`),
+    );
+    assert.deepEqual(published.sort(), [
+      "frontend 127.0.0.1:5173",
+      "gateway 127.0.0.1:8080",
+      "keycloak 127.0.0.1:8180",
+      "masterdata-db 127.0.0.1:5433",
+    ]);
+    assert.equal(await answersOn(8080), true);
+    assert.equal(await answersOn(8081), false);
+  });
+
+  it("não roda o que é nosso como administrador do contêiner", async () => {
+    for (const service of ["frontend", "gateway", "masterdata-service"]) {
+      const uid = await compose("exec", "-T", service, "id", "-u");
+      assert.notEqual(uid.trim(), "0", service);
+    }
+  });
+
+  it("serve as telas em qualquer endereço, sem guardar a página", async () => {
+    for (const path of ["/", "/app/produtos", "/entrar"]) {
+      const page = await fetch(`${APP_URL}${path}`);
+      assert.equal(page.status, 200, path);
+      assert.match(await page.text(), /<div id="root">/);
+      assert.equal(page.headers.get("Cache-Control"), "no-cache");
+      assert.equal(page.headers.get("X-Content-Type-Options"), "nosniff");
+      assert.equal(
+        page.headers.get("Content-Security-Policy"),
+        "frame-ancestors 'self'",
+      );
+      assert.equal(page.headers.get("Server"), "nginx");
+    }
+
+    // A file that is not there is missing, and not the page with 200.
+    assert.equal((await fetch(`${APP_URL}/assets/nada.js`)).status, 404);
+  });
+
+  it("leva a chamada das telas ao serviço, e o serviço confere o token", async () => {
+    for (const base of [`${APP_URL}/api`, API_URL]) {
+      const refused = await fetch(`${base}/products`);
+      assert.equal(refused.status, 401);
+      assert.match(
+        refused.headers.get("Content-Type") ?? "",
+        /^application\/problem\+json/,
+      );
+    }
+
+    const api = apiAs("Administrador");
+    assert.equal((await api.get("/products")).status(), 200);
+    await api.dispose();
+  });
+
+  it("dá o endereço de um cadastro novo como a pessoa o alcança", async () => {
+    const api = apiAs("Administrador");
+    const created = await api.post("/customers", {
+      data: customer(newCpf(), `local${Date.now()}`),
+      headers: { "X-Forwarded-Host": "evil.example" },
+    });
+    assert.equal(created.status(), 201);
+    const { id } = (await created.json()) as { id: string };
+    const location = created.headers()["location"];
+    assert.equal(location, `${API_URL}/customers/${id}`);
+    assert.equal((await api.get(location.slice(API_URL.length))).status(), 200);
+    await api.dispose();
+  });
+
+  it("não abre o que não é rota da API", async () => {
+    for (const base of [`${APP_URL}/api`, API_URL]) {
+      for (const path of ["/actuator/health", "/v3/api-docs", "/orders"]) {
+        const answer = await fetch(`${base}${path}`);
+        assert.equal(answer.status, 404, `${base}${path}`);
+      }
+    }
+  });
+
+  it("diz que o serviço parou, e volta sem reiniciar o resto", async () => {
+    const browser = await chromium.launch();
+    const page = await browser.newPage();
+    try {
+      await signIn(page, "Administrador");
+      await compose("stop", "masterdata-service");
+
+      const answer = await fetch(`${APP_URL}/api/products`);
+      assert.equal(answer.status, 503);
+      assert.match(await answer.text(), /not available/);
+
+      // The menu and the card of the first page: both lead there.
+      await page.getByRole("link", { name: "Produtos" }).first().click();
+      const again = page.getByRole("button", { name: "Tentar de novo" });
+      await again.waitFor();
+      const gateway = (await containers()).find((c) => c.Service === "gateway");
+      assert.equal(gateway?.Health, "healthy");
+
+      await compose("up", "-d", "--no-build", "--wait", "masterdata-service");
+      await again.click();
+      await again.waitFor({ state: "detached" });
+      // The list is back, with products or still without any.
+      await page
+        .getByRole("table")
+        .or(page.getByText("Nenhum produto cadastrado ainda").first())
+        .first()
+        .waitFor();
+    } finally {
+      await compose("up", "-d", "--no-build", "--wait", "masterdata-service");
+      await browser.close();
+    }
+  });
+
+  // An update of the gateway makes a new container, and here another one
+  // takes its old address in the network: nginx has to look for it again.
+  it("acha o gateway recriado, mesmo em outro endereço", async () => {
+    await compose("rm", "--stop", "--force", "gateway");
+    const inTheOldAddress = (
+      await run("docker", [
+        ...["compose", "-p", PROJECT, "run", "--detach", "--no-deps"],
+        ...["--entrypoint", "sleep", "masterdata-db", "120"],
+      ])
+    ).stdout.trim();
+    try {
+      await compose("up", "-d", "--no-build", "--wait", "gateway");
+      const answer = await fetch(`${APP_URL}/api/products`);
+      assert.equal(answer.status, 401);
+    } finally {
+      await run("docker", ["rm", "--force", inTheOldAddress]);
+      await compose("up", "-d", "--no-build", "--wait", "gateway");
+    }
+  });
+
+  // The refusal of a repeated document is an error of the database, with the
+  // whole row in its detail: the case that would put a person in the logs.
+  it("não deixa dados pessoais em nenhum log", async () => {
+    const document = newCpf();
+    const mark = `sigilo${Date.now()}`;
+    const api = apiAs("Administrador");
+    const data = customer(document, mark);
+    assert.equal((await api.post("/customers", { data })).status(), 201);
+    assert.equal((await api.post("/customers", { data })).status(), 409);
+    const found = await api.get(`/customers?search=${document}`);
+    assert.equal(((await found.json()) as { total: number }).total, 1);
+    await api.dispose();
+    // The same search on the way of the screens, through nginx.
+    await fetch(`${APP_URL}/api/customers?search=${document}`);
+    // A statement typed by hand, with the values inside it.
+    await assert.rejects(
+      compose(
+        ...["exec", "-T", "masterdata-db", "psql", "-U", "masterdata"],
+        ...["-v", "ON_ERROR_STOP=1", "-c"],
+        `INSERT INTO customer (kind, name, document, email, phone, postal_code, street, number, district, city, state) VALUES ('PERSON', 'Pessoa ${mark}', '${document}', '${mark}@exemplo.com.br', '31987654321', '30140071', 'Rua ${mark}', '10', 'Centro', 'Belo Horizonte', 'MG')`,
+      ),
+    );
+
+    for (const { Service } of await containers()) {
+      const log = await compose("logs", "--no-log-prefix", Service);
+      assert.ok(log.length > 0, `${Service} has no log`);
+      assert.ok(!log.includes(document), `${Service} logs the document`);
+      assert.ok(!log.includes(mark), `${Service} logs the person`);
+    }
+
+    // The logs still tell what happened, or this test would prove nothing.
+    const database = await compose("logs", "masterdata-db");
+    assert.ok(database.split("customer_document_unique").length > 2);
+    assert.match(
+      await compose("logs", "frontend"),
+      /GET \/api\/customers 401 /,
+    );
+  });
+});

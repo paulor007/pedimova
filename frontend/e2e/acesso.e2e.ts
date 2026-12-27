@@ -4,7 +4,7 @@
  * service refusing what each token may not do. Nothing is simulated; the
  * stack runs apart, as the README tells:
  *
- *   E2E_APP_URL=http://localhost:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e:acesso
+ *   npm run e2e:acesso
  *
  * E2E_BROWSERS picks the browsers (all three by default) and E2E_SCREENSHOTS,
  * a folder, keeps a picture of each step. Three proofs need more of the
