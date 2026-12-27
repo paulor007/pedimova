@@ -3,6 +3,7 @@
 - Situação: Aceita
 - Data: 2026-12-27
 - Complementa o registro [0004](0004-base-do-backend.md), que reservou a porta 8080 para o gateway, e cumpre o que o [0013](0013-frontend-sobre-a-api-de-cadastros.md) deixou para ele: o repasse de `/api`.
+- Complementado pelo registro [0019](0019-token-conferido-no-gateway.md): o item 3 deixou de valer, porque o gateway passou a conferir o token.
 
 ## Contexto
 
@@ -35,7 +36,7 @@ Havia também um cuidado com dados pessoais. O serviço já não escreve o CPF n
 - Um 504 não diz se a gravação aconteceu. As telas já tratam uma falha assim como resultado desconhecido, e a versão no `If-Match` impede gravar duas vezes a mesma alteração.
 - As telas em contêiner e o `npm run dev` usam o mesmo endereço: um de cada vez.
 - Um erro do banco precisa ser investigado pelo nome da restrição, porque o log não mostra mais a instrução.
-- Os trabalhos **Gateway** e **Platform** da integração contínua precisam ser acrescentados ao ruleset (registro [0005](0005-pull-requests-com-verificacoes-obrigatorias.md)).
+- Os trabalhos **Gateway** e **Platform** da integração contínua são exigidos pelo ruleset desde 2026-12-27 (registro [0005](0005-publicacao-por-pull-request.md)).
 
 ## Alternativas consideradas
 

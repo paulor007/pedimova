@@ -2,13 +2,13 @@
 
 O que ainda falta no acesso descrito no registro [0014](adr/0014-acesso-com-keycloak.md): o risco de cada item, a proposta de correção e a atividade em que ela entra.
 
-O item N0 foi resolvido pela AS.2, descrita no registro [0015](adr/0015-fim-da-sessao-por-inatividade.md), e o N4, pela E1.8, descrita no [0018](adr/0018-gateway-e-a-plataforma-com-um-comando.md). Os itens N1, N2, N3 e N5 continuam pendentes. Nenhum deles impede o uso local da plataforma. A proposta é resolver os itens N1 a N3, ou aceitá-los por decisão registrada, antes de qualquer ambiente acessível por outras pessoas.
+O item N0 foi resolvido pela AS.2, descrita no registro [0015](adr/0015-fim-da-sessao-por-inatividade.md), o N4, pela E1.8, descrita no [0018](adr/0018-gateway-e-a-plataforma-com-um-comando.md), e os itens N1 e N2, pela E2.2, descrita no [0019](adr/0019-token-conferido-no-gateway.md). Os itens N3 e N5 continuam pendentes. Nenhum deles impede o uso local da plataforma. A proposta é resolver o N3, ou aceitá-lo por decisão registrada, antes de qualquer ambiente acessível por outras pessoas.
 
 | Item | Pendência                                                                       | Atividade                |
 | ---- | ------------------------------------------------------------------------------- | ------------------------ |
 | N0   | A sessão não terminava por falta de interação da pessoa                         | AS.2 (resolvido)         |
-| N1   | Um token copiado antes da saída continua aceito até o fim da validade           | E2.2 (proposta)          |
-| N2   | A tolerância de relógio da API é o padrão de 60 segundos, sem decisão própria   | E2.2 (proposta)          |
+| N1   | Um token copiado antes da saída continuava aceito por cerca de 6 minutos        | E2.2 (resolvido)         |
+| N2   | A tolerância de relógio da API era o padrão de 60 segundos, sem decisão própria | E2.2 (resolvido)         |
 | N3   | O cliente `admin-cli` do realm aceita usuário e senha fora da página de entrada | E2.5 (proposta)          |
 | N4   | O serviço de cadastros escutava em todas as interfaces de rede                  | E1.8 (resolvido)         |
 | N5   | O banco local de desenvolvimento tem um cadastro com aparência de dados reais   | No ambiente local        |
@@ -23,21 +23,19 @@ Para os itens pendentes, a atividade é uma proposta, a confirmar quando a etapa
 
 **Como ficou:** a interação da pessoa é contada em conjunto por todas as abas do navegador. Aos 28 minutos sem interação, um aviso permite continuar; aos 30, a sessão termina nas telas e no Keycloak, e as telas param de renovar o token. Recarregar a página ou abrir outra aba depois do limite não restaura a sessão. O limite do Keycloak continua como segunda barreira. As regras, os limites e as alternativas descartadas estão no registro [0015](adr/0015-fim-da-sessao-por-inatividade.md).
 
-## N1 — Token copiado antes da saída
+## N1 — Token copiado antes da saída (E2.2, resolvido)
 
-**Como funciona hoje:** a API confere o token sozinha, sem consultar o Keycloak a cada chamada. Ao sair, as telas descartam o token, mas uma cópia dele continua aceita até o fim da validade efetiva: 5 minutos mais os 60 segundos de tolerância, cerca de 6 minutos depois de emitido.
+**Como era:** a API confere o token sozinha, sem consultar o Keycloak a cada chamada. Ao sair, as telas descartam o token, mas uma cópia dele continuava aceita até o fim da validade efetiva: 5 minutos mais os 60 segundos de tolerância, cerca de 6 minutos depois de emitido.
 
-**Risco:** quem tiver copiado um token, por um script malicioso na página, por exemplo, ainda o usa por esse tempo, com o perfil da conta.
+**Como ficou:** o token vale 2 minutos, com 15 segundos de tolerância. Uma cópia é aceita por no máximo 2 minutos e 15 segundos depois de emitida, e a renovação dela é recusada desde a saída.
 
-**Proposta:** reduzir a validade do token para 1 ou 2 minutos, já que a renovação é automática, ou conferir no gateway se a sessão continua aberta no Keycloak. A escolha cabe à E2.2, que traz o gateway.
+**O que resta:** dentro desse prazo, a cópia ainda funciona, com o perfil da conta. É um risco aceito, com as alternativas no registro [0019](adr/0019-token-conferido-no-gateway.md); vale rever a escolha antes de publicar a plataforma.
 
-## N2 — Tolerância de relógio da API
+## N2 — Tolerância de relógio da API (E2.2, resolvido)
 
-**Como funciona hoje:** a API aceita um token até 60 segundos depois do vencimento. É o padrão do Spring Security, e o código não o declara.
+**Como era:** a API aceitava um token até 60 segundos depois do vencimento. Era o padrão do Spring Security, que o código não declarava e uma atualização da biblioteca poderia mudar sem aviso.
 
-**Risco:** soma um minuto ao prazo do N1, e uma atualização da biblioteca pode mudar o valor sem aviso.
-
-**Proposta:** declarar a tolerância em `SecurityConfiguration`, entre 10 e 30 segundos, com um teste de cada lado do limite. Na E2.2, o gateway e o serviço passam a usar o mesmo valor.
+**Como ficou:** a tolerância é de 15 segundos, declarada em `SecurityConfiguration` no gateway e no serviço, com testes dos dois lados do limite em cada um.
 
 ## N3 — Cliente `admin-cli` do realm
 

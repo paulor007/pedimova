@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está em andamento: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, e a API recusa quem não tem permissão. As demais áreas ainda mostram dados ilustrativos.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está em andamento: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. As demais áreas ainda mostram dados ilustrativos.
 
 ## O que é
 
@@ -67,7 +67,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada    |
 | E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Planejada    |
 
-**Mudança de ordem:** a E2 começou antes do fim da E1. A E1 está completa e, da E2, já foram feitas a E2.1 (Keycloak com os quatro perfis), a E2.3 (permissões conferidas no serviço, com 401 e 403) e a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado). Seguem, nesta ordem: a E2.2 (o token conferido também no gateway) e a E2.5 (versão 0.2.0). O motivo está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)). A R2 põe as ações secundárias de um cadastro num menu ao lado da situação. A R3 permite ao Administrador excluir de vez um cadastro que nunca foi usado (registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md)). A E1.8 põe o gateway na frente do serviço e a plataforma inteira num comando (registro [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md)), e a E1.9 fecha a entrega com o [roteiro de verificação](#roteiro-de-verificação-da-e1).
+**Mudança de ordem:** a E2 começou antes do fim da E1. A E1 está completa e, da E2, já foram feitas a E2.1 (Keycloak com os quatro perfis), a E2.2 (o token conferido também no gateway, no registro [0019](docs/adr/0019-token-conferido-no-gateway.md)), a E2.3 (permissões conferidas no serviço, com 401 e 403) e a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado). Falta a E2.5 (versão 0.2.0). O motivo está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)). A R2 põe as ações secundárias de um cadastro num menu ao lado da situação. A R3 permite ao Administrador excluir de vez um cadastro que nunca foi usado (registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md)). A E1.8 põe o gateway na frente do serviço e a plataforma inteira num comando (registro [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md)), e a E1.9 fecha a entrega com o [roteiro de verificação](#roteiro-de-verificação-da-e1).
 
 A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -292,7 +292,7 @@ npm ci
 npm run dev
 ```
 
-A aplicação fica em `http://localhost:5173`. O Vite repassa `/api` para `http://127.0.0.1:8080`; outro gateway pode ser indicado em `PEDIMOVA_API_TARGET` ao iniciar o Vite. Uma build que fale com a API em outro endereço usa `VITE_API_URL` (veja `.env.example`). Para mexer nos serviços, veja [Gateway e serviço de cadastros](#gateway-e-serviço-de-cadastros-backend).
+A aplicação fica em `http://localhost:5173`. O Vite repassa `/api` para `http://127.0.0.1:8080`; outro gateway pode ser indicado em `PEDIMOVA_API_TARGET` ao iniciar o Vite. Uma build que fale com a API em outro endereço usa `VITE_API_URL` (veja `.env.example`); se for outra origem, o gateway precisa antes passar a aceitá-la, porque hoje não aceita nenhuma. Para mexer nos serviços, veja [Gateway e serviço de cadastros](#gateway-e-serviço-de-cadastros-backend).
 
 Sem a API, as telas de produtos e de clientes mostram que não conseguiram carregar e oferecem tentar de novo; as demais áreas continuam funcionando com a demonstração. Sem o Keycloak, a página de acesso avisa que o serviço de acesso não respondeu, e não há outra forma de entrar.
 
@@ -314,7 +314,7 @@ Da pasta do projeto, com só o Docker instalado:
 8. Procure o CPF no log do banco, com `docker compose logs masterdata-db`: a recusa aparece com o nome da restrição, `customer_document_unique`, e o CPF não aparece.
 9. Busque o cliente pelo CPF ou CNPJ, com ou sem pontuação, e desative-o. Depois, nos três pontos, use **Excluir definitivamente**: o botão da janela só acende com o documento dele, e a lista volta sem o cliente. O mesmo documento pode ser cadastrado de novo.
 10. Saia e entre como **Financeiro**: o cliente aparece só para consulta, e **Novo cliente** não existe.
-11. Chame a API sem token, com `curl -i http://localhost:8080/api/customers`: 401, em `application/problem+json`. `http://localhost:8080/api/actuator/health` responde 404: o gateway só abre as rotas da API.
+11. Chame a API sem token, com `curl -i http://localhost:8080/api/customers`: 401, em `application/problem+json`. A resposta é do gateway, e a chamada não chega ao serviço. O mesmo acontece com qualquer outro endereço, como `http://localhost:8080/api/actuator/health`.
 12. Rode `docker compose stop masterdata-service` e recarregue a lista: ela diz que não conseguiu carregar. Rode `docker compose up -d --wait masterdata-service` e use **Tentar de novo**: a lista volta.
 13. Rode `docker compose down` e, depois, `docker compose up -d --wait`: os cadastros continuam lá.
 
@@ -363,7 +363,7 @@ docker compose -p pedimova-e2e down -v
 
 ### Gateway e serviço de cadastros (backend)
 
-O gateway (`backend/gateway`) recebe as chamadas em `/api` e as passa ao serviço de cadastros (`backend/masterdata-service`). Só passam as rotas listadas nele: uma rota nova da API precisa entrar em `ApiRoutes`. Quando o serviço não responde, o gateway diz o que houve: 503 sem conexão, 504 depois de 10 segundos. As decisões estão no registro [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md).
+O gateway (`backend/gateway`) recebe as chamadas em `/api` e as passa ao serviço de cadastros (`backend/masterdata-service`). Só passam chamadas com um token válido, que segue até o serviço como veio, e só pelas rotas listadas nele: uma rota nova da API precisa entrar em `ApiRoutes`, e um serviço novo, também na lista de audiências do `application.properties`. Quando o serviço não responde, o gateway diz o que houve: 503 sem conexão, 504 depois de 10 segundos. As decisões estão nos registros [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md) e [0019](docs/adr/0019-token-conferido-no-gateway.md).
 
 Para rodar os dois direto no computador é preciso o Java 25 (por exemplo, Eclipse Temurin) e o Docker. O Maven não precisa ser instalado: cada projeto traz o Maven Wrapper (`mvnw`).
 
@@ -447,14 +447,14 @@ Com o serviço rodando direto no computador, a descrição completa da API fica 
 
 ### Acesso e segurança
 
-O acesso segue o registro [0014](docs/adr/0014-acesso-com-keycloak.md):
+O acesso segue os registros [0014](docs/adr/0014-acesso-com-keycloak.md) e [0019](docs/adr/0019-token-conferido-no-gateway.md):
 
 - **Entrada.** O Keycloak confere usuário e senha e guarda as senhas com hash. A entrada usa o fluxo de código de autorização com PKCE S256, e cada entrada pela página de acesso pede a senha. Usuário inexistente, senha errada e conta bloqueada recebem a mesma mensagem. Depois de 5 senhas erradas, a conta fica bloqueada por 1 minuto, com espera crescente até 15 minutos.
-- **Sessão.** O token de acesso vale 5 minutos e é renovado em segundo plano enquanto a pessoa usa a plataforma. Depois de 30 minutos sem interação, em qualquer aba, a sessão termina nas telas e no Keycloak, com um aviso 2 minutos antes. Sair encerra a sessão no Keycloak e nas outras abas do navegador. Os prazos e os limites estão em [Sessão e tokens](#sessão-e-tokens).
+- **Sessão.** O token de acesso vale 2 minutos e é renovado em segundo plano enquanto a pessoa usa a plataforma. Depois de 30 minutos sem interação, em qualquer aba, a sessão termina nas telas e no Keycloak, com um aviso 2 minutos antes. Sair encerra a sessão no Keycloak e nas outras abas do navegador. Os prazos e os limites estão em [Sessão e tokens](#sessão-e-tokens).
 - **Perfis.** O perfil vem dos papéis da conta no Keycloak, nunca da escolha na página de acesso nem do navegador. Cada conta tem exatamente um perfil: uma conta com mais de um não entra nas telas, e a API não lhe concede nada.
-- **API.** O serviço confere a assinatura, o emissor, a audiência (`pedimova-masterdata`) e a validade de cada token, e aplica a matriz de permissões. Sem token, ou com um token inválido, responde 401; um perfil sem permissão recebe 403; quando não consegue ler as chaves do Keycloak para conferir o token, 503. As respostas seguem a RFC 9457, e nem elas nem o log repetem o token.
+- **API.** O gateway confere a assinatura, o emissor, a audiência (`pedimova-masterdata`) e a validade de cada token, e o serviço confere tudo de novo e aplica a matriz de permissões. Sem token, ou com um token inválido, a resposta é 401, e a chamada nem chega ao serviço; um perfil sem permissão recebe 403 do serviço; quando as chaves do Keycloak não podem ser lidas para conferir o token, 503. As respostas seguem a RFC 9457, e nem elas nem o log repetem o token.
 - **Navegador.** Nenhuma senha passa pelo React. Os tokens ficam só na memória da página, e o frontend não cria cookies. Do acesso, o `localStorage` guarda apenas o momento da última interação (`pedimova.ultimaInteracao`), que as abas compartilham, sem token nem dado da pessoa.
-- **Origens.** O serviço não libera CORS por padrão, porque as telas o chamam pela mesma origem. O Keycloak só aceita os endereços de retorno exatos do frontend.
+- **Origens.** Nem o gateway nem o serviço liberam CORS por padrão, porque as telas os chamam pela mesma origem. O Keycloak só aceita os endereços de retorno exatos do frontend.
 - **Sem o Keycloak.** Ninguém entra, e não existe acesso alternativo. Uma aba já aberta continua só por alguns minutos.
 
 | Perfil        | Produtos                                            | Clientes                                            |
@@ -486,16 +486,16 @@ Os prazos atuais:
 
 | Prazo                                 | Valor       | Efeito                                                                 |
 | ------------------------------------- | ----------- | ---------------------------------------------------------------------- |
-| Validade do token de acesso           | 5 minutos   | Cada aba renova o seu 30 segundos antes do vencimento, se houve interação nos últimos 30 minutos |
-| Tolerância de relógio da API          | 60 segundos | Um token é aceito até cerca de 6 minutos depois de emitido             |
+| Validade do token de acesso           | 2 minutos   | Cada aba renova o seu 30 segundos antes do vencimento, se houve interação nos últimos 30 minutos |
+| Tolerância de relógio da API          | 15 segundos | Um token é aceito até 2 minutos e 15 segundos depois de emitido        |
 | Chaves do Keycloak guardadas pela API | 5 minutos   | Sem o Keycloak, a API responde 503 quando elas vencem                  |
 | Interação da pessoa                   | 30 minutos  | Aviso aos 28 minutos; aos 30, a sessão termina nas telas e no Keycloak |
 | Sessão do Keycloak sem uso            | 30 minutos  | Segunda barreira: conta da última renovação de token                   |
 | Sessão do Keycloak no total           | 10 horas    | Encerra a sessão mesmo com uso; a renovação seguinte pede nova entrada |
 
-**Token depois da saída.** A API confere o token sem consultar o Keycloak a cada chamada. As telas descartam o token ao sair, mas uma cópia dele continua aceita até o fim da validade efetiva, que são os 5 minutos mais a tolerância, contados da emissão.
+**Token depois da saída.** A API confere o token sem consultar o Keycloak a cada chamada. As telas descartam o token ao sair, mas uma cópia dele continua aceita até o fim da validade efetiva, que são os 2 minutos mais a tolerância, contados da emissão.
 
-**Keycloak fora do ar.** Uma aba aberta continua com o token que tem, até a próxima renovação. Como ela falha, a aba encerra a própria sessão, cerca de 30 segundos antes de o token vencer. A API pode parar antes disso: quando as chaves guardadas vencem, ela responde 503, e as telas dizem que não conseguiram carregar, sem encerrar a sessão. Uma chamada sem token continua recebendo 401. Quando o Keycloak volta, a entrada e a API voltam a funcionar sem reiniciar o serviço.
+**Keycloak fora do ar.** Uma aba aberta continua com o token que tem, até a próxima renovação. Como ela falha, a aba encerra a própria sessão, cerca de 30 segundos antes de o token vencer. A API pode parar antes disso: quando as chaves guardadas vencem, ela responde 503, e as telas dizem que não conseguiram carregar, sem encerrar a sessão. Uma chamada sem token continua recebendo 401. Quando o Keycloak volta, a entrada e a API voltam a funcionar sem reiniciar o gateway nem o serviço.
 
 **Inatividade.** As telas contam a interação da pessoa (ponteiro, toque, teclado, roda do mouse e a volta à aba) em conjunto, em todas as abas do navegador; renovações e chamadas à API não contam. Aos 28 minutos sem interação, todas as abas mostram "Sua sessão vai terminar", com o tempo que falta e as ações **Continuar conectado** e **Sair agora**; enquanto o aviso aparece, só continuar conta. Aos 30 minutos, as telas param de renovar o token, uma das abas encerra a sessão no Keycloak e todas vão à página de acesso com "Sua sessão terminou depois de 30 minutos sem uso. Entre de novo para continuar.". Um computador que acorda depois do limite encerra a sessão logo ao acordar, sem renovar: a interação que vem depois do limite não traz a sessão de volta, e recarregar ou abrir outra aba também não. Enquanto o fim está a caminho, nenhuma chamada das telas leva o token, mesmo um ainda válido, e nenhuma tela abre com uma renovação que termine depois do limite. Uma resposta do Keycloak que chega depois do fim é descartada: a aba não volta com a conta anterior quando alguém entra em outra. Esse bloqueio é das telas: um token copiado antes do fim continua aceito pela API até o fim da validade, como na saída. Se o Keycloak não responder nessa hora, a sessão dele dura até cerca de 32 minutos depois da última renovação, sem que este navegador a restaure. As regras e os limites estão no registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md).
 
@@ -522,7 +522,7 @@ Com a plataforma de pé:
 5. Entre como **Administrador**, com a conta dele, e recarregue a página: a sessão continua. Abra as ferramentas do navegador: o `localStorage` não tem token; do acesso, tem só a chave `pedimova.ultimaInteracao`, com o momento da última interação.
 6. Chame a API sem token, por exemplo `curl -i http://localhost:8080/api/customers`: 401, em `application/problem+json`.
 7. Saia: a página inicial volta, e `/app` pede para entrar de novo, com a senha.
-8. Pare o Keycloak (`docker compose stop keycloak`) e tente entrar: a página diz que o serviço de acesso não respondeu. Uma aba em que você já tinha entrado volta à página de acesso em até 5 minutos, com "Sua sessão expirou. Entre de novo.". Suba-o de novo com `docker compose start keycloak`.
+8. Pare o Keycloak (`docker compose stop keycloak`) e tente entrar: a página diz que o serviço de acesso não respondeu. Uma aba em que você já tinha entrado volta à página de acesso em até 2 minutos, com "Sua sessão expirou. Entre de novo.". Suba-o de novo com `docker compose start keycloak`.
 
 O código do serviço é organizado em camadas: `api` (entrada HTTP), `domain` (regras e acesso ao banco) e `core` (configuração e apoio técnico), mais `infrastructure` quando houver um adaptador técnico. Um teste de arquitetura confere as regras entre elas a cada build.
 

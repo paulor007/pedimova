@@ -19,11 +19,12 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0011](0011-gravacao-no-servico-de-cadastros.md)         | Gravação no serviço de cadastros: validação, concorrência e desativação        | Aceita, complementada por 0017 |
 | [0012](0012-clientes-no-servico-de-cadastros.md)         | Clientes no serviço de cadastros: documento, endereço e busca                  | Aceita, complementada por 0017 |
 | [0013](0013-frontend-sobre-a-api-de-cadastros.md) | Frontend sobre a API do serviço de cadastros | Aceita, complementada por 0016 |
-| [0014](0014-acesso-com-keycloak.md) | Acesso com Keycloak, antes do gateway | Aceita, complementada por 0015 |
+| [0014](0014-acesso-com-keycloak.md) | Acesso com Keycloak, antes do gateway | Aceita, complementada por 0015 e 0019 |
 | [0015](0015-fim-da-sessao-por-inatividade.md) | Fim da sessão por inatividade | Aceita, complementada por 0016 |
 | [0016](0016-sair-de-um-cadastro-sem-perder-trabalho.md) | Sair de um cadastro sem perder trabalho | Aceita |
 | [0017](0017-exclusao-definitiva-de-cadastros.md) | Exclusão definitiva de cadastros nunca usados | Aceita |
-| [0018](0018-gateway-e-a-plataforma-com-um-comando.md) | Gateway e a plataforma com um comando | Aceita |
+| [0018](0018-gateway-e-a-plataforma-com-um-comando.md) | Gateway e a plataforma com um comando | Aceita, complementada por 0019 |
+| [0019](0019-token-conferido-no-gateway.md) | Token conferido no gateway e com vida mais curta | Aceita |
 
 ## Modelo
 
