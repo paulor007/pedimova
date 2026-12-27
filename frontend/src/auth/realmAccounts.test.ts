@@ -14,3 +14,9 @@ describe("the accounts of the realm", () => {
     },
   );
 });
+
+// The API does not ask the provider about each token, so a copy of one is
+// accepted until it expires: that has to come soon (ADR 0019).
+it("gives access tokens of two minutes at most", () => {
+  expect(realm.accessTokenLifespan).toBeLessThanOrEqual(120);
+});

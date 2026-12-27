@@ -428,20 +428,20 @@ for (const browserName of CHOSEN) {
         const retry = page.getByRole("button", { name: "Tentar de novo" });
         await retry.waitFor();
 
-        // Renewed at 27 minutes: the token is valid until about 32.
+        // Renewed at 28:40: the token is valid until about 30:40.
         const renewed = page.waitForResponse(
           (response) =>
             response.url().endsWith("/protocol/openid-connect/token") &&
             (response.request().postData() ?? "").includes("refresh_token"),
         );
-        await context.clock.fastForward("27:10");
+        await context.clock.fastForward("28:40");
         await renewed;
 
         const discovery = await held(
           context,
           "**/.well-known/openid-configuration",
         );
-        await context.clock.fastForward("02:55");
+        await context.clock.fastForward("01:25");
         await discovery.arrived;
 
         calls.length = 0;

@@ -234,8 +234,8 @@ export type Api = Pick<APIRequestContext, "get" | "post" | "put" | "delete"> & {
   dispose(): Promise<void>;
 };
 
-/** Access tokens live five minutes; a new one comes before that. */
-const TOKEN_AGE_MS = 4 * 60_000;
+/** Access tokens live two minutes; a new one comes before that. */
+const TOKEN_AGE_MS = 90_000;
 
 /**
  * The API, called with the access token of an account of the profile, as
