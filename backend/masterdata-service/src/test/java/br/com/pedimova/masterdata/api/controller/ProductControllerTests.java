@@ -2,6 +2,7 @@ package br.com.pedimova.masterdata.api.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -9,6 +10,8 @@ import br.com.pedimova.masterdata.PostgresTestConfiguration;
 import br.com.pedimova.masterdata.SecurityTestConfiguration;
 import br.com.pedimova.masterdata.domain.model.ProductCategory;
 import br.com.pedimova.masterdata.domain.repository.ProductRepository;
+import jakarta.persistence.EntityManager;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
@@ -47,6 +50,9 @@ class ProductControllerTests {
 
 	@Autowired
 	private ProductRepository repository;
+
+	@Autowired
+	private EntityManager entityManager;
 
 	@Test
 	void showsEveryFieldOfAProduct() {
@@ -500,14 +506,111 @@ class ProductControllerTests {
 			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
 	}
 
-	// RN17: a product is deactivated, never deleted, and no route deletes one.
+	// RN17: what was never used goes away for good, and the history keeps who
+	// deleted it.
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void deletesAProductNeverUsed(boolean active) {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, active);
+
+		assertThat(deleteProduct(id, "\"0\"", "ESC-010")).hasStatus(HttpStatus.NO_CONTENT).bodyText().isEmpty();
+
+		assertThat(this.mvc.get().uri("/products/{id}", id)).hasStatus(HttpStatus.NOT_FOUND);
+		assertThat(deletionRecordsOf(id)).singleElement(InstanceOfAssertFactories.map(String.class, Object.class))
+			.containsEntry("kind", "PRODUCT")
+			.containsEntry("sku", "ESC-010")
+			.containsEntry("account_name", "test-user")
+			.doesNotContainEntry("account_id", null);
+	}
+
+	// The type tells this 409 apart from the one of two simultaneous changes,
+	// which reading again solves.
 	@Test
-	void neverDeletesAProduct() {
+	void keepsAProductInUse() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+		use(id);
+
+		assertThat(deleteProduct(id, "\"1\"", "ESC-010")).hasStatus(HttpStatus.CONFLICT)
+			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+			.bodyJson()
+			.extractingPath("$.type")
+			.isEqualTo("urn:pedimova:problem:record-in-use");
+		assertThat(row(id)).containsEntry("version", 1L);
+		assertThat(deletionRecordsOf(id)).isEmpty();
+	}
+
+	@Test
+	void showsWhetherAProductIsInUse() {
 		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
 
-		assertThat(this.mvc.delete().uri("/products/{id}", id)).hasStatus(HttpStatus.METHOD_NOT_ALLOWED)
+		assertThat(this.mvc.get().uri("/products/{id}", id)).bodyJson().extractingPath("$.inUse").isEqualTo(false);
+		use(id);
+		this.entityManager.clear();
+		assertThat(this.mvc.get().uri("/products/{id}", id)).hasHeader(HttpHeaders.ETAG, "\"1\"")
+			.bodyJson()
+			.extractingPath("$.inUse")
+			.isEqualTo(true);
+	}
+
+	// Another version, a weak tag and a list of tags.
+	@ParameterizedTest
+	@ValueSource(strings = { "\"7\"", "W/\"0\"", "\"0\", \"1\"" })
+	void refusesADeletionOverAnotherVersion(String ifMatch) {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(deleteProduct(id, ifMatch, "ESC-010")).hasStatus(HttpStatus.PRECONDITION_FAILED);
+		assertThat(row(id)).containsEntry("version", 0L);
+		assertThat(deletionRecordsOf(id)).isEmpty();
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = { "", "*" })
+	void refusesADeletionWithoutTheVersionRead(String ifMatch) {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(deleteProduct(id, ifMatch, "ESC-010")).hasStatus(HttpStatus.PRECONDITION_REQUIRED);
+		assertThat(row(id)).containsEntry("version", 0L);
+	}
+
+	// The screen turns what was typed into the SKU; the API compares, and says
+	// nothing about the right one.
+	@ParameterizedTest
+	@ValueSource(strings = { "ESC-011", "esc-010", "ESC-010 X", "Grampeador", "" })
+	void refusesADeletionConfirmedWithSomethingElse(String confirmation) {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(deleteProduct(id, "\"0\"", confirmation)).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+			.bodyText()
+			.doesNotContain("ESC-010");
+		assertThat(row(id)).containsEntry("version", 0L);
+		assertThat(deletionRecordsOf(id)).isEmpty();
+	}
+
+	@Test
+	void refusesADeletionWithoutConfirmation() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+
+		assertThat(deleteProduct(id, "\"0\"", null)).hasStatus(HttpStatus.BAD_REQUEST);
+		assertThat(row(id)).containsEntry("version", 0L);
+	}
+
+	@Test
+	void answersNotFoundForTheDeletionOfAnUnknownProduct() {
+		assertThat(deleteProduct(UUID.randomUUID(), "\"0\"", "ESC-010")).hasStatus(HttpStatus.NOT_FOUND)
 			.hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
-		assertThat(row(id)).containsEntry("active", true).containsEntry("version", 0L);
+	}
+
+	// The mistake can be typed again, now right: the SKU is free, the id is new.
+	@Test
+	void takesTheSkuOfADeletedProductAgain() {
+		UUID id = insert("ESC-010", "Grampeador", ProductCategory.OFFICE, 2590, true);
+		assertThat(deleteProduct(id, "\"0\"", "ESC-010")).hasStatus(HttpStatus.NO_CONTENT);
+
+		assertThat(postProduct(product("ESC-010", "Grampeador de mesa"))).hasStatus(HttpStatus.CREATED)
+			.bodyJson()
+			.extractingPath("$.id")
+			.isNotEqualTo(id.toString());
 	}
 
 	// Only the two routes above change the situation: the body of a change has
@@ -562,6 +665,30 @@ class ProductControllerTests {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(body);
 		return (ifMatch != null) ? request.header(HttpHeaders.IF_MATCH, ifMatch) : request;
+	}
+
+	// A deletion over the version in ifMatch, confirmed with a text; null
+	// leaves the header out.
+	private MockMvcRequestBuilder deleteProduct(UUID id, String ifMatch, String confirmation) {
+		MockMvcRequestBuilder request = this.mvc.delete().uri("/products/{id}", id);
+		if (ifMatch != null) {
+			request = request.header(HttpHeaders.IF_MATCH, ifMatch);
+		}
+		return (confirmation != null) ? request.header("Deletion-Confirmation", confirmation) : request;
+	}
+
+	// As registerUse() leaves the row, but inside the transaction of the test.
+	private void use(UUID id) {
+		this.jdbc.sql("UPDATE product SET in_use_since = now(), version = version + 1 WHERE id = :id")
+			.param("id", id)
+			.update();
+	}
+
+	private List<Map<String, Object>> deletionRecordsOf(UUID id) {
+		return this.jdbc.sql("SELECT * FROM deletion_record WHERE record_id = :id")
+			.param("id", id)
+			.query()
+			.listOfRows();
 	}
 
 	// What the table holds, read with SQL: a refused change leaves it as it was.

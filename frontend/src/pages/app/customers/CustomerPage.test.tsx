@@ -34,6 +34,7 @@ const ANA: Customer = {
     state: "MG",
   },
   active: true,
+  inUse: true,
   createdAt: "2026-11-02T13:00:00Z",
   updatedAt: "2026-11-02T13:00:00Z",
   version: 2,
@@ -103,6 +104,7 @@ function customersApi(initial: readonly Customer[] = [ANA]) {
         id,
         ...draft,
         active: true,
+        inUse: false,
         createdAt: "2026-12-15T15:00:00Z",
         updatedAt: "2026-12-15T15:00:00Z",
         version: 0,
@@ -129,6 +131,25 @@ function customersApi(initial: readonly Customer[] = [ANA]) {
     }),
     deactivate: vi.fn<CustomerService["deactivate"]>(async (id) => {
       change(id, { active: false });
+    }),
+    delete: vi.fn<CustomerService["delete"]>(async ({ id, version }) => {
+      const current = saved.get(id);
+      if (!current) {
+        throw new ServiceError("NOT_FOUND", "Este cliente não existe mais.");
+      }
+      if (current.inUse) {
+        throw new ServiceError(
+          "IN_USE",
+          "Este cliente já foi usado em pedidos e não pode ser excluído. Você pode desativá-lo.",
+        );
+      }
+      if (current.version !== version) {
+        throw new ServiceError(
+          "OUTDATED",
+          "Este cliente mudou depois que você o abriu, e nada foi excluído. Confira a versão atual.",
+        );
+      }
+      saved.delete(id);
     }),
   } satisfies CustomerService;
 
@@ -746,6 +767,134 @@ describe("the other actions of a customer", () => {
 
     await expect.element(page.getByText("CPF copiado.")).toBeVisible();
     expect(copied).toHaveBeenCalledExactlyOnceWith("111.444.777-35");
+  });
+});
+
+describe("deleting a customer for good (RN17)", () => {
+  const more = () =>
+    page.getByRole("button", { name: "Mais ações do cliente" });
+  const action = () =>
+    page.getByRole("menuitem", { name: "Excluir definitivamente" });
+  const dialog = () => page.getByRole("dialog");
+  const confirm = () =>
+    dialog().getByRole("button", { name: "Excluir definitivamente" });
+
+  async function askToDelete() {
+    await userEvent.click(more());
+    await userEvent.click(action());
+    await expect.element(dialog()).toBeVisible();
+  }
+
+  it.each([
+    ["CPF", "with its punctuation", "529.982.247-25"],
+    ["CPF", "without punctuation", "52998224725"],
+    ["CNPJ", "with its punctuation", "11.222.333/0001-81"],
+  ])("takes the %s %s: %s", async (label, _how, typed) => {
+    const customer =
+      label === "CPF"
+        ? { ...ANA, inUse: false }
+        : { ...SERRA_AZUL, inUse: false };
+    const api = customersApi([customer]);
+    const { router } = await openCustomer(
+      api.service,
+      {
+        pathname: `/app/clientes/${customer.id}`,
+        state: { listSearch: "?busca=a" },
+      },
+      "ADMIN",
+    );
+
+    await askToDelete();
+    await expect
+      .element(dialog())
+      .toHaveAccessibleName(
+        `Excluir definitivamente o cliente ${customer.name}?`,
+      );
+    await userEvent.fill(
+      dialog().getByRole("textbox", { name: `${label} do cliente` }),
+      typed,
+    );
+    await userEvent.click(confirm());
+
+    await expect
+      .element(page.getByRole("heading", { name: "Lista de clientes" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByText(`Cliente ${customer.name} excluído.`))
+      .toBeVisible();
+    expect(api.service.delete).toHaveBeenCalledExactlyOnceWith(
+      { id: customer.id, version: 2 },
+      customer.document,
+    );
+    expect(router.state.location.search).toBe("?busca=a");
+    expect(router.state.historyAction).toBe("REPLACE");
+  });
+
+  it("waits for the document of this customer", async () => {
+    const api = customersApi([{ ...ANA, inUse: false }]);
+    await openCustomer(api.service, `/app/clientes/${ANA_ID}`, "ADMIN");
+    await askToDelete();
+
+    for (const typed of ["", "529.982.247-2", "111.444.777-35", "Ana Souza"]) {
+      await userEvent.fill(dialog().getByRole("textbox"), typed);
+      await expect.element(confirm()).toBeDisabled();
+      dialog().element().querySelector("form")?.requestSubmit();
+    }
+    expect(api.service.delete).not.toHaveBeenCalled();
+  });
+
+  it("is not offered for a customer with orders, and says why", async () => {
+    await openCustomer(
+      customersApi().service,
+      `/app/clientes/${ANA_ID}`,
+      "ADMIN",
+    );
+
+    await expect
+      .element(
+        page.getByText(
+          "Já foi usado em pedidos: pode ser desativado, mas não excluído.",
+        ),
+      )
+      .toBeVisible();
+    await userEvent.click(more());
+    await expect
+      .element(page.getByRole("menuitem", { name: "Copiar CPF" }))
+      .toBeVisible();
+    await expect.element(action()).not.toBeInTheDocument();
+  });
+
+  it("gives up when the first order comes with the window open", async () => {
+    const api = customersApi([{ ...ANA, inUse: false }]);
+    await openCustomer(api.service, `/app/clientes/${ANA_ID}`, "ADMIN");
+    await askToDelete();
+    await userEvent.fill(dialog().getByRole("textbox"), ANA.document);
+    api.changeBySomeoneElse(ANA_ID, { inUse: true });
+
+    await userEvent.click(confirm());
+
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent(
+        "Este cliente já foi usado em pedidos e não pode ser excluído. Você pode desativá-lo.",
+      );
+    await expect.element(dialog()).not.toBeInTheDocument();
+    await expect.element(page.getByText(/^Já foi usado/)).toBeVisible();
+    expect(api.saved.has(ANA_ID)).toBe(true);
+  });
+
+  // ATTENDANT creates and edits customers, and never meets the deletion.
+  it("is not shown to ATTENDANT, nor why it would be refused", async () => {
+    for (const inUse of [true, false]) {
+      const { screen } = await openCustomer(
+        customersApi([{ ...ANA, inUse }]).service,
+        `/app/clientes/${ANA_ID}`,
+      );
+      await expect.element(field("Nome")).toHaveValue("Ana Souza");
+      await expect.element(more()).not.toBeInTheDocument();
+      await expect.element(page.getByText(/exclu/i)).not.toBeInTheDocument();
+      await screen.unmount();
+    }
   });
 });
 

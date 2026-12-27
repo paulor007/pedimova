@@ -27,6 +27,7 @@ const MODEL: CustomerModel = {
   phone: "31998765432",
   address: ADDRESS,
   active: true,
+  inUse: false,
   createdAt: "2026-12-10T12:00:00Z",
   updatedAt: "2026-12-10T12:00:00Z",
   version: 2,
@@ -250,5 +251,63 @@ describe("saving a customer over HTTP", () => {
       kind: "NOT_FOUND",
       message: "Este cliente não existe mais.",
     });
+  });
+});
+
+describe("deleting a customer over HTTP", () => {
+  it("names the version read and what was typed, never in the address", async () => {
+    const { api, customers } = setup({ status: 204 });
+
+    await customers.delete({ id: ID, version: 4 }, "52998224725");
+
+    expect(api.requests).toEqual([
+      {
+        method: "DELETE",
+        path: `/customers/${ID}`,
+        query: {},
+        headers: {
+          accept: "application/json, application/problem+json",
+          "if-match": '"4"',
+          "deletion-confirmation": "52998224725",
+        },
+        body: undefined,
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      problem(409, undefined, "urn:pedimova:problem:record-in-use"),
+      "IN_USE",
+      "Este cliente já foi usado em pedidos e não pode ser excluído. Você pode desativá-lo.",
+    ],
+    [
+      problem(412),
+      "OUTDATED",
+      "Este cliente mudou depois que você o abriu, e nada foi excluído. Confira a versão atual.",
+    ],
+    [
+      problem(422),
+      "UNCONFIRMED",
+      "O documento digitado não é o deste cliente. Nada foi excluído.",
+    ],
+    [problem(404), "NOT_FOUND", "Este cliente não existe mais."],
+    [problem(403), "FORBIDDEN", "Seu perfil não permite esta ação."],
+    [
+      problem(500),
+      "UNAVAILABLE",
+      "Não foi possível excluir o cliente agora. Tente de novo.",
+    ],
+    [
+      new TypeError("Failed to fetch"),
+      "UNAVAILABLE",
+      "Não foi possível excluir o cliente agora. Tente de novo.",
+    ],
+  ])("%o is said as %s", async (answer, kind, message) => {
+    const { customers } = setup(answer);
+
+    await expect(
+      customers.delete({ id: ID, version: 4 }, "52998224725"),
+    ).rejects.toMatchObject({ kind, message });
   });
 });

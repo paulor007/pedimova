@@ -10,6 +10,7 @@ import br.com.pedimova.masterdata.api.model.PageModel;
 import br.com.pedimova.masterdata.api.model.ProductModel;
 import br.com.pedimova.masterdata.api.model.ProductSummaryModel;
 import br.com.pedimova.masterdata.api.model.input.ProductInput;
+import br.com.pedimova.masterdata.core.web.ApiHeaders;
 import br.com.pedimova.masterdata.core.web.EntityTags;
 import br.com.pedimova.masterdata.domain.filter.ProductFilter;
 import br.com.pedimova.masterdata.domain.filter.ProductSortColumn;
@@ -109,9 +110,8 @@ class ProductController {
 
 	// The situation of a product is a resource of its own: PUT puts the product
 	// in the active state, DELETE takes it out. 204, also for a product already
-	// in that state, and the product itself is never deleted (RN17). The
-	// answer has no ETag, since it is not about the product as a whole: the
-	// edit screen reads the product again for the new version.
+	// in that state. The answer has no ETag, since it is not about the product
+	// as a whole: the edit screen reads the product again for the new version.
 	@PutMapping("/{id}/active")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void activate(@PathVariable UUID id) {
@@ -122,6 +122,17 @@ class ProductController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void deactivate(@PathVariable UUID id) {
 		this.productService.deactivate(id);
+	}
+
+	// The product itself goes away only if it was never used (RN17): over the
+	// version in If-Match and with its SKU in Deletion-Confirmation. The screen
+	// asks the person to type it, and the service checks it again, so that a
+	// request with the wrong id never deletes another product.
+	@DeleteMapping("/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void delete(@PathVariable UUID id, @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
+			@RequestHeader(ApiHeaders.DELETION_CONFIRMATION) String confirmation) {
+		this.productService.delete(id, EntityTags.versionIn(ifMatch), confirmation, CurrentAccount.get());
 	}
 
 	private ResponseEntity<ProductModel> withVersion(ResponseEntity.BodyBuilder response, Product product) {

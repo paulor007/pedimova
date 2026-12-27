@@ -11,6 +11,6 @@ import br.com.pedimova.masterdata.domain.model.CustomerKind;
  * from this service.
  */
 public record CustomerModel(UUID id, CustomerKind kind, String name, String document, String email, String phone,
-		AddressModel address, boolean active, Instant createdAt, Instant updatedAt, long version) {
+		AddressModel address, boolean active, boolean inUse, Instant createdAt, Instant updatedAt, long version) {
 
 }

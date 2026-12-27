@@ -73,10 +73,12 @@ export function fakeApi(
 export function problem(
   status: number,
   errors?: readonly Readonly<{ pointer: string; code: string }>[],
+  type?: string,
 ) {
   return {
     status,
     body: {
+      ...(type ? { type } : {}),
       title: "Problem",
       status,
       detail: "What the API says, for developers",

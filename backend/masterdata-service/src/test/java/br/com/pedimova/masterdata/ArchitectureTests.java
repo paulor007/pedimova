@@ -1,7 +1,9 @@
 package br.com.pedimova.masterdata;
 
+import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.assignableTo;
+import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.name;
 import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameStartingWith;
 import static com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -91,13 +93,15 @@ class ArchitectureTests {
 			.check(classes);
 	}
 
-	// RN17: products and customers with orders are deactivated, never deleted.
-	// The repositories inherit delete methods from Spring Data; none is called.
+	// RN17: only what was never used is deleted. The repositories inherit delete
+	// methods from Spring Data, which look at nothing; none is called. The one
+	// that is, deleteUnused, checks the use and the version in its own WHERE.
 	@Test
-	void nothingIsDeleted() {
+	void nothingIsDeletedWithoutLookingAtItsUse() {
 		noClasses().should()
-			.callMethodWhere(target(nameStartingWith("delete")).and(target(owner(assignableTo(Repository.class)))))
-			.because("records are deactivated, never deleted (RN17)")
+			.callMethodWhere(target(nameStartingWith("delete")).and(target(not(name("deleteUnused"))))
+				.and(target(owner(assignableTo(Repository.class)))))
+			.because("a record already used is deactivated, never deleted (RN17)")
 			.check(classes);
 	}
 

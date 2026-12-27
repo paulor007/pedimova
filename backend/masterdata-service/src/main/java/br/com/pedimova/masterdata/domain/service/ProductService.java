@@ -3,12 +3,16 @@ package br.com.pedimova.masterdata.domain.service;
 import java.util.UUID;
 
 import br.com.pedimova.masterdata.core.data.DatabaseConstraints;
+import br.com.pedimova.masterdata.core.data.DeletionAuthor;
 import br.com.pedimova.masterdata.core.data.Paging;
+import br.com.pedimova.masterdata.domain.exception.DeletionNotConfirmedException;
 import br.com.pedimova.masterdata.domain.exception.OutdatedVersionException;
 import br.com.pedimova.masterdata.domain.exception.ProductNotFoundException;
+import br.com.pedimova.masterdata.domain.exception.RecordInUseException;
 import br.com.pedimova.masterdata.domain.exception.SkuInUseException;
 import br.com.pedimova.masterdata.domain.filter.ProductFilter;
 import br.com.pedimova.masterdata.domain.filter.ProductSortColumn;
+import br.com.pedimova.masterdata.domain.model.Account;
 import br.com.pedimova.masterdata.domain.model.Product;
 import br.com.pedimova.masterdata.domain.model.ProductData;
 import br.com.pedimova.masterdata.domain.repository.ProductRepository;
@@ -19,6 +23,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -35,8 +40,11 @@ public class ProductService {
 
 	private final ProductRepository productRepository;
 
-	ProductService(ProductRepository productRepository) {
+	private final DeletionAuthor deletionAuthor;
+
+	ProductService(ProductRepository productRepository, DeletionAuthor deletionAuthor) {
 		this.productRepository = productRepository;
+		this.deletionAuthor = deletionAuthor;
 	}
 
 	public Product findOrFail(UUID id) {
@@ -72,11 +80,11 @@ public class ProductService {
 		return product;
 	}
 
-	// Products are deactivated, never deleted (RN17): the orders that have one
-	// keep it. Repeating either is harmless: a product already in that state
-	// is not written again, and keeps its version. The write goes now, as in
-	// the other changes, so that losing to another one at the same instant
-	// is refused inside the method.
+	// A product already used is deactivated, never deleted (RN17): the orders
+	// that have one keep it. Repeating either is harmless: a product already
+	// in that state is not written again, and keeps its version. The write
+	// goes now, as in the other changes, so that losing to another one at the
+	// same instant is refused inside the method.
 	@Transactional
 	public void activate(UUID id) {
 		findOrFail(id).activate();
@@ -87,6 +95,53 @@ public class ProductService {
 	public void deactivate(UUID id) {
 		findOrFail(id).deactivate();
 		this.productRepository.flush();
+	}
+
+	/**
+	 * Registers that an order or a stock movement is about to use the product (RN17). The
+	 * caller writes its own record only after this method returns: by then the use is
+	 * committed, in a transaction of its own whatever the caller has open, and the
+	 * product can no longer be deleted. Repeating is harmless, so a caller that got no
+	 * answer tries again; one that gets NotFoundException writes nothing. A use
+	 * registered and then given up stays registered: the doubt always keeps the product.
+	 */
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	public void registerUse(UUID id) {
+		if (this.productRepository.markInUse(id) == 0 && !this.productRepository.existsById(id)) {
+			throw new ProductNotFoundException(id);
+		}
+	}
+
+	/**
+	 * Deletes for good a product that was never used (RN17), over the version the person
+	 * read and with its SKU as the confirmation. The checks give each refusal its reason;
+	 * the DELETE makes them again in its own WHERE, because an order may use the product
+	 * in between. A trigger of the table records the deletion in the same statement.
+	 */
+	@Transactional
+	public void delete(UUID id, long versionRead, String confirmation, Account account) {
+		Product product = findDeletable(id, versionRead);
+		if (!product.getSku().equals(confirmation)) {
+			throw new DeletionNotConfirmedException("the SKU of the product");
+		}
+		this.deletionAuthor.set(account.id(), account.name());
+		if (this.productRepository.deleteUnused(id, versionRead) == 0) {
+			// Someone came first. Reading again tells who: the product is gone,
+			// in use or changed; and nothing was deleted here.
+			Product current = findDeletable(id, versionRead);
+			throw new OutdatedVersionException(versionRead, current.getVersion());
+		}
+	}
+
+	private Product findDeletable(UUID id, long versionRead) {
+		Product product = findOrFail(id);
+		if (product.isInUse()) {
+			throw new RecordInUseException();
+		}
+		if (product.getVersion() != versionRead) {
+			throw new OutdatedVersionException(versionRead, product.getVersion());
+		}
+		return product;
 	}
 
 	// The database has the last word on a repeated SKU: two requests with the

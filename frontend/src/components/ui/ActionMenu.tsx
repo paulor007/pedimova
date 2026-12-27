@@ -15,6 +15,13 @@ export type MenuAction = {
   label: string;
   icon: LucideIcon;
   onSelect: () => void;
+  /** "danger" for what cannot be undone: in red, and apart from the others */
+  tone?: "danger";
+  /**
+   * Cannot run now, such as with unsaved changes. The action stays in the
+   * menu, for the person to know it exists; the screen says why beside it.
+   */
+  disabled?: boolean;
 };
 
 type ActionMenuProps = {
@@ -27,9 +34,9 @@ type ActionMenuProps = {
   actions: readonly MenuAction[];
 };
 
-/** Height of an action, and the padding and gap around them, in pixels. */
+/** Height of an action, and the padding, gap and line around them, in pixels. */
 const ACTION_HEIGHT = 44;
-const MENU_MARGIN = 24;
+const MENU_MARGIN = 33;
 
 /**
  * Three dots that open the secondary actions of a card, for the main one to
@@ -146,21 +153,39 @@ export function ActionMenu({ label, actions }: ActionMenuProps) {
             side === "below" ? "top-full mt-1" : "bottom-full mb-1",
           )}
         >
-          {actions.map(({ label: name, icon: Icon, onSelect }) => (
+          {actions.map(({ label: name, icon: Icon, onSelect, ...action }) => (
             <button
               key={name}
               type="button"
               role="menuitem"
               tabIndex={-1}
+              // The arrows still reach it, as the ARIA practices ask.
+              aria-disabled={action.disabled || undefined}
               onClick={() => {
+                if (action.disabled) {
+                  return;
+                }
                 // The focus is back on the button before the action runs, so
                 // a window the action opens gives it back there.
                 close();
                 onSelect();
               }}
-              className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-left text-sm font-medium text-fg hover:bg-surface-raised focus:bg-surface-raised"
+              className={cn(
+                "flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-left text-sm font-medium hover:bg-surface-raised focus:bg-surface-raised",
+                action.tone === "danger"
+                  ? "relative text-danger not-first:mt-2.25 not-first:before:absolute not-first:before:inset-x-0 not-first:before:-top-1.25 not-first:before:border-t not-first:before:border-line"
+                  : "text-fg",
+                action.disabled && "cursor-not-allowed text-fg-muted",
+              )}
             >
-              <Icon aria-hidden="true" className="size-4 text-fg-muted" />
+              <Icon
+                aria-hidden="true"
+                className={cn(
+                  "size-4",
+                  (action.tone !== "danger" || action.disabled) &&
+                    "text-fg-muted",
+                )}
+              />
               {name}
             </button>
           ))}

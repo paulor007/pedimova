@@ -20,7 +20,8 @@ import org.springframework.web.util.pattern.PathPatternParser;
  * <li>products: the four profiles read them; only ADMIN changes them;</li>
  * <li>customers: ADMIN, ATTENDANT and FINANCE read them; ADMIN and ATTENDANT create and
  * edit them; only ADMIN activates and deactivates them; STOCK_CLERK does not see
- * them.</li>
+ * them;</li>
+ * <li>only ADMIN deletes products and customers for good (RN17).</li>
  * </ul>
  */
 public final class AccessRules {
@@ -29,6 +30,9 @@ public final class AccessRules {
 	 * The rules in the order they are checked: the first that matches a request decides.
 	 */
 	public static final List<Rule> RULES = List.of(
+			// First of all: the changes of customers, below, would let ATTENDANT
+			// delete them.
+			Rule.deletions(List.of("/products/**", "/customers/**"), EnumSet.of(AccessProfile.ADMIN)),
 			Rule.reads(List.of("/products", "/products/**"), EnumSet.allOf(AccessProfile.class)),
 			Rule.changes(List.of("/products", "/products/**"), EnumSet.of(AccessProfile.ADMIN)),
 			Rule.reads(List.of("/customers", "/customers/**"),
@@ -55,11 +59,11 @@ public final class AccessRules {
 	/**
 	 * Profiles that may call some routes.
 	 *
-	 * @param onlyReads true for GET alone; false for every method
+	 * @param method the only method of the rule; null for every method
 	 * @param patterns path patterns, as in /products/**
 	 * @param profiles the profiles that may call them
 	 */
-	public record Rule(boolean onlyReads, List<String> patterns, Set<AccessProfile> profiles) {
+	public record Rule(HttpMethod method, List<String> patterns, Set<AccessProfile> profiles) {
 
 		public Rule {
 			patterns = List.copyOf(patterns);
@@ -67,11 +71,15 @@ public final class AccessRules {
 		}
 
 		static Rule reads(List<String> patterns, Set<AccessProfile> profiles) {
-			return new Rule(true, patterns, profiles);
+			return new Rule(HttpMethod.GET, patterns, profiles);
 		}
 
 		static Rule changes(List<String> patterns, Set<AccessProfile> profiles) {
-			return new Rule(false, patterns, profiles);
+			return new Rule(null, patterns, profiles);
+		}
+
+		static Rule deletions(List<String> patterns, Set<AccessProfile> profiles) {
+			return new Rule(HttpMethod.DELETE, patterns, profiles);
 		}
 
 		/**
@@ -83,7 +91,7 @@ public final class AccessRules {
 		}
 
 		boolean matches(HttpMethod method, String path) {
-			if (this.onlyReads && !HttpMethod.GET.equals(method)) {
+			if (this.method != null && !this.method.equals(method)) {
 				return false;
 			}
 			PathContainer container = PathContainer.parsePath(path);

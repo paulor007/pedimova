@@ -58,6 +58,26 @@ export function checkInvariants(data: PlatformData): readonly string[] {
     return order === undefined ? `order ${id}` : `#${order.number}`;
   };
 
+  /* What orders and movements cite is in use (RN17) ---------------------- */
+
+  const cited = {
+    customers: new Set(data.orders.map((o) => o.customer.id)),
+    products: new Set([
+      ...data.orders.flatMap((o) => o.items.map((item) => item.productId)),
+      ...data.movements.map((m) => m.productId),
+    ]),
+  };
+  for (const customer of data.customers) {
+    if (!customer.inUse && cited.customers.has(customer.id)) {
+      report(`customer ${customer.id}: cited, but not in use`);
+    }
+  }
+  for (const product of data.products) {
+    if (!product.inUse && cited.products.has(product.id)) {
+      report(`${product.sku}: cited, but not in use`);
+    }
+  }
+
   /* Stock ---------------------------------------------------------------- */
 
   for (const product of data.products) {

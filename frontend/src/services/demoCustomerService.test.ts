@@ -153,6 +153,7 @@ describe("a write in the demonstration", () => {
       customers.update(before!.customer, draft),
       customers.activate(id),
       customers.deactivate(id),
+      customers.delete(before!.customer, before!.customer.document),
     ];
 
     for (const write of writes) {

@@ -50,6 +50,15 @@ class AllowedOriginTests {
 			.containsIgnoringCase("authorization");
 	}
 
+	// The browser only sends the headers of a deletion if the preflight lets
+	// every one of them through.
+	@Test
+	void allowsTheHeadersOfADeletion() {
+		assertThat(preflight(ALLOWED, "DELETE").getResponse().getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS))
+			.containsIgnoringCase("if-match")
+			.containsIgnoringCase("deletion-confirmation");
+	}
+
 	@Test
 	void refusesThePreflightOfAnotherOrigin() {
 		assertThat(preflight("https://app.pedimova.test.elsewhere.example", "GET")).hasStatus(HttpStatus.FORBIDDEN)
@@ -75,7 +84,8 @@ class AllowedOriginTests {
 			.uri("/products/{id}", "00000000-0000-0000-0000-000000000000")
 			.header(HttpHeaders.ORIGIN, origin)
 			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, method)
-			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type,if-match")
+			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS,
+					"authorization,content-type,if-match,deletion-confirmation")
 			.exchange();
 	}
 

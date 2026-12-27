@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
+import br.com.pedimova.masterdata.core.web.ApiHeaders;
+
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -85,7 +87,7 @@ class SecurityConfiguration {
 			.permitAll();
 		for (AccessRules.Rule rule : AccessRules.RULES) {
 			String[] patterns = rule.patterns().toArray(String[]::new);
-			var matched = rule.onlyReads() ? requests.requestMatchers(HttpMethod.GET, patterns)
+			var matched = (rule.method() != null) ? requests.requestMatchers(rule.method(), patterns)
 					: requests.requestMatchers(patterns);
 			matched.hasAnyRole(rule.profileNames());
 		}
@@ -133,7 +135,7 @@ class SecurityConfiguration {
 			cors.setAllowedOrigins(properties.allowedOrigins());
 			cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
 			cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HttpHeaders.IF_MATCH,
-					HttpHeaders.IF_NONE_MATCH));
+					HttpHeaders.IF_NONE_MATCH, ApiHeaders.DELETION_CONFIRMATION));
 			cors.setExposedHeaders(List.of(HttpHeaders.ETAG, HttpHeaders.LOCATION));
 			cors.setAllowCredentials(false);
 			cors.setMaxAge(Duration.ofMinutes(10));

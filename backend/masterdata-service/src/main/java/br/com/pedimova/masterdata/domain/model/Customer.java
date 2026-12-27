@@ -3,6 +3,7 @@ package br.com.pedimova.masterdata.domain.model;
 import java.time.Instant;
 import java.util.UUID;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -41,6 +42,12 @@ public class Customer {
 	private Address address;
 
 	private boolean active = true;
+
+	// When an order or a stock movement first used the customer; null means never.
+	// Only registerUse() of the service writes it, straight to the row: a change
+	// made over older data never touches it.
+	@Column(insertable = false, updatable = false)
+	private Instant inUseSince;
 
 	@CreationTimestamp(source = SourceType.DB)
 	private Instant createdAt;
@@ -115,6 +122,11 @@ public class Customer {
 
 	public boolean isActive() {
 		return this.active;
+	}
+
+	/** An order or a stock movement already used it, so it stays for good (RN17). */
+	public boolean isInUse() {
+		return this.inUseSince != null;
 	}
 
 	public Instant getCreatedAt() {

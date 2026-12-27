@@ -1,4 +1,4 @@
-import { Copy, Link } from "lucide-react";
+import { Copy, Link, Trash2 } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
@@ -178,6 +178,58 @@ describe("the menu of actions", () => {
     const box = menu().element().getBoundingClientRect();
     expect(box.bottom).toBeLessThan(button.top);
     expect(box.top).toBeGreaterThanOrEqual(0);
+  });
+
+  it("sets apart, in red, the action that cannot be undone", async () => {
+    await render(
+      <ActionMenu
+        label="Mais ações"
+        actions={[
+          { label: "Copiar SKU", icon: Copy, onSelect: () => {} },
+          {
+            label: "Excluir",
+            icon: Trash2,
+            tone: "danger",
+            onSelect: () => {},
+          },
+        ]}
+      />,
+    );
+    await userEvent.click(trigger());
+    await expect.element(action("Excluir")).toBeVisible();
+
+    const color = (name: string) =>
+      getComputedStyle(action(name).element()).color;
+    expect(color("Excluir")).not.toBe(color("Copiar SKU"));
+    const gap =
+      action("Excluir").element().getBoundingClientRect().top -
+      action("Copiar SKU").element().getBoundingClientRect().bottom;
+    expect(gap).toBeGreaterThanOrEqual(8);
+  });
+
+  // The person learns the action exists, and the screen says why not now.
+  it("shows, and never runs, an action that cannot run now", async () => {
+    const remove = vi.fn();
+    await render(
+      <ActionMenu
+        label="Mais ações"
+        actions={[
+          { label: "Copiar SKU", icon: Copy, onSelect: () => {} },
+          { label: "Excluir", icon: Trash2, disabled: true, onSelect: remove },
+        ]}
+      />,
+    );
+    await openWith("{ArrowUp}");
+    await expect.element(action("Excluir")).toHaveFocus();
+    await expect
+      .element(action("Excluir"))
+      .toHaveAttribute("aria-disabled", "true");
+
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(action("Excluir"), { force: true });
+
+    await expect.element(menu()).toBeVisible();
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it("has no button for who has no action", async () => {

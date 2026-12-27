@@ -25,6 +25,8 @@ type ConfirmDialogProps = {
   tone?: "danger" | "primary";
   /** Action in progress: the window cannot be closed */
   confirming?: boolean;
+  /** Something is missing before the action can run, such as a field */
+  confirmDisabled?: boolean;
   /** Why the last attempt failed; the window stays open */
   error?: string;
   /** Extra fields, such as the reason for a cancellation */
@@ -47,6 +49,7 @@ export function ConfirmDialog({
   cancelLabel = "Voltar",
   tone = "danger",
   confirming = false,
+  confirmDisabled = false,
   error,
   children,
   onConfirm,
@@ -95,7 +98,8 @@ export function ConfirmDialog({
       className="m-auto w-[calc(100%-2rem)] max-w-md rounded-card border border-line-strong bg-surface p-0 text-fg shadow-overlay backdrop:bg-canvas/70 motion-safe:open:animate-rise"
     >
       <form noValidate onSubmit={handleSubmit} className="grid gap-5 p-6">
-        <div>
+        {/* A long code, such as a SKU of 32 letters, breaks to fit a phone. */}
+        <div className="wrap-anywhere">
           <h2 id={titleId} className="text-lg font-semibold">
             {title}
           </h2>
@@ -105,7 +109,7 @@ export function ConfirmDialog({
           </div>
         </div>
 
-        {children}
+        {children && <div className="grid gap-5 wrap-anywhere">{children}</div>}
 
         {error && (
           <Alert tone="danger" role="alert">
@@ -123,6 +127,7 @@ export function ConfirmDialog({
             variant={tone}
             loading={confirming}
             loadingText={confirmingLabel}
+            disabled={confirmDisabled}
           >
             {confirmLabel}
           </Button>

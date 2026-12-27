@@ -12,7 +12,7 @@ import {
 } from "./recordStorage";
 
 /** Raised whenever the stored shape changes, so older records are restored. */
-export const STORED_VERSION = 1;
+export const STORED_VERSION = 2;
 
 /** What the browser keeps: the data and when they were last restored (RN31). */
 export type StoredPlatform = Readonly<{

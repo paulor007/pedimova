@@ -1,6 +1,6 @@
 import type { IsoDateTime } from "../domain/common";
 import type { Customer } from "../domain/customer";
-import { parseId, type Id, type OrderId } from "../domain/ids";
+import { parseId, type Id, type OrderId, type ProductId } from "../domain/ids";
 import type { StockBalance, StockReservation } from "../domain/inventory";
 import {
   adjustStock,
@@ -88,6 +88,7 @@ export function generateDemoData(
       id: newId(),
       ...customer,
       active: true,
+      inUse: false,
       createdAt: registeredAt,
       updatedAt: registeredAt,
       version: 1,
@@ -112,6 +113,7 @@ export function generateDemoData(
       priceCents: item.priceCents,
       minimumStock: item.minimumStock,
       active: true,
+      inUse: false,
       createdAt: registeredAt,
       updatedAt: registeredAt,
       version: 1,
@@ -169,6 +171,19 @@ export function generateDemoData(
     find(data.products, (p) => p.sku === sku, `product ${sku}`);
   const customerNamed = (name: string) =>
     find(data.customers, (c) => c.name === name, `customer ${name}`);
+
+  /** RN17: whatever an order or a movement cites is in use from then on. */
+  function markProductUsed(id: ProductId): void {
+    const same = (p: Product) => p.id === id;
+    replace(data.products, same, {
+      ...find(data.products, same, `product ${id}`),
+      inUse: true,
+    });
+  }
+  function markCustomerUsed(customer: Customer): void {
+    const same = (c: Customer) => c.id === customer.id;
+    replace(data.customers, same, { ...customer, inUse: true });
+  }
 
   function saveOrder(order: Order): Order {
     replace(data.orders, (o) => o.id === order.id, order);
@@ -244,11 +259,12 @@ export function generateDemoData(
   function run(step: ScenarioStep, at: IsoDateTime): void {
     switch (step.step) {
       case "ORDER": {
+        const customer = customerNamed(step.customer);
         const order = valueOrThrow(
           createOrder({
             id: newId(),
             number: step.number,
-            customer: customerNamed(step.customer),
+            customer,
             lines: step.lines.map(([sku, quantity]) => ({
               productId: productWithSku(sku).id,
               quantity,
@@ -259,6 +275,8 @@ export function generateDemoData(
             at,
           }),
         );
+        markCustomerUsed(customer);
+        order.items.forEach((item) => markProductUsed(item.productId));
         data.orders.push(order);
         const reserved = valueOrThrow(
           reserveStock({
@@ -418,6 +436,7 @@ export function generateDemoData(
             newMovementId,
           }),
         );
+        markProductUsed(product.id);
         saveStock({
           balances: [adjusted.balance],
           movements: [adjusted.movement],

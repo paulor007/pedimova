@@ -73,6 +73,27 @@ class ProductRepositoryTests {
 		assertThat(product.getVersion()).isEqualTo(1);
 	}
 
+	// The DELETE itself looks at the use: the right version is not enough, and
+	// it answers 0 rather than leave the refusal to the trigger of the table.
+	@Test
+	void deletesOnlyWhatWasNeverUsed() {
+		Product product = this.repository.saveAndFlush(new Product(stapler()));
+		assertThat(this.repository.markInUse(product.getId())).isEqualTo(1);
+
+		assertThat(this.repository.deleteUnused(product.getId(), 1)).isZero();
+		assertThat(this.repository.findById(product.getId())).get().returns(true, Product::isInUse);
+	}
+
+	// The use goes straight to the row, once, and counts as a change.
+	@Test
+	void marksTheUseOnlyOnce() {
+		Product product = this.repository.saveAndFlush(new Product(stapler()));
+
+		assertThat(this.repository.markInUse(product.getId())).isEqualTo(1);
+		assertThat(this.repository.markInUse(product.getId())).isZero();
+		assertThat(this.repository.findById(product.getId())).get().returns(1L, Product::getVersion);
+	}
+
 	// The spaces around the name show that the entity takes them out.
 	private static ProductData stapler() {
 		return new ProductData("ESC-010", " Grampeador ", "Para até 20 folhas", ProductCategory.OFFICE, 2590, 3);

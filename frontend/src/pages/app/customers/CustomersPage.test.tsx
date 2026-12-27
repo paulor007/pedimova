@@ -76,6 +76,7 @@ function customersOver(rows: readonly CustomerSummary[]) {
     update: unused,
     activate: unused,
     deactivate: unused,
+    delete: unused,
   };
   return { service, queries };
 }

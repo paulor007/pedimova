@@ -16,12 +16,13 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0008](0008-acesso-a-dados-com-spring-data-jpa.md)       | Acesso a dados com Spring Data JPA                                             | Aceita   |
 | [0009](0009-contrato-http-do-servico-de-cadastros.md)    | Contrato HTTP do serviço de cadastros                                          | Aceita   |
 | [0010](0010-formatacao-do-codigo-java.md)                | Formatação do código Java                                                      | Aceita   |
-| [0011](0011-gravacao-no-servico-de-cadastros.md)         | Gravação no serviço de cadastros: validação, concorrência e desativação        | Aceita   |
-| [0012](0012-clientes-no-servico-de-cadastros.md)         | Clientes no serviço de cadastros: documento, endereço e busca                  | Aceita   |
+| [0011](0011-gravacao-no-servico-de-cadastros.md)         | Gravação no serviço de cadastros: validação, concorrência e desativação        | Aceita, complementada por 0017 |
+| [0012](0012-clientes-no-servico-de-cadastros.md)         | Clientes no serviço de cadastros: documento, endereço e busca                  | Aceita, complementada por 0017 |
 | [0013](0013-frontend-sobre-a-api-de-cadastros.md) | Frontend sobre a API do serviço de cadastros | Aceita, complementada por 0016 |
 | [0014](0014-acesso-com-keycloak.md) | Acesso com Keycloak, antes do gateway | Aceita, complementada por 0015 |
 | [0015](0015-fim-da-sessao-por-inatividade.md) | Fim da sessão por inatividade | Aceita, complementada por 0016 |
 | [0016](0016-sair-de-um-cadastro-sem-perder-trabalho.md) | Sair de um cadastro sem perder trabalho | Aceita |
+| [0017](0017-exclusao-definitiva-de-cadastros.md) | Exclusão definitiva de cadastros nunca usados | Aceita |
 
 ## Modelo
 

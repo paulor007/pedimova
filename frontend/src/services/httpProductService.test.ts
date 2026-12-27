@@ -17,6 +17,7 @@ const MODEL: ProductModel = {
   priceCents: 2590,
   minimumStock: 3,
   active: true,
+  inUse: false,
   createdAt: "2026-12-10T12:00:00Z",
   updatedAt: "2026-12-11T09:30:00Z",
   version: 4,
@@ -275,5 +276,63 @@ describe("the situation of a product over HTTP", () => {
       kind: "UNAVAILABLE",
       message,
     });
+  });
+});
+
+describe("deleting a product over HTTP", () => {
+  it("names the version read and what was typed, never in the address", async () => {
+    const { api, products } = setup({ status: 204 });
+
+    await products.delete({ id: ID, version: 4 }, "ESC-010");
+
+    expect(api.requests).toEqual([
+      {
+        method: "DELETE",
+        path: `/products/${ID}`,
+        query: {},
+        headers: {
+          accept: "application/json, application/problem+json",
+          "if-match": '"4"',
+          "deletion-confirmation": "ESC-010",
+        },
+        body: undefined,
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      problem(409, undefined, "urn:pedimova:problem:record-in-use"),
+      "IN_USE",
+      "Este produto já foi usado em pedidos ou no estoque e não pode ser excluído. Você pode desativá-lo.",
+    ],
+    [
+      problem(412),
+      "OUTDATED",
+      "Este produto mudou depois que você o abriu, e nada foi excluído. Confira a versão atual.",
+    ],
+    [
+      problem(422),
+      "UNCONFIRMED",
+      "O SKU digitado não é o deste produto. Nada foi excluído.",
+    ],
+    [problem(404), "NOT_FOUND", "Este produto não existe mais."],
+    [problem(403), "FORBIDDEN", "Seu perfil não permite esta ação."],
+    [
+      problem(500),
+      "UNAVAILABLE",
+      "Não foi possível excluir o produto agora. Tente de novo.",
+    ],
+    [
+      new TypeError("Failed to fetch"),
+      "UNAVAILABLE",
+      "Não foi possível excluir o produto agora. Tente de novo.",
+    ],
+  ])("%o is said as %s", async (answer, kind, message) => {
+    const { products } = setup(answer);
+
+    await expect(
+      products.delete({ id: ID, version: 4 }, "ESC-010"),
+    ).rejects.toMatchObject({ kind, message });
   });
 });

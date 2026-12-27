@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está em andamento: o serviço de cadastros, em Java, com PostgreSQL, cadastra, altera, ativa e desativa produtos e clientes, e as telas de produtos e de clientes já usam a sua API. Parte da E2 — Acesso e perfis veio antes da E1.8: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, e a API recusa quem não tem permissão. As demais áreas ainda mostram dados ilustrativos.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está em andamento: o serviço de cadastros, em Java, com PostgreSQL, cadastra, altera, ativa e desativa produtos e clientes, exclui os que nunca foram usados, e as telas de produtos e de clientes já usam a sua API. Parte da E2 — Acesso e perfis veio antes da E1.8: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, e a API recusa quem não tem permissão. As demais áreas ainda mostram dados ilustrativos.
 
 ## O que é
 
@@ -56,7 +56,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 
 | Entrega                | O que passa a funcionar                                             | Situação     |
 | ---------------------- | ------------------------------------------------------------------- | ------------ |
-| E1 — Cadastros         | Cadastrar, editar e desativar produtos e clientes                   | Em andamento |
+| E1 — Cadastros         | Cadastrar, editar, desativar e excluir produtos e clientes          | Em andamento |
 | E2 — Acesso e perfis   | Entrar com os quatro perfis e ver só o permitido                    | Em andamento |
 | E3 — Estoque           | Ajustar o estoque e ver as movimentações                            | Planejada    |
 | E4 — Pedidos e reserva | Criar pedidos que reservam estoque ou são cancelados por falta dele | Planejada    |
@@ -67,7 +67,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada    |
 | E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Planejada    |
 
-**Mudança de ordem:** a E2 começou antes do fim da E1. Já foram feitas a E1.1 a E1.7 e, da E2, a E2.1 (Keycloak com os quatro perfis), a E2.3 (permissões conferidas no serviço, com 401 e 403) e a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado). Seguem, nesta ordem: a E1.8 (a plataforma com um comando), a E1.9 (versão 0.1.0), a E2.2 (gateway, que depende da E1.8) e a E2.5 (versão 0.2.0). O motivo está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)). A R2 põe as ações secundárias de um cadastro num menu ao lado da situação.
+**Mudança de ordem:** a E2 começou antes do fim da E1. Já foram feitas a E1.1 a E1.7 e, da E2, a E2.1 (Keycloak com os quatro perfis), a E2.3 (permissões conferidas no serviço, com 401 e 403) e a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado). Seguem, nesta ordem: a E1.8 (a plataforma com um comando), a E1.9 (versão 0.1.0), a E2.2 (gateway, que depende da E1.8) e a E2.5 (versão 0.2.0). O motivo está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)). A R2 põe as ações secundárias de um cadastro num menu ao lado da situação. A R3 permite ao Administrador excluir de vez um cadastro que nunca foi usado (registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md)).
 
 A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -187,9 +187,13 @@ Sair de um cadastro com alterações não salvas, pelo menu, por um link, pelo V
 
 **Outras ações de um cadastro**
 
-Na seção Situação de um produto ou de um cliente, o botão de ativar ou desativar fica à vista, e as ações secundárias esperam num menu de três pontos ao lado dele: copiar o SKU, o CPF ou o CNPJ, e copiar o link do cadastro. O menu só aparece para quem pode mudar a situação, abre e se percorre pelo teclado, e cada tela entrega a ele só o que o perfil pode fazer.
+Na seção Situação de um produto ou de um cliente, o botão de ativar ou desativar fica à vista, e as ações secundárias esperam num menu de três pontos ao lado dele: copiar o SKU, o CPF ou o CNPJ, copiar o link do cadastro e, por último, excluir definitivamente. O menu só aparece para quem pode mudar a situação, abre e se percorre pelo teclado, e cada tela entrega a ele só o que o perfil pode fazer.
 
 O link copiado leva só o identificador do cadastro: quem o abre precisa entrar, e vê o que o próprio perfil permite. O que foi copiado fica na área de transferência do computador, mesmo depois do fim da sessão.
+
+**Exclusão definitiva**
+
+O Administrador pode excluir de vez um produto ou um cliente que nunca foi usado, como um cadastro feito por engano. A janela pede o SKU, o CPF ou o CNPJ do cadastro, e o botão só acende quando o texto confere. O que já foi citado por um pedido, mesmo cancelado, ou por uma movimentação de estoque nunca é excluído: a opção não aparece, e a seção Situação explica por quê. A exclusão não tem volta e fica registrada no banco, sem o nome nem o documento do cliente. Hoje nenhum cadastro real conta como usado, porque o estoque e os pedidos ainda não têm serviço: eles vão marcar o uso antes de gravar. As regras, as respostas da API e os limites estão no registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md).
 
 **Testes automatizados**
 
@@ -321,7 +325,7 @@ E2E_APP_URL=http://localhost:5173 E2E_API_URL=http://127.0.0.1:8081 npm run e2e:
 E2E_APP_URL=http://localhost:5173 npm run e2e:inatividade
 ```
 
-- `e2e/masterdata.e2e.ts` usa as telas de produtos e de clientes, do cadastro à volta para a lista com os filtros, à pergunta antes de sair sem salvar e ao menu de ações. O que se copia vai à área de transferência do Chromium e, no Firefox e no WebKit, a uma de teste. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam.
+- `e2e/masterdata.e2e.ts` usa as telas de produtos e de clientes, do cadastro à volta para a lista com os filtros, à pergunta antes de sair sem salvar, ao menu de ações e à exclusão definitiva. Com `E2E_DB_CONTAINER`, o nome do contêiner do PostgreSQL, prova também que um cadastro já usado não sai e que a exclusão fica registrada. O que se copia vai à área de transferência do Chromium e, no Firefox e no WebKit, a uma de teste. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam.
 - `e2e/acesso.e2e.ts` prova o acesso: a página de entrada de cada perfil e a entrada nos quatro, a senha errada, o endereço direto sem sessão, a conta sem o perfil escolhido, o perfil sem permissão na tela e na API, os dados do navegador alterados, a recarga, a saída e a API com tokens reais, inválidos e de outro destino. Com `E2E_KEYCLOAK_ADMIN_PASSWORD` (a senha da conta do console do Keycloak, cujo usuário vai em `E2E_KEYCLOAK_ADMIN_USER` quando não é `admin`), prova também o bloqueio depois de senhas erradas e a sessão encerrada pelo Keycloak com as telas abertas; com `E2E_KEYCLOAK_CONTAINER` (o nome do contêiner), para e sobe o Keycloak para provar que ninguém entra sem ele. Essas três provas mudam o realm por um momento: rode-as num Keycloak descartável.
 - `e2e/inatividade.e2e.ts` prova o fim da sessão depois de 30 minutos sem interação, com o relógio do navegador adiantado pelo próprio teste: duas abas, o aviso aos 28 minutos, continuar numa aba, o fim em todas e no Keycloak, o computador que acorda além do limite, a recarga que não restaura a sessão, a chamada sem token enquanto o fim está a caminho, a tela que não abre com uma renovação terminada depois do limite, a recarga pouco antes do limite que não pede a sessão depois dele, a renovação que chega depois do fim e não reabre a conta anterior e o fim que não espera por um formulário com alterações não salvas. Ele responde às chamadas da API por conta própria e precisa só das telas e do Keycloak.
 
@@ -360,9 +364,10 @@ As rotas de produtos:
 - `GET /products/{id}`: um produto, com a versão no cabeçalho `ETag` (como `"3"`), ou 404 quando ele não existe. Com `If-None-Match` trazendo essa etiqueta, a resposta é 304, sem corpo;
 - `POST /products`: um produto novo, já ativo, com `sku`, `name`, `description`, `category`, `priceCents` e `minimumStock`, todos obrigatórios. Responde 201, com o endereço do produto em `Location`, a versão em `ETag` e o produto no corpo, ou 409 quando o SKU já existe;
 - `PUT /products/{id}`: altera um produto, com os mesmos campos e regras da criação, sobre a versão lida, que vai em `If-Match` com o `ETag` recebido. Responde 200, com a nova versão em `ETag` e o produto no corpo. Os mesmos dados de novo não mudam a versão;
-- `PUT /products/{id}/active` e `DELETE /products/{id}/active`: ativam e desativam um produto. Respondem 204, também quando ele já estava na situação pedida, ou 404 quando ele não existe.
+- `PUT /products/{id}/active` e `DELETE /products/{id}/active`: ativam e desativam um produto. Respondem 204, também quando ele já estava na situação pedida, ou 404 quando ele não existe;
+- `DELETE /products/{id}`: exclui de vez um produto nunca usado, sobre a versão lida em `If-Match` e com o SKU dele em `Deletion-Confirmation`. Responde 204, ou 409, com o `type` `urn:pedimova:problem:record-in-use`, quando o produto já foi usado. Uma confirmação que não confere responde 422, e a falta dela, 400.
 
-Um produto nunca é excluído, só desativado: ele continua na consulta e na lista, onde `active=false` mostra só os inativos, e nenhuma rota o exclui.
+Um produto desativado continua na consulta e na lista, onde `active=false` mostra só os inativos. O campo `inUse` do produto diz se ele já foi usado e, portanto, não pode mais ser excluído.
 
 Os limites de cada campo são os mesmos da tabela: SKU com até 32 caracteres, de letras maiúsculas e números, em grupos ligados por um hífen, como `COZ-001`; nome com até 120 caracteres; descrição com até 2.000, podendo ficar vazia; categoria `KITCHEN`, `OFFICE`, `CLEANING` ou `APPLIANCES`; preço em centavos e estoque mínimo em números inteiros, a partir de 0. Os espaços no começo e no fim do nome e da descrição são descartados.
 
@@ -376,9 +381,10 @@ As rotas de clientes seguem as mesmas convenções:
 - `GET /customers/{id}`: um cliente, com o endereço de entrega e a versão em `ETag`, ou 404 quando ele não existe. Com `If-None-Match`, a resposta é 304;
 - `POST /customers`: um cliente novo, já ativo, com `kind`, `name`, `document`, `email`, `phone` e `address`, todos obrigatórios. O endereço tem `postalCode`, `street`, `number`, `complement`, `district`, `city` e `state`, e só o complemento pode faltar. Responde 201, com `Location`, `ETag` e o cliente no corpo, ou 409 quando o documento já pertence a outro cliente;
 - `PUT /customers/{id}`: altera um cliente, com os mesmos campos e regras da criação, sobre a versão lida em `If-Match`, com as mesmas respostas da alteração de produtos;
-- `PUT /customers/{id}/active` e `DELETE /customers/{id}/active`: ativam e desativam um cliente, com 204, ou 404 quando ele não existe.
+- `PUT /customers/{id}/active` e `DELETE /customers/{id}/active`: ativam e desativam um cliente, com 204, ou 404 quando ele não existe;
+- `DELETE /customers/{id}`: exclui de vez um cliente nunca usado, com as mesmas regras e respostas da exclusão de produtos. A confirmação é o CPF ou o CNPJ, sem pontuação.
 
-Um cliente nunca é excluído, só desativado: os pedidos dele continuam apontando para ele, e nenhuma rota o exclui.
+Um cliente que já tem pedidos é só desativado: os pedidos continuam apontando para ele.
 
 O tipo (`kind`) decide o documento. `PERSON` tem um CPF, com 11 números, e `COMPANY`, um CNPJ, com 12 letras maiúsculas ou números seguidos de 2 números, o que inclui o CNPJ alfanumérico. O documento vai sem pontuação (`52998224725`, e não `529.982.247-25`) e com dígitos verificadores válidos. A API e o banco conferem esses dígitos, e o banco garante que dois clientes nunca tenham o mesmo documento. Um documento fora dessas regras responde 400, com `#/document` e o código `ValidDocument`. Um documento repetido responde 409, com o código `Unique`. Nem a mensagem nem o log do serviço repetem o documento.
 
@@ -408,7 +414,7 @@ Com o serviço, o Keycloak e o frontend rodando, entre como **Administrador**, c
 3. Abra o produto em duas abas. Salve uma mudança na primeira e outra na segunda: a segunda mostra o que mudou e não grava nada até você escolher entre a versão atual e as suas alterações.
 4. Desative o produto, confirme, e veja a situação mudar. Nos três pontos ao lado do botão, copie o SKU e o link, e cole o link em outra aba. Na lista, busque pelo nome ou SKU, filtre por categoria e situação, ordene pelo preço e mude de página: o endereço guarda tudo, e Voltar refaz o caminho.
 5. Em **Clientes**, cadastre uma pessoa física: um CPF com dígito errado é recusado no próprio campo. Cadastre outra com o mesmo CPF: o campo diz que ele já existe. Troque para pessoa jurídica: o campo passa a ser o CNPJ, que aceita letras.
-6. Busque o cliente pelo CPF ou CNPJ, com ou sem pontuação, e desative-o.
+6. Busque o cliente pelo CPF ou CNPJ, com ou sem pontuação, e desative-o. Depois, nos três pontos, use **Excluir definitivamente**: o botão da janela só acende com o documento dele, e a lista volta sem o cliente. O mesmo documento pode ser cadastrado de novo.
 7. Saia e entre como **Financeiro**: o cliente aparece só para consulta, e **Novo cliente** não existe.
 8. Pare o serviço e recarregue a lista: ela diz que não conseguiu carregar. Suba o serviço de novo e use **Tentar de novo**.
 
@@ -424,12 +430,12 @@ O acesso segue o registro [0014](docs/adr/0014-acesso-com-keycloak.md):
 - **Origens.** O serviço não libera CORS por padrão, porque as telas o chamam pela mesma origem. O Keycloak só aceita os endereços de retorno exatos do frontend.
 - **Sem o Keycloak.** Ninguém entra, e não existe acesso alternativo. Uma aba já aberta continua só por alguns minutos.
 
-| Perfil        | Produtos                                   | Clientes                                   |
-| ------------- | ------------------------------------------ | ------------------------------------------ |
-| Administrador | Ver, cadastrar, editar, ativar e desativar | Ver, cadastrar, editar, ativar e desativar |
-| Atendente     | Ver                                        | Ver, cadastrar e editar                    |
-| Estoquista    | Ver                                        | Sem acesso                                 |
-| Financeiro    | Ver                                        | Ver                                        |
+| Perfil        | Produtos                                            | Clientes                                            |
+| ------------- | --------------------------------------------------- | --------------------------------------------------- |
+| Administrador | Ver, cadastrar, editar, ativar, desativar e excluir | Ver, cadastrar, editar, ativar, desativar e excluir |
+| Atendente     | Ver                                                 | Ver, cadastrar e editar                             |
+| Estoquista    | Ver                                                 | Sem acesso                                          |
+| Financeiro    | Ver                                                 | Ver                                                 |
 
 As telas e a API aplicam essa mesma matriz. As demais áreas (Painel, Pedidos, Estoque e Pagamentos) ainda usam dados de demonstração: a matriz delas, em `frontend/src/domain/permissions.ts`, vale só nas telas até cada área ter o seu serviço. O Estoquista não vê Pagamentos, e o Financeiro não vê Estoque.
 

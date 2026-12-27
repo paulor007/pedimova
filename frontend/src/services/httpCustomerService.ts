@@ -9,6 +9,7 @@ import type {
 } from "./customerService";
 import {
   call,
+  deletionHeaders,
   ifMatch,
   isMissing,
   type CallMessages,
@@ -42,6 +43,16 @@ const ACTIVATE: CallMessages = {
 const DEACTIVATE: CallMessages = {
   unavailable: "Não foi possível desativar o cliente agora.",
   notFound: "Este cliente não existe mais.",
+};
+
+const DELETE: CallMessages = {
+  unavailable: "Não foi possível excluir o cliente agora. Tente de novo.",
+  outdated:
+    "Este cliente mudou depois que você o abriu, e nada foi excluído. Confira a versão atual.",
+  notFound: "Este cliente não existe mais.",
+  inUse:
+    "Este cliente já foi usado em pedidos e não pode ser excluído. Você pode desativá-lo.",
+  unconfirmed: "O documento digitado não é o deste cliente. Nada foi excluído.",
 };
 
 function listParameters(query: CustomerQuery): ListParameters {
@@ -174,6 +185,19 @@ export function httpCustomerService(client: HttpClient): CustomerService {
         { method: "DELETE", path: `/customers/${encode(id)}/active`, signal },
         204,
         DEACTIVATE,
+      );
+    },
+    delete: async ({ id, version }, confirmation, { signal } = {}) => {
+      await call<null>(
+        client,
+        {
+          method: "DELETE",
+          path: `/customers/${encode(id)}`,
+          headers: deletionHeaders(version, confirmation),
+          signal,
+        },
+        204,
+        DELETE,
       );
     },
   };

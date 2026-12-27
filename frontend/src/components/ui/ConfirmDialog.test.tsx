@@ -3,11 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import "../../index.css";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 type Options = Partial<{
   open: boolean;
   confirming: boolean;
+  confirmDisabled: boolean;
   error: string;
 }>;
 
@@ -24,6 +26,7 @@ async function showDialog(options: Options = {}) {
       confirmLabel="Cancelar pedido"
       cancelLabel="Manter pedido"
       confirming={options.confirming}
+      confirmDisabled={options.confirmDisabled}
       error={options.error}
       onConfirm={onConfirm}
       onClose={onClose}
@@ -108,6 +111,43 @@ describe("the confirmation window", () => {
     await expect
       .element(page.getByRole("button", { name: "Manter pedido" }))
       .toBeDisabled();
+  });
+
+  // A SKU has up to 32 letters, and no space to break the line at.
+  it("fits a phone, however long the code it names", async () => {
+    await page.viewport(320, 640);
+    const code = "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456";
+    await render(
+      <ConfirmDialog
+        open
+        title={`Desativar o produto ${code}?`}
+        description={`O produto ${code} não entra em novos pedidos.`}
+        confirmLabel="Desativar produto"
+        onConfirm={() => {}}
+        onClose={() => {}}
+      >
+        <p>Digite {code} para confirmar.</p>
+      </ConfirmDialog>,
+    );
+
+    const window = page.getByRole("dialog").element();
+    expect(window.clientWidth).toBeLessThanOrEqual(320);
+    expect(window.scrollWidth).toBe(window.clientWidth);
+  });
+
+  it("waits for what is missing, and can still be left", async () => {
+    const { onConfirm, onClose, dialog } = await showDialog({
+      confirmDisabled: true,
+    });
+
+    await expect
+      .element(dialog.getByRole("button", { name: "Cancelar pedido" }))
+      .toBeDisabled();
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Manter pedido" }),
+    );
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it("says why the last attempt failed, inside the window", async () => {

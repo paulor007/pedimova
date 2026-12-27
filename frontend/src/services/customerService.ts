@@ -64,7 +64,8 @@ export type CustomerDraft = Readonly<
  * Customers as the screens see them. A write rejects with a ServiceError:
  * INVALID with the fields the API refused, such as a document already
  * taken; OUTDATED when the customer changed after it was read; NOT_FOUND
- * when it no longer exists; UNAVAILABLE when the API does not answer.
+ * when it no longer exists; UNAVAILABLE when the API does not answer. A
+ * deletion also rejects with IN_USE and UNCONFIRMED.
  */
 export type CustomerService = Readonly<{
   list: (
@@ -86,6 +87,16 @@ export type CustomerService = Readonly<{
   ) => Promise<Customer>;
   /** Lets the customer place orders again; nothing if already active */
   activate: (id: CustomerId, options?: CallOptions) => Promise<void>;
-  /** Keeps the customer from new orders, never deleting it (RN17) */
+  /** Keeps the customer from new orders; it can be activated again */
   deactivate: (id: CustomerId, options?: CallOptions) => Promise<void>;
+  /**
+   * Deletes the customer for good, over the version it was read in, only if
+   * it was never used (RN17). The confirmation is what the person typed:
+   * its document, without punctuation.
+   */
+  delete: (
+    customer: Pick<Customer, "id" | "version">,
+    confirmation: string,
+    options?: CallOptions,
+  ) => Promise<void>;
 }>;

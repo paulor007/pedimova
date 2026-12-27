@@ -213,6 +213,9 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "inUse" : {
+            "type" : "boolean"
+          },
           "kind" : {
             "enum" : [
               "PERSON",
@@ -242,6 +245,7 @@
           "document",
           "email",
           "id",
+          "inUse",
           "kind",
           "name",
           "phone",
@@ -501,6 +505,9 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "inUse" : {
+            "type" : "boolean"
+          },
           "minimumStock" : {
             "format" : "int32",
             "type" : "integer"
@@ -530,6 +537,7 @@
           "createdAt",
           "description",
           "id",
+          "inUse",
           "minimumStock",
           "name",
           "priceCents",
@@ -802,6 +810,135 @@
       }
     },
     "/customers/{id}" : {
+      "delete" : {
+        "operationId" : "delete_1",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "What the person typed to confirm the deletion: the SKU of the product, or the CPF or CNPJ of the customer, without punctuation",
+            "in" : "header",
+            "name" : "Deletion-Confirmation",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "There is no record with this id"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "An order or a stock movement already used the record, which can only be deactivated; type is urn:pedimova:problem:record-in-use"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The version in If-Match is not the current one: read the record again; a weak tag, a list of tags or a value that is not a version also answers 412"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Deletion-Confirmation is not the SKU of the product or the document of the customer"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "If-Match is missing, or is *: the change must name the version it was made over"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
+          }
+        },
+        "tags" : [
+          "customer-controller"
+        ]
+      },
       "get" : {
         "operationId" : "get_1",
         "parameters" : [
@@ -1414,6 +1551,135 @@
       }
     },
     "/products/{id}" : {
+      "delete" : {
+        "operationId" : "delete",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "What the person typed to confirm the deletion: the SKU of the product, or the CPF or CNPJ of the customer, without punctuation",
+            "in" : "header",
+            "name" : "Deletion-Confirmation",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "There is no record with this id"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "An order or a stock movement already used the record, which can only be deactivated; type is urn:pedimova:problem:record-in-use"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The version in If-Match is not the current one: read the record again; a weak tag, a list of tags or a value that is not a version also answers 412"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Deletion-Confirmation is not the SKU of the product or the document of the customer"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "If-Match is missing, or is *: the change must name the version it was made over"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
+          }
+        },
+        "tags" : [
+          "product-controller"
+        ]
+      },
       "get" : {
         "operationId" : "get",
         "parameters" : [

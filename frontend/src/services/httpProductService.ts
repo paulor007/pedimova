@@ -3,6 +3,7 @@ import type { Product } from "../domain/product";
 import type { Page } from "../lib/pagination";
 import {
   call,
+  deletionHeaders,
   ifMatch,
   isMissing,
   type CallMessages,
@@ -53,6 +54,16 @@ const ACTIVATE: CallMessages = {
 const DEACTIVATE: CallMessages = {
   unavailable: "Não foi possível desativar o produto agora.",
   notFound: "Este produto não existe mais.",
+};
+
+const DELETE: CallMessages = {
+  unavailable: "Não foi possível excluir o produto agora. Tente de novo.",
+  outdated:
+    "Este produto mudou depois que você o abriu, e nada foi excluído. Confira a versão atual.",
+  notFound: "Este produto não existe mais.",
+  inUse:
+    "Este produto já foi usado em pedidos ou no estoque e não pode ser excluído. Você pode desativá-lo.",
+  unconfirmed: "O SKU digitado não é o deste produto. Nada foi excluído.",
 };
 
 function listParameters(query: ProductQuery): ListParameters {
@@ -173,6 +184,19 @@ export function httpProductService(client: HttpClient): ProductService {
         { method: "DELETE", path: `/products/${encode(id)}/active`, signal },
         204,
         DEACTIVATE,
+      );
+    },
+    delete: async ({ id, version }, confirmation, { signal } = {}) => {
+      await call<null>(
+        client,
+        {
+          method: "DELETE",
+          path: `/products/${encode(id)}`,
+          headers: deletionHeaders(version, confirmation),
+          signal,
+        },
+        204,
+        DELETE,
       );
     },
   };

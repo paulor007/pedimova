@@ -117,5 +117,7 @@ export function demoCustomerService(
       refuseWrite(backend, { area: "CUSTOMERS", signal }),
     deactivate: (_id, { signal } = {}) =>
       refuseWrite(backend, { area: "CUSTOMERS", signal }),
+    delete: (_record, _confirmation, { signal } = {}) =>
+      refuseWrite(backend, { area: "CUSTOMERS", signal }),
   };
 }

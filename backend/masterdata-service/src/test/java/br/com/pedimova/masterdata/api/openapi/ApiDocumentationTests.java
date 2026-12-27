@@ -64,6 +64,8 @@ class ApiDocumentationTests {
 				"503");
 		assertThat(responsesOf("/products/{id}", "put")).containsOnlyKeys("200", "400", "401", "403", "404", "409",
 				"412", "428", "503");
+		assertThat(responsesOf("/products/{id}", "delete")).containsOnlyKeys("204", "400", "401", "403", "404", "409",
+				"412", "422", "428", "503");
 		assertThat(responsesOf("/products/{id}/active", "put")).containsOnlyKeys("204", "400", "401", "403", "404",
 				"503");
 		assertThat(responsesOf("/products/{id}/active", "delete")).containsOnlyKeys("204", "400", "401", "403", "404",
@@ -74,6 +76,8 @@ class ApiDocumentationTests {
 				"503");
 		assertThat(responsesOf("/customers/{id}", "put")).containsOnlyKeys("200", "400", "401", "403", "404", "409",
 				"412", "428", "503");
+		assertThat(responsesOf("/customers/{id}", "delete")).containsOnlyKeys("204", "400", "401", "403", "404", "409",
+				"412", "422", "428", "503");
 		assertThat(responsesOf("/customers/{id}/active", "put")).containsOnlyKeys("204", "400", "401", "403", "404",
 				"503");
 		assertThat(responsesOf("/customers/{id}/active", "delete")).containsOnlyKeys("204", "400", "401", "403", "404",
@@ -90,6 +94,7 @@ class ApiDocumentationTests {
 		assertThat(forbiddenOf("/customers/{id}", "get")).endsWith("only ADMIN, ATTENDANT, FINANCE may call it");
 		assertThat(forbiddenOf("/customers/{id}", "put")).endsWith("only ADMIN, ATTENDANT may call it");
 		assertThat(forbiddenOf("/customers/{id}/active", "put")).endsWith("only ADMIN may call it");
+		assertThat(forbiddenOf("/customers/{id}", "delete")).endsWith("only ADMIN may call it");
 	}
 
 	// The whole API asks for a bearer token, and says which.
@@ -137,6 +142,15 @@ class ApiDocumentationTests {
 			.extractingPath("$.paths['/customers/{id}'].put.parameters[?(@.name == 'If-Match')].required")
 			.asArray()
 			.containsExactly(true);
+	}
+
+	@Test
+	void describesTheHeadersOfADeletion() {
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath(
+					"$.paths['/customers/{id}'].delete.parameters[?(@.in == 'header' && @.required == true)].name")
+			.asArray()
+			.containsExactlyInAnyOrder("If-Match", "Deletion-Confirmation");
 	}
 
 	@Test

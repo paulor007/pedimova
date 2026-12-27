@@ -31,8 +31,13 @@ export type Customer = Readonly<{
   /** Digits only, with the area code */
   phone: string;
   address: Address;
-  /** A customer with orders is deactivated, never deleted (RN17) */
+  /** Only active customers place new orders */
   active: boolean;
+  /**
+   * An order already used it, even if it was cancelled later: from then on
+   * it is deactivated, never deleted (RN17)
+   */
+  inUse: boolean;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
   /** Goes up on every change; a change based on an older one is refused */

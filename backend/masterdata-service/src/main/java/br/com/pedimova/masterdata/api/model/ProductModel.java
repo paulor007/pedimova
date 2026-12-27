@@ -10,6 +10,7 @@ import br.com.pedimova.masterdata.domain.model.ProductCategory;
  * field.
  */
 public record ProductModel(UUID id, String sku, String name, String description, ProductCategory category,
-		long priceCents, int minimumStock, boolean active, Instant createdAt, Instant updatedAt, long version) {
+		long priceCents, int minimumStock, boolean active, boolean inUse, Instant createdAt, Instant updatedAt,
+		long version) {
 
 }

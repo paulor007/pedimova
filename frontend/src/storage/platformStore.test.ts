@@ -178,7 +178,7 @@ describe("a stored record the store cannot use", () => {
     }));
 
   it.each([
-    ["an older version", { ...valid, version: 0 }, "version 0 instead of 1"],
+    ["an older version", { ...valid, version: 0 }, "version 0 instead of 2"],
     [
       "a broken restore time",
       { ...valid, restoredAt: "ontem" },
@@ -277,7 +277,7 @@ describe("the stored version", () => {
 
     // A failure here means the model changed: older records in visitors'
     // browsers no longer fit. Raise STORED_VERSION, then update both values.
-    expect([STORED_VERSION, signature(shape)]).toEqual([1, "ec79785b"]);
+    expect([STORED_VERSION, signature(shape)]).toEqual([2, "6a729d66"]);
   });
 });
 
