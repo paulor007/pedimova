@@ -3,6 +3,7 @@ package br.com.pedimova.masterdata.domain.model;
 import java.time.Instant;
 import java.util.UUID;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -43,6 +44,12 @@ public class Product {
 	private int minimumStock;
 
 	private boolean active = true;
+
+	// When an order or a stock movement first used the product; null means never.
+	// Only registerUse() of the service writes it, straight to the row: a change
+	// made over older data never touches it.
+	@Column(insertable = false, updatable = false)
+	private Instant inUseSince;
 
 	// Both dates come from the clock of the database, like the defaults of the
 	// table: one clock for every row, whoever writes it.
@@ -121,6 +128,11 @@ public class Product {
 
 	public boolean isActive() {
 		return this.active;
+	}
+
+	/** An order or a stock movement already used it, so it stays for good (RN17). */
+	public boolean isInUse() {
+		return this.inUseSince != null;
 	}
 
 	public Instant getCreatedAt() {

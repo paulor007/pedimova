@@ -84,6 +84,16 @@ class CustomerRepositoryTests {
 		assertThat(customer.getVersion()).isEqualTo(1);
 	}
 
+	// As with products: the right version is not enough to delete one in use.
+	@Test
+	void deletesOnlyWhatWasNeverUsed() {
+		Customer customer = this.repository.saveAndFlush(new Customer(maria()));
+		assertThat(this.repository.markInUse(customer.getId())).isEqualTo(1);
+
+		assertThat(this.repository.deleteUnused(customer.getId(), 1)).isZero();
+		assertThat(this.repository.findById(customer.getId())).get().returns(true, Customer::isInUse);
+	}
+
 	private static CustomerData maria() {
 		return new CustomerData(CustomerKind.PERSON, " Maria da Silva ", "52998224725", "maria@example.com",
 				"31998765432", new Address("30130010", " Avenida Afonso Pena ", " 1500 ", "  ", " Centro ",

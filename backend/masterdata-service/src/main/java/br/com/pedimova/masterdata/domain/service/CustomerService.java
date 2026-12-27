@@ -3,12 +3,16 @@ package br.com.pedimova.masterdata.domain.service;
 import java.util.UUID;
 
 import br.com.pedimova.masterdata.core.data.DatabaseConstraints;
+import br.com.pedimova.masterdata.core.data.DeletionAuthor;
 import br.com.pedimova.masterdata.core.data.Paging;
 import br.com.pedimova.masterdata.domain.exception.CustomerNotFoundException;
+import br.com.pedimova.masterdata.domain.exception.DeletionNotConfirmedException;
 import br.com.pedimova.masterdata.domain.exception.DocumentInUseException;
 import br.com.pedimova.masterdata.domain.exception.OutdatedVersionException;
+import br.com.pedimova.masterdata.domain.exception.RecordInUseException;
 import br.com.pedimova.masterdata.domain.filter.CustomerFilter;
 import br.com.pedimova.masterdata.domain.filter.CustomerSortColumn;
+import br.com.pedimova.masterdata.domain.model.Account;
 import br.com.pedimova.masterdata.domain.model.Customer;
 import br.com.pedimova.masterdata.domain.model.CustomerData;
 import br.com.pedimova.masterdata.domain.repository.CustomerRepository;
@@ -19,6 +23,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -33,8 +38,11 @@ public class CustomerService {
 
 	private final CustomerRepository customerRepository;
 
-	CustomerService(CustomerRepository customerRepository) {
+	private final DeletionAuthor deletionAuthor;
+
+	CustomerService(CustomerRepository customerRepository, DeletionAuthor deletionAuthor) {
 		this.customerRepository = customerRepository;
+		this.deletionAuthor = deletionAuthor;
 	}
 
 	public Customer findOrFail(UUID id) {
@@ -70,8 +78,8 @@ public class CustomerService {
 		return customer;
 	}
 
-	// A customer is deactivated, never deleted (RN17): its orders still point
-	// to it. Either state again changes nothing, not even the version.
+	// A customer already used is deactivated, never deleted (RN17): its orders
+	// still point to it. Either state again changes nothing, not even the version.
 	@Transactional
 	public void activate(UUID id) {
 		findOrFail(id).activate();
@@ -82,6 +90,46 @@ public class CustomerService {
 	public void deactivate(UUID id) {
 		findOrFail(id).deactivate();
 		this.customerRepository.flush();
+	}
+
+	/**
+	 * Registers that an order is about to use the customer (RN17), with the promises of
+	 * ProductService: committed when it returns, harmless to repeat, never undone.
+	 */
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	public void registerUse(UUID id) {
+		if (this.customerRepository.markInUse(id) == 0 && !this.customerRepository.existsById(id)) {
+			throw new CustomerNotFoundException(id);
+		}
+	}
+
+	/**
+	 * Deletes for good a customer that was never used (RN17), as ProductService does,
+	 * with the CPF or CNPJ as the confirmation. The history of deletions keeps the id,
+	 * never the name nor the document.
+	 */
+	@Transactional
+	public void delete(UUID id, long versionRead, String confirmation, Account account) {
+		Customer customer = findDeletable(id, versionRead);
+		if (!customer.getDocument().equals(confirmation)) {
+			throw new DeletionNotConfirmedException("the document of the customer, without punctuation");
+		}
+		this.deletionAuthor.set(account.id(), account.name());
+		if (this.customerRepository.deleteUnused(id, versionRead) == 0) {
+			Customer current = findDeletable(id, versionRead);
+			throw new OutdatedVersionException(versionRead, current.getVersion());
+		}
+	}
+
+	private Customer findDeletable(UUID id, long versionRead) {
+		Customer customer = findOrFail(id);
+		if (customer.isInUse()) {
+			throw new RecordInUseException();
+		}
+		if (customer.getVersion() != versionRead) {
+			throw new OutdatedVersionException(versionRead, customer.getVersion());
+		}
+		return customer;
 	}
 
 	// The database has the last word on a repeated document (RN17): two
