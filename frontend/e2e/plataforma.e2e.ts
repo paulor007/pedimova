@@ -78,6 +78,8 @@ describe("A plataforma com um comando", () => {
       "keycloak healthy",
       "masterdata-db healthy",
       "masterdata-service healthy",
+      "order-db healthy",
+      "order-service healthy",
       "rabbitmq healthy",
     ]);
 
@@ -92,11 +94,13 @@ describe("A plataforma com um comando", () => {
       "inventory-db 127.0.0.1:5434",
       "keycloak 127.0.0.1:8180",
       "masterdata-db 127.0.0.1:5433",
+      "order-db 127.0.0.1:5435",
       "rabbitmq 127.0.0.1:5672",
     ]);
     assert.equal(await answersOn(8080), true);
     assert.equal(await answersOn(8081), false);
     assert.equal(await answersOn(8082), false);
+    assert.equal(await answersOn(8083), false);
   });
 
   it("não roda o que é nosso como administrador do contêiner", async () => {
@@ -105,6 +109,7 @@ describe("A plataforma com um comando", () => {
       "gateway",
       "masterdata-service",
       "inventory-service",
+      "order-service",
     ]) {
       const uid = await compose("exec", "-T", service, "id", "-u");
       assert.notEqual(uid.trim(), "0", service);
@@ -131,7 +136,7 @@ describe("A plataforma com um comando", () => {
 
   it("só deixa passar uma chamada com token, e a leva ao serviço", async () => {
     for (const base of [`${APP_URL}/api`, API_URL]) {
-      for (const path of ["/products", "/stock/balances"]) {
+      for (const path of ["/products", "/stock/balances", "/orders"]) {
         const refused = await fetch(`${base}${path}`);
         assert.equal(refused.status, 401);
         assert.match(
@@ -144,6 +149,7 @@ describe("A plataforma com um comando", () => {
     const api = apiAs("Administrador");
     assert.equal((await api.get("/products")).status(), 200);
     assert.equal((await api.get("/stock/balances")).status(), 200);
+    assert.equal((await api.get("/orders")).status(), 200);
     await api.dispose();
   });
 
@@ -165,7 +171,7 @@ describe("A plataforma com um comando", () => {
     const { access_token } = await tokensOf("Administrador");
     const headers = { Authorization: `Bearer ${access_token}` };
     for (const base of [`${APP_URL}/api`, API_URL]) {
-      for (const path of ["/actuator/health", "/v3/api-docs", "/orders"]) {
+      for (const path of ["/actuator/health", "/v3/api-docs", "/payments"]) {
         const url = `${base}${path}`;
         assert.equal((await fetch(url)).status, 401, url);
         assert.equal((await fetch(url, { headers })).status, 404, url);

@@ -10,10 +10,12 @@ import br.com.pedimova.masterdata.SecurityTestConfiguration;
 import br.com.pedimova.masterdata.api.assembler.CustomerInputDisassembler;
 import br.com.pedimova.masterdata.api.assembler.CustomerModelAssembler;
 import br.com.pedimova.masterdata.api.assembler.CustomerSummaryModelAssembler;
+import br.com.pedimova.masterdata.api.assembler.OrderRecordsModelAssembler;
 import br.com.pedimova.masterdata.api.assembler.ProductInputDisassembler;
 import br.com.pedimova.masterdata.api.assembler.ProductModelAssembler;
 import br.com.pedimova.masterdata.api.assembler.ProductSummaryModelAssembler;
 import br.com.pedimova.masterdata.domain.service.CustomerService;
+import br.com.pedimova.masterdata.domain.service.OrderRecordsService;
 import br.com.pedimova.masterdata.domain.service.ProductService;
 import org.junit.jupiter.api.Test;
 
@@ -36,7 +38,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest
 @Import({ ProductModelAssembler.class, ProductSummaryModelAssembler.class, ProductInputDisassembler.class,
 		CustomerModelAssembler.class, CustomerSummaryModelAssembler.class, CustomerInputDisassembler.class,
-		SecurityTestConfiguration.class })
+		OrderRecordsModelAssembler.class, SecurityTestConfiguration.class })
 class ApiExceptionHandlerTests {
 
 	@Autowired
@@ -47,6 +49,9 @@ class ApiExceptionHandlerTests {
 
 	@MockitoBean
 	private CustomerService customerService;
+
+	@MockitoBean
+	private OrderRecordsService orderRecordsService;
 
 	@Test
 	void hidesTheCauseOfAnUnexpectedError() {

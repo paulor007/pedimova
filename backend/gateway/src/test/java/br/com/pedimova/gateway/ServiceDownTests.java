@@ -37,6 +37,7 @@ class ServiceDownTests {
 			String address = "http://127.0.0.1:" + free.getLocalPort();
 			registry.add("pedimova.services.masterdata", () -> address);
 			registry.add("pedimova.services.inventory", () -> address);
+			registry.add("pedimova.services.orders", () -> address);
 		}
 		TestIdentityProvider.register(registry);
 	}
@@ -55,6 +56,8 @@ class ServiceDownTests {
 	void saysWhichServiceIsNotAvailable(CapturedOutput output) throws Exception {
 		assertThat(get("/api/stock/balances").statusCode()).isEqualTo(503);
 		assertThat(output).contains("inventory gave no answer: UNAVAILABLE");
+		assertThat(get("/api/orders").statusCode()).isEqualTo(503);
+		assertThat(output).contains("orders gave no answer: UNAVAILABLE");
 	}
 
 	@Test

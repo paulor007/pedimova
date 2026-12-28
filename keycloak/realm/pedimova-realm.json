@@ -59,19 +59,23 @@
       },
       {
         "name": "ATTENDANT",
-        "description": "Atendente: gerencia clientes e vê produtos"
+        "description": "Atendente: gerencia clientes, cria pedidos e vê produtos"
       },
       {
         "name": "STOCK_CLERK",
-        "description": "Estoquista: vê produtos e ajusta o estoque; não vê clientes"
+        "description": "Estoquista: vê produtos e pedidos e ajusta o estoque; não vê clientes"
       },
       {
         "name": "FINANCE",
-        "description": "Financeiro: vê produtos e clientes, sem alterar"
+        "description": "Financeiro: vê produtos, clientes e pedidos, sem alterar"
       },
       {
         "name": "RECORD_USE",
         "description": "Serviço que registra o uso de um cadastro antes de gravar sobre ele (RN17). Nunca de uma pessoa"
+      },
+      {
+        "name": "ORDER_RECORDS",
+        "description": "Serviço que confirma o cliente e os produtos de um pedido novo e copia deles o que o pedido guarda (RN03, RN17). Nunca de uma pessoa"
       }
     ]
   },
@@ -97,6 +101,42 @@
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
       "secret": "inventory-service",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "attributes": {
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false",
+        "client_credentials.use_refresh_token": "false"
+      },
+      "defaultClientScopes": ["basic", "roles"],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "audience: masterdata service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "pedimova-masterdata",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "order-service",
+      "name": "Serviço de pedidos",
+      "description": "O serviço de pedidos, com identidade própria, para confirmar no cadastros o cliente e os produtos de um pedido novo e registrar o uso deles. Nenhuma pessoa entra por aqui. O segredo é só de desenvolvimento, como as senhas dos bancos",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "order-service",
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
@@ -153,7 +193,13 @@
         "use.refresh.tokens": "true",
         "client_credentials.use_refresh_token": "false"
       },
-      "defaultClientScopes": ["web-origins", "acr", "basic", "profile", "roles"],
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "basic",
+        "profile",
+        "roles"
+      ],
       "optionalClientScopes": [],
       "protocolMappers": [
         {
@@ -175,6 +221,18 @@
           "consentRequired": false,
           "config": {
             "included.custom.audience": "pedimova-inventory",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience: order service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "pedimova-orders",
             "access.token.claim": "true",
             "id.token.claim": "false",
             "introspection.token.claim": "true"
@@ -206,6 +264,10 @@
     {
       "client": "inventory-service",
       "roles": ["RECORD_USE"]
+    },
+    {
+      "client": "order-service",
+      "roles": ["ORDER_RECORDS"]
     }
   ],
   "users": [
@@ -241,7 +303,11 @@
       "lastName": "Ribeiro",
       "email": "joana.ribeiro@pedimova.test",
       "credentials": [
-        { "type": "password", "value": "Estoque#Pedimova26", "temporary": false }
+        {
+          "type": "password",
+          "value": "Estoque#Pedimova26",
+          "temporary": false
+        }
       ],
       "realmRoles": ["default-roles-pedimova", "STOCK_CLERK"]
     },
@@ -253,7 +319,11 @@
       "lastName": "Mendes",
       "email": "carlos.mendes@pedimova.test",
       "credentials": [
-        { "type": "password", "value": "Financa#Pedimova26", "temporary": false }
+        {
+          "type": "password",
+          "value": "Financa#Pedimova26",
+          "temporary": false
+        }
       ],
       "realmRoles": ["default-roles-pedimova", "FINANCE"]
     },
@@ -262,6 +332,12 @@
       "enabled": true,
       "serviceAccountClientId": "inventory-service",
       "realmRoles": ["RECORD_USE"]
+    },
+    {
+      "username": "service-account-order-service",
+      "enabled": true,
+      "serviceAccountClientId": "order-service",
+      "realmRoles": ["ORDER_RECORDS"]
     }
   ]
 }

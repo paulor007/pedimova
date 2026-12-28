@@ -16,12 +16,15 @@ class ServiceAddressesTests {
 
 	private static final URI INVENTORY = URI.create("http://inventory-service:8082");
 
+	private static final URI ORDERS = URI.create("http://order-service:8083");
+
 	@Test
 	void takesTheAddressesOfTheContainers() {
-		ServiceAddresses addresses = new ServiceAddresses(MASTERDATA, INVENTORY);
+		ServiceAddresses addresses = new ServiceAddresses(MASTERDATA, INVENTORY, ORDERS);
 
 		assertThat(addresses.masterdata().getPort()).isEqualTo(8081);
 		assertThat(addresses.inventory().getPort()).isEqualTo(8082);
+		assertThat(addresses.orders().getPort()).isEqualTo(8083);
 	}
 
 	// Better not to start than to answer 503 to every call.
@@ -29,10 +32,12 @@ class ServiceAddressesTests {
 	@NullSource
 	@ValueSource(strings = { "", "masterdata-service:8081", "/masterdata" })
 	void refusesWhatIsNoAddress(URI address) {
-		assertThatIllegalArgumentException().isThrownBy(() -> new ServiceAddresses(address, INVENTORY))
+		assertThatIllegalArgumentException().isThrownBy(() -> new ServiceAddresses(address, INVENTORY, ORDERS))
 			.withMessageContaining("pedimova.services.masterdata");
-		assertThatIllegalArgumentException().isThrownBy(() -> new ServiceAddresses(MASTERDATA, address))
+		assertThatIllegalArgumentException().isThrownBy(() -> new ServiceAddresses(MASTERDATA, address, ORDERS))
 			.withMessageContaining("pedimova.services.inventory");
+		assertThatIllegalArgumentException().isThrownBy(() -> new ServiceAddresses(MASTERDATA, INVENTORY, address))
+			.withMessageContaining("pedimova.services.orders");
 	}
 
 }

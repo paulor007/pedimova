@@ -46,6 +46,8 @@ class ApiRoutesTests {
 
 	private static final RecordingService inventory = RecordingService.start();
 
+	private static final RecordingService orders = RecordingService.start();
+
 	private final HttpClient client = HttpClient.newHttpClient();
 
 	@LocalServerPort
@@ -58,6 +60,7 @@ class ApiRoutesTests {
 	static void services(DynamicPropertyRegistry registry) {
 		registry.add("pedimova.services.masterdata", masterdata::address);
 		registry.add("pedimova.services.inventory", inventory::address);
+		registry.add("pedimova.services.orders", orders::address);
 		TestIdentityProvider.register(registry);
 	}
 
@@ -65,12 +68,14 @@ class ApiRoutesTests {
 	static void stop() {
 		masterdata.close();
 		inventory.close();
+		orders.close();
 	}
 
 	@BeforeEach
 	void answersOk() {
 		masterdata.answers(Answer.of(200, Map.of("Content-Type", "application/json"), "{}"));
 		inventory.answers(Answer.of(200, Map.of("Content-Type", "application/json"), "{}"));
+		orders.answers(Answer.of(200, Map.of("Content-Type", "application/json"), "{}"));
 	}
 
 	@ParameterizedTest
@@ -93,7 +98,31 @@ class ApiRoutesTests {
 		assertThat(masterdata.received()).isEmpty();
 	}
 
-	// The key that keeps an adjustment from happening twice has to arrive.
+	@ParameterizedTest
+	@ValueSource(strings = { "/orders", "/orders?status=PAID&status=PENDING&search=%231042", "/orders/1042" })
+	void passesTheOrdersOnToTheirOwnService(String route) throws Exception {
+		assertThat(send(request("/api" + route)).statusCode()).isEqualTo(200);
+
+		assertThat(orders.received()).singleElement().extracting(Received::address).isEqualTo(route);
+		assertThat(masterdata.received()).isEmpty();
+		assertThat(inventory.received()).isEmpty();
+	}
+
+	// The key that keeps an order, or an adjustment, from happening twice has to
+	// arrive.
+	@Test
+	void passesOnTheKeyOfAnOrder() throws Exception {
+		send(request("/api/orders").header("Content-Type", "application/json")
+			.header("Idempotency-Key", ID)
+			.POST(BodyPublishers.ofString("{}"))
+			.build());
+
+		assertThat(orders.received()).singleElement().satisfies((received) -> {
+			assertThat(received.method()).isEqualTo("POST");
+			assertThat(received.headers()).containsEntry("Idempotency-key", List.of(ID));
+		});
+	}
+
 	@Test
 	void passesOnTheKeyOfAnAdjustment() throws Exception {
 		send(request("/api/stock/adjustments").header("Content-Type", "application/json")
@@ -185,22 +214,24 @@ class ApiRoutesTests {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "/api", "/api/", "/api/actuator/health", "/api/v3/api-docs", "/api/swagger-ui.html",
-			"/api/orders", "/api/productsx", "/api/stockx", "/stock/balances", "/api/internal/products/" + ID + "/use",
-			"/products", "/customers/" + ID, "/actuator/env", "/api/products/../actuator/health",
-			"/api/products/../../actuator/health", "/api/products/%2e%2e/actuator/health",
-			"/api/customers/./../v3/api-docs", "/api/products/..;x=1/actuator/health",
-			"/api/stock/../internal/products" })
+			"/api/payments", "/api/ordersx", "/orders", "/api/productsx", "/api/stockx", "/stock/balances",
+			"/api/internal/products/" + ID + "/use", "/api/internal/order-records",
+			"/api/orders/../internal/order-records", "/products", "/customers/" + ID, "/actuator/env",
+			"/api/products/../actuator/health", "/api/products/../../actuator/health",
+			"/api/products/%2e%2e/actuator/health", "/api/customers/./../v3/api-docs",
+			"/api/products/..;x=1/actuator/health", "/api/stock/../internal/products" })
 	void answersThatThereIsNoSuchRouteAndNeverAsksAService(String path) throws Exception {
 		HttpResponse<String> answer = send(request(path));
 
 		assertThat(answer.statusCode()).isIn(400, 404);
 		assertThat(masterdata.received()).isEmpty();
 		assertThat(inventory.received()).isEmpty();
+		assertThat(orders.received()).isEmpty();
 	}
 
 	@Test
 	void describesARouteThatDoesNotExistAsAProblem() throws Exception {
-		HttpResponse<String> answer = send(request("/api/orders"));
+		HttpResponse<String> answer = send(request("/api/payments"));
 
 		assertThat(answer.statusCode()).isEqualTo(404);
 		assertThat(answer.headers().firstValue("Content-Type")).contains("application/problem+json");

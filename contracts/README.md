@@ -6,13 +6,14 @@ Cada arquivo é a descrição OpenAPI de um serviço, como o código Java a gera
 | --------------------------------- | -------------------- | ---------------------------------------- |
 | `masterdata-service.openapi.json` | Serviço de cadastros | `frontend/src/services/masterdataApi.ts` |
 | `inventory-service.openapi.json`  | Serviço de estoque   | `frontend/src/services/inventoryApi.ts`  |
+| `order-service.openapi.json`      | Serviço de pedidos   | Ainda não: as telas de pedidos são demo  |
 
-A rota com que um serviço chama outro (`/internal`, no de cadastros) não está aqui: o gateway não a abre, e nenhuma tela a usa. Ela está no registro [0020](../docs/adr/0020-servico-de-estoque.md).
+As rotas com que um serviço chama outro (`/internal`, no de cadastros) não estão aqui: o gateway não as abre, e nenhuma tela as usa. Elas estão nos registros [0020](../docs/adr/0020-servico-de-estoque.md) e [0022](../docs/adr/0022-servico-de-pedidos.md).
 
 ## Quando a API muda
 
 1. Mude o código do serviço. O teste `ApiDocumentationTests` falha enquanto este arquivo não for a descrição do código.
-2. Regrave o arquivo, em `backend/masterdata-service` ou em `backend/inventory-service`:
+2. Regrave o arquivo, na pasta do serviço (`backend/masterdata-service`, `backend/inventory-service` ou `backend/order-service`):
 
    ```
    ./mvnw test -Dtest=ApiDocumentationTests -Dopenapi.contract.update=true

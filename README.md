@@ -276,11 +276,13 @@ Abra `http://localhost:5173`, com `localhost`: é o único endereço que o Keycl
 | Parte                 | Endereço                | O que faz                                                    |
 | --------------------- | ----------------------- | ------------------------------------------------------------ |
 | Telas                 | `http://localhost:5173` | Serve as telas e repassa `/api` ao gateway                   |
-| Gateway               | `http://localhost:8080` | A porta única da API, em `/api/products`, `/api/customers` e `/api/stock` |
+| Gateway               | `http://localhost:8080` | A porta única da API, em `/api/products`, `/api/customers`, `/api/stock` e `/api/orders` |
 | Serviço de cadastros  | sem porta publicada     | Produtos e clientes; só o gateway chega a ele                |
 | Serviço de estoque    | sem porta publicada     | Saldos, ajustes e movimentações; só o gateway chega a ele    |
+| Serviço de pedidos    | sem porta publicada     | Os pedidos; só o gateway chega a ele                         |
 | PostgreSQL            | `127.0.0.1:5433`        | O banco do serviço de cadastros                              |
 | PostgreSQL            | `127.0.0.1:5434`        | O banco do serviço de estoque                                |
+| PostgreSQL            | `127.0.0.1:5435`        | O banco do serviço de pedidos                                |
 | RabbitMQ              | `127.0.0.1:5672`        | Os eventos entre os serviços                                 |
 | Keycloak              | `http://localhost:8180` | A página de entrada, as contas e os perfis                   |
 
@@ -292,7 +294,7 @@ docker compose logs -f    # o que cada parte está dizendo
 docker compose down       # para tudo e guarda os dados
 ```
 
-`docker compose down -v` também apaga os bancos, com todos os cadastros e o estoque.
+`docker compose down -v` também apaga os bancos, com todos os cadastros, o estoque e os pedidos.
 
 Depois de baixar uma versão nova, recrie os contêineres com `docker compose up -d --build --wait --force-recreate`. Os bancos guardam os dados; o Keycloak, que lê o realm só ao ser criado, passa a usar o arquivo novo. Vindo da versão 0.2.0, o estoque começa com todos os produtos já cadastrados, com saldo zero.
 
@@ -404,6 +406,7 @@ Com a plataforma de pé e um produto novo, cadastrado pelo **Administrador** com
 | `npm run api:types:check` | Confere se os tipos da API estão em dia       |
 | `npm run e2e`          | Executa o teste de ponta a ponta dos cadastros   |
 | `npm run e2e:estoque`  | Executa o teste de ponta a ponta do estoque      |
+| `npm run e2e:pedidos`  | Executa o teste de ponta a ponta dos pedidos     |
 | `npm run e2e:acesso`   | Executa o teste de ponta a ponta do acesso       |
 | `npm run e2e:inatividade` | Executa o teste de ponta a ponta da inatividade |
 | `npm run e2e:plataforma` | Executa o teste de ponta a ponta da plataforma no Docker |
@@ -434,36 +437,36 @@ docker compose -p pedimova-e2e down -v
 
 ### Gateway e serviços (backend)
 
-O gateway (`backend/gateway`) recebe as chamadas em `/api` e as passa ao serviço de cadastros (`backend/masterdata-service`) ou ao de estoque (`backend/inventory-service`). Só passam chamadas com um token válido, que segue até o serviço como veio, e só pelas rotas listadas nele: uma rota nova da API precisa entrar em `ApiRoutes`, e um serviço novo, também na lista de audiências do `application.properties`. Quando o serviço não responde, o gateway diz o que houve: 503 sem conexão, 504 depois de 10 segundos. As decisões estão nos registros [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md) e [0019](docs/adr/0019-token-conferido-no-gateway.md).
+O gateway (`backend/gateway`) recebe as chamadas em `/api` e as passa ao serviço de cadastros (`backend/masterdata-service`), ao de estoque (`backend/inventory-service`) ou ao de pedidos (`backend/order-service`). Só passam chamadas com um token válido, que segue até o serviço como veio, e só pelas rotas listadas nele: uma rota nova da API precisa entrar em `ApiRoutes`, e um serviço novo, também na lista de audiências do `application.properties`. Quando o serviço não responde, o gateway diz o que houve: 503 sem conexão, 504 depois de 10 segundos. As decisões estão nos registros [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md) e [0019](docs/adr/0019-token-conferido-no-gateway.md).
 
-Para rodar os três direto no computador é preciso o Java 25 (por exemplo, Eclipse Temurin) e o Docker. O Maven não precisa ser instalado: cada projeto traz o Maven Wrapper (`mvnw`).
+Para rodar todos direto no computador é preciso o Java 25 (por exemplo, Eclipse Temurin) e o Docker. O Maven não precisa ser instalado: cada projeto traz o Maven Wrapper (`mvnw`).
 
 A partir da raiz do repositório, suba os bancos, o RabbitMQ e o Keycloak, e depois o serviço de cadastros:
 
 ```bash
-docker compose stop frontend gateway masterdata-service inventory-service
-docker compose up -d --wait masterdata-db inventory-db rabbitmq keycloak
+docker compose stop frontend gateway masterdata-service inventory-service order-service
+docker compose up -d --wait masterdata-db inventory-db order-db rabbitmq keycloak
 cd backend/masterdata-service
 ./mvnw spring-boot:run
 ```
 
-Em outro terminal, o serviço de estoque:
+Em outro terminal, o serviço de estoque, e em mais um, da mesma forma, o de pedidos, em `backend/order-service`:
 
 ```bash
 cd backend/inventory-service
 ./mvnw spring-boot:run
 ```
 
-E, em mais um, o gateway:
+E, por fim, o gateway:
 
 ```bash
 cd backend/gateway
 ./mvnw spring-boot:run
 ```
 
-O banco dos cadastros fica em `127.0.0.1:5433`, e o do estoque, em `127.0.0.1:5434`; cada serviço cria as próprias tabelas ao subir. Os dados continuam no volume do Docker quando o contêiner para.
+O banco dos cadastros fica em `127.0.0.1:5433`, o do estoque, em `127.0.0.1:5434`, e o dos pedidos, em `127.0.0.1:5435`; cada serviço cria as próprias tabelas ao subir. Os dados continuam no volume do Docker quando o contêiner para.
 
-O serviço de cadastros responde em `http://localhost:8081/actuator/health`, e o de estoque, em `http://localhost:8082/actuator/health`, com HTTP 200:
+O serviço de cadastros responde em `http://localhost:8081/actuator/health`, o de estoque, na porta 8082, e o de pedidos, na 8083, com HTTP 200:
 
 ```json
 {
@@ -472,7 +475,7 @@ O serviço de cadastros responde em `http://localhost:8081/actuator/health`, e o
 }
 ```
 
-Para compilar e rodar os testes de cada um: `./mvnw verify`. Nos serviços de cadastros e de estoque, o Docker precisa estar em execução: os testes sobem um PostgreSQL e um RabbitMQ próprios, em contêineres descartáveis, sem tocar nos do Compose.
+Para compilar e rodar os testes de cada um: `./mvnw verify`. Nos três serviços, o Docker precisa estar em execução: os testes sobem um PostgreSQL e um RabbitMQ próprios, em contêineres descartáveis, sem tocar nos do Compose.
 
 No PowerShell, utilize `.\mvnw.cmd` no lugar de `./mvnw`. No Prompt de Comando, utilize `mvnw.cmd`.
 

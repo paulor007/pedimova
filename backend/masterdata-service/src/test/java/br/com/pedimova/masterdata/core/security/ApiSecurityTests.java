@@ -90,6 +90,7 @@ class ApiSecurityTests {
 				route(HttpMethod.PATCH, "/products" + UNKNOWN, 405, 403, 403, 403),
 				// Between services: closed to every person.
 				route(HttpMethod.PUT, "/internal/products" + UNKNOWN + "/use", 403, 403, 403, 403),
+				route(HttpMethod.POST, "/internal/order-records", 403, 403, 403, 403),
 				// A route no rule names is closed to every profile.
 				route(HttpMethod.GET, "/internal", 403, 403, 403, 403));
 	}
@@ -143,6 +144,22 @@ class ApiSecurityTests {
 		assertThat(request(HttpMethod.GET, "/internal/products" + UNKNOWN + "/use", token))
 			.hasStatus(HttpStatus.FORBIDDEN);
 		assertThat(request(HttpMethod.PUT, "/internal/customers" + UNKNOWN + "/use", token))
+			.hasStatus(HttpStatus.FORBIDDEN);
+		// The name and the e-mail of a customer are for the orders, not for the stock.
+		assertThat(request(HttpMethod.POST, "/internal/order-records", token)).hasStatus(HttpStatus.FORBIDDEN);
+		for (String path : List.of("/products", "/products" + UNKNOWN, "/customers", "/customers" + UNKNOWN)) {
+			assertThat(request(HttpMethod.GET, path, token)).as(path).hasStatus(HttpStatus.FORBIDDEN);
+			assertThat(request(HttpMethod.DELETE, path, token)).as(path).hasStatus(HttpStatus.FORBIDDEN);
+		}
+	}
+
+	@Test
+	void letsTheServiceOfTheOrdersOnlyTakeTheRecordsOfAnOrder() {
+		String token = TestIdentityProvider.sign(TestIdentityProvider.claimsFor("ORDER_RECORDS").build());
+
+		// Without a body it goes no further, and it did get past the lock.
+		assertThat(request(HttpMethod.POST, "/internal/order-records", token)).hasStatus(HttpStatus.BAD_REQUEST);
+		assertThat(request(HttpMethod.PUT, "/internal/products" + UNKNOWN + "/use", token))
 			.hasStatus(HttpStatus.FORBIDDEN);
 		for (String path : List.of("/products", "/products" + UNKNOWN, "/customers", "/customers" + UNKNOWN)) {
 			assertThat(request(HttpMethod.GET, path, token)).as(path).hasStatus(HttpStatus.FORBIDDEN);
