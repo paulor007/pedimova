@@ -1,0 +1,46 @@
+package br.com.pedimova.order.api.assembler;
+
+import br.com.pedimova.order.api.model.OrderCustomerModel;
+import br.com.pedimova.order.api.model.OrderModel;
+import br.com.pedimova.order.api.model.OrderModel.OrderChangeModel;
+import br.com.pedimova.order.api.model.OrderModel.OrderItemModel;
+import br.com.pedimova.order.api.model.OrderSummaryModel;
+import br.com.pedimova.order.domain.model.Order;
+import br.com.pedimova.order.domain.model.OrderChange;
+import br.com.pedimova.order.domain.model.OrderItem;
+
+import org.springframework.stereotype.Component;
+
+/**
+ * Turns an order into what the screens receive: a line of the list, or all of it.
+ */
+@Component
+public class OrderModelAssembler {
+
+	public OrderSummaryModel toSummary(Order order) {
+		return new OrderSummaryModel(order.getId(), order.getNumber(), order.getCreatedAt(), customerOf(order),
+				order.getItemCount(), order.getTotalCents(), order.getPaymentMethod(), order.getStatus());
+	}
+
+	public OrderModel toModel(Order order) {
+		return new OrderModel(order.getId(), order.getNumber(), order.getCreatedAt(), order.getUpdatedAt(),
+				customerOf(order), order.getItems().stream().map(OrderModelAssembler::toModel).toList(),
+				order.getItemCount(), order.getTotalCents(), order.getPaymentMethod(), order.getStatus(),
+				order.getCancellationReason(), order.getHistory().stream().map(OrderModelAssembler::toModel).toList());
+	}
+
+	private static OrderCustomerModel customerOf(Order order) {
+		return new OrderCustomerModel(order.getCustomerId(), order.getCustomerName());
+	}
+
+	private static OrderItemModel toModel(OrderItem item) {
+		return new OrderItemModel(item.getProductId(), item.getSku(), item.getProductName(), item.getQuantity(),
+				item.getUnitPriceCents());
+	}
+
+	private static OrderChangeModel toModel(OrderChange change) {
+		return new OrderChangeModel(change.getStatus(), change.getOccurredAt(), change.getAccountName(),
+				change.getAccountProfile(), change.getArea(), change.getNote());
+	}
+
+}
