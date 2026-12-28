@@ -2,6 +2,7 @@ import type { Actor, SystemArea } from "../domain/common";
 import type { CustomerId, OrderId, ProductId } from "../domain/ids";
 import { CANCELLATION_REASON, type OrderTimelineEntry } from "../domain/order";
 import type { OrderStatus } from "../domain/orderStatus";
+import type { PaymentMethod } from "../domain/payment";
 import type { Page } from "../lib/pagination";
 import {
   call,
@@ -100,11 +101,16 @@ const SYSTEM_NOTES: Partial<
   INVENTORY: { AWAITING_PAYMENT: "Estoque reservado" },
 };
 
+const PAID_NOTE: Record<PaymentMethod, string> = {
+  PIX: "PIX recebido",
+  CARD: "Cartão aprovado",
+};
+
 // The API says which part of the platform changed the order; a person
 // writes the reason, and the platform's is the one of the cancellation.
 function entryOf(
   change: OrderChangeModel,
-  { cancellationReason }: OrderModel,
+  { cancellationReason, paymentMethod }: OrderModel,
 ): OrderTimelineEntry {
   const actor: Actor = change.area
     ? { kind: "SYSTEM", area: change.area }
@@ -116,7 +122,9 @@ function entryOf(
   const systemNote =
     change.status === "CANCELLED" && cancellationReason
       ? CANCELLATION_REASON[cancellationReason].label
-      : change.area && SYSTEM_NOTES[change.area]?.[change.status];
+      : change.status === "PAID"
+        ? PAID_NOTE[paymentMethod]
+        : change.area && SYSTEM_NOTES[change.area]?.[change.status];
 
   return {
     kind: "STATUS_CHANGED",
@@ -127,7 +135,22 @@ function entryOf(
   };
 }
 
-// The payments and the e-mails come with their own services (E5, E6).
+/** The changes in order; the money goes back after the last one of them. */
+function timelineOf(model: OrderModel): OrderTimelineEntry[] {
+  const entries = model.history.map((change) => entryOf(change, model));
+  return model.refund === null
+    ? entries
+    : [
+        ...entries,
+        {
+          kind: "REFUND_COMPLETED",
+          actor: { kind: "SYSTEM", area: "PAYMENTS" },
+          ...model.refund,
+        },
+      ];
+}
+
+// The e-mails come with their own service (E6).
 function detailOf(model: OrderModel, etag: string | null): OrderDetail {
   return {
     order: {
@@ -136,12 +159,11 @@ function detailOf(model: OrderModel, etag: string | null): OrderDetail {
         ...item,
         productId: item.productId as ProductId,
       })),
-      timeline: model.history.map((change) => entryOf(change, model)),
+      timeline: timelineOf(model),
       cancellationReason: model.cancellationReason,
       updatedAt: model.updatedAt,
       version: versionOf(etag),
     },
-    payment: null,
     notifications: [],
   };
 }
@@ -154,6 +176,7 @@ function inputOf(draft: OrderDraft): OrderInput {
       quantity,
     })),
     paymentMethod: draft.paymentMethod,
+    ...(draft.paymentMethod === "CARD" && { cardToken: draft.cardToken }),
   };
 }
 

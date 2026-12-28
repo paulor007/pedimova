@@ -15,9 +15,17 @@ function titleOf(entry: OrderTimelineEntry): string {
   if (entry.kind === "STATUS_CHANGED") {
     return ORDER_STATUS[entry.status].label;
   }
+  return `Estorno de ${formatCents(entry.amountCents)}`;
+}
+
+function noteOf(entry: OrderTimelineEntry): string | null {
+  if (entry.kind === "STATUS_CHANGED") {
+    return entry.note;
+  }
+  // RN22: the order does not open again, and the history says why.
   return entry.late
-    ? `Estorno de ${formatCents(entry.amountCents)}, pago depois do cancelamento`
-    : `Estorno de ${formatCents(entry.amountCents)}`;
+    ? "Pagamento recebido após o cancelamento, estornado"
+    : null;
 }
 
 /** Each situation the order went through: when, by whom and why (RN16). */
@@ -42,8 +50,10 @@ export function OrderTimeline({
             <time dateTime={entry.at}>{formatDateTime(entry.at)}</time> ·{" "}
             {actorName(entry.actor)}
           </p>
-          {entry.kind === "STATUS_CHANGED" && entry.note && (
-            <p className="mt-1 text-sm text-fg wrap-anywhere">{entry.note}</p>
+          {noteOf(entry) && (
+            <p className="mt-1 text-sm text-fg wrap-anywhere">
+              {noteOf(entry)}
+            </p>
           )}
         </li>
       ))}

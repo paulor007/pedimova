@@ -14,6 +14,7 @@ import type {
   ProductSummary,
 } from "../../../services/productService";
 import { ServiceError } from "../../../services/serviceCall";
+import { paymentsApi } from "../payments/fakePayments";
 import { deferred, renderScreen } from "../records/screenHarness";
 import { NewOrderPage } from "./NewOrderPage";
 import { ANA_ID, BOTTLE_ID, PAN_ID, ordersApi } from "./fakeOrders";
@@ -59,6 +60,7 @@ const PAN: ProductSummary = {
 
 async function newOrder({ stockDown = false } = {}) {
   const api = ordersApi();
+  const payments = paymentsApi().service;
   const customers = {
     list: vi.fn<CustomerService["list"]>(async () =>
       paginate([{ ...ANA, orderCount: null }], 1, 20),
@@ -95,6 +97,7 @@ async function newOrder({ stockDown = false } = {}) {
     profile: "ATTENDANT",
     services: {
       orders: api.service,
+      payments,
       customers: customers as unknown as CustomerService,
       products: products as unknown as ProductService,
       inventory: inventory as unknown as InventoryService,
@@ -105,7 +108,7 @@ async function newOrder({ stockDown = false } = {}) {
       { path: "pedidos/:numero", element: <h1>Um pedido</h1> },
     ],
   });
-  return { api, router, customers, products };
+  return { api, router, customers, products, payments };
 }
 
 const customerSearch = () =>
@@ -125,6 +128,15 @@ async function chooseAna() {
 async function include(text: string, name: RegExp) {
   await userEvent.type(productSearch(), text);
   await userEvent.click(page.getByRole("option", { name }));
+}
+
+const cardField = (name: string) => page.getByRole("textbox", { name });
+
+async function payWith(number: string) {
+  await userEvent.click(page.getByRole("radio", { name: "Cartão" }));
+  await userEvent.fill(cardField("Número do cartão"), number);
+  await userEvent.fill(cardField("Validade"), "1230");
+  await userEvent.fill(cardField("Nome no cartão"), "ANA SOUZA");
 }
 
 beforeEach(async () => {
@@ -150,7 +162,6 @@ describe("a new order (T05)", () => {
     await expect
       .element(summary())
       .toMatchTextContent(/2 produtosTotal: R\$\s419,70/);
-    await userEvent.click(page.getByRole("radio", { name: "Cartão" }));
     await userEvent.click(confirm());
 
     await expect
@@ -165,8 +176,93 @@ describe("a new order (T05)", () => {
         { productId: BOTTLE_ID, quantity: 3 },
         { productId: PAN_ID, quantity: 1 },
       ],
-      paymentMethod: "CARD",
+      paymentMethod: "PIX",
     });
+  });
+
+  // ADR 0025: the number goes to the provider, and the order has only what
+  // stands for it.
+  it("is paid by card with what the provider gives for it", async () => {
+    const { api, payments } = await newOrder();
+    await chooseAna();
+    await include("garrafa", /Garrafa térmica/);
+    api.service.create.mockRejectedValueOnce(
+      new ServiceError("UNAVAILABLE", "Não foi possível confirmar agora."),
+    );
+
+    await payWith("4111111111111111");
+    await expect
+      .element(cardField("Número do cartão"))
+      .toHaveValue("4111 1111 1111 1111");
+    await userEvent.click(confirm());
+    await expect
+      .element(page.getByRole("alert"))
+      .toMatchTextContent(/Não foi possível confirmar agora\./);
+    await userEvent.click(confirm());
+    await vi.waitFor(() => expect(api.service.create).toHaveBeenCalledTimes(2));
+
+    // Trying again takes the same token: there is one card, and one charge.
+    expect(payments.cardToken).toHaveBeenCalledExactlyOnceWith({
+      number: "4111111111111111",
+      expiry: "12/30",
+      holder: "ANA SOUZA",
+    });
+    for (const [draft] of api.service.create.mock.calls) {
+      expect(draft).toMatchObject({
+        paymentMethod: "CARD",
+        cardToken: "card_1",
+      });
+      expect(JSON.stringify(draft)).not.toContain("4111");
+    }
+  });
+
+  it("takes only the test cards, and sends no other number anywhere", async () => {
+    const { api, payments } = await newOrder();
+    await chooseAna();
+    await include("garrafa", /Garrafa térmica/);
+
+    await payWith("4539148803436467");
+    await userEvent.fill(cardField("Nome no cartão"), "");
+    await userEvent.click(confirm());
+
+    await expect
+      .element(cardField("Número do cartão"))
+      .toHaveAccessibleDescription("Use um dos números de teste da lista.");
+    await expect.element(cardField("Número do cartão")).toHaveFocus();
+    await expect
+      .element(cardField("Nome no cartão"))
+      .toHaveAccessibleDescription("Informe o nome escrito no cartão.");
+    await expect
+      .element(page.getByRole("region", { name: "Cartões de teste" }))
+      .toMatchTextContent(/4111 1111 1111 1111Aprova/);
+    expect(payments.cardToken).not.toHaveBeenCalled();
+    expect(api.service.create).not.toHaveBeenCalled();
+  });
+
+  it("creates nothing when the provider does not take the card", async () => {
+    const { api, payments } = await newOrder();
+    await chooseAna();
+    await include("garrafa", /Garrafa térmica/);
+    payments.cardToken.mockRejectedValueOnce(
+      new ServiceError("INVALID", "O cartão não foi aceito.", {
+        fields: [{ field: "expiry", rule: "Expiry" }],
+      }),
+    );
+
+    await payWith("5555555555554444");
+    await userEvent.click(confirm());
+
+    await expect
+      .element(page.getByText("O cartão não foi aceito."))
+      .toBeVisible();
+    await expect.element(cardField("Validade")).toHaveFocus();
+    expect(api.service.create).not.toHaveBeenCalled();
+
+    // Another date is another card for the provider.
+    await userEvent.fill(cardField("Validade"), "0131");
+    await userEvent.click(confirm());
+    await vi.waitFor(() => expect(api.service.create).toHaveBeenCalledOnce());
+    expect(payments.cardToken).toHaveBeenCalledTimes(2);
   });
 
   it("is filled in with the keyboard alone", async () => {
@@ -361,6 +457,10 @@ describe("a new order (T05)", () => {
     await expect
       .element(page.getByText("Passo 3 de 3: Pagamento"))
       .toBeVisible();
+    await userEvent.click(page.getByRole("radio", { name: "Cartão" }));
+    await expect.element(cardField("Número do cartão")).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360);
+    await userEvent.click(page.getByRole("radio", { name: "PIX" }));
     await userEvent.click(page.getByRole("button", { name: "Voltar" }));
     await expect.element(quantityOf("Garrafa térmica 1 L")).toBeVisible();
     await userEvent.click(next());

@@ -40,3 +40,13 @@ export function maskPhone(value: string): string {
 
   return applyPattern(digits, pattern);
 }
+
+/** Formats the number of a card while typing, in groups of four. */
+export function maskCardNumber(value: string): string {
+  return applyPattern(onlyDigits(value), "#### #### #### ####");
+}
+
+/** Formats the month and the year of a card while typing. */
+export function maskCardExpiry(value: string): string {
+  return applyPattern(onlyDigits(value), "##/##");
+}

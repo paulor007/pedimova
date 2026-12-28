@@ -201,9 +201,8 @@ describe("the order list (RF13)", () => {
     });
     expect(numbers(first.items).slice(0, 2)).toEqual([1056, 1055]);
     expect(numbers(second.items)).toEqual([1036]);
-    // A new order has no payment yet, nor e-mails (RF14).
+    // A new order has no e-mails yet (RF14).
     expect(await service.get(1045)).toMatchObject({
-      payment: null,
       notifications: [],
     });
   });
@@ -216,7 +215,7 @@ describe("the order list (RF13)", () => {
 });
 
 describe("the detail of an order (RF14)", () => {
-  it("brings the order with its payment and its e-mails", async () => {
+  it("brings the order with its history and its e-mails", async () => {
     const detail = await setup().get(1040);
 
     expect(detail?.order).toMatchObject({
@@ -230,8 +229,8 @@ describe("the detail of an order (RF14)", () => {
           entry.kind === "STATUS_CHANGED" && entry.status === "CANCELLED",
       ),
     ).toMatchObject({ note: "Cliente desistiu da compra" });
-    expect(detail?.payment).toMatchObject({
-      status: "REFUNDED",
+    expect(detail?.order.timeline.at(-1)).toMatchObject({
+      kind: "REFUND_COMPLETED",
       amountCents: 65800,
     });
     expect(detail?.notifications.map((n) => n.kind)).toEqual([

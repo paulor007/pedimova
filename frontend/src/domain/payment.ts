@@ -28,8 +28,12 @@ export type CardCharge = Readonly<{
 /** One call to the provider to create the charge (T13). */
 export type ProviderAttempt = Readonly<{
   at: IsoDateTime;
-  /** NOT_SENT: blocked while the provider is failing again and again */
-  outcome: "CREATED" | "APPROVED" | "DECLINED" | "TIMED_OUT" | "NOT_SENT";
+  /**
+   * FAILED: it answered with an error. NOT_SENT: blocked while the provider
+   * is failing again and again
+   */
+  outcome:
+    "CREATED" | "APPROVED" | "DECLINED" | "TIMED_OUT" | "FAILED" | "NOT_SENT";
   /** Null when there was no answer */
   responseTimeMs: number | null;
 }>;

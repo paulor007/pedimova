@@ -92,6 +92,12 @@ const CALLS: [string, ServiceArea, string, Call][] = [
     "Não foi possível carregar o pagamento agora.",
     (s, options) => s.payments.get(scenario.payments[0].id, options),
   ],
+  [
+    "payments.ofOrder",
+    "PAYMENTS",
+    "Não foi possível carregar o pagamento agora.",
+    (s, options) => s.payments.ofOrder(1043, options),
+  ],
 ];
 
 function setup(backend: DemoBackend) {

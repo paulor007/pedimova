@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import "../../../index.css";
 import type { UserProfile } from "../../../domain/userProfile";
 import { ServiceError } from "../../../services/serviceCall";
+import { paymentsApi, pixOf } from "../payments/fakePayments";
 import { renderScreen } from "../records/screenHarness";
 import { OrderPage } from "./OrderPage";
 import { orderOf, ordersApi } from "./fakeOrders";
@@ -13,19 +14,20 @@ const NEXT_READ = { timeout: 5_000 };
 
 async function showOrder({
   api = ordersApi([orderOf(1042)]),
+  payments = paymentsApi(),
   path = "/app/pedidos/1042",
   profile = "ATTENDANT" as UserProfile,
 } = {}) {
   const { router } = await renderScreen({
     path,
     profile,
-    services: { orders: api.service },
+    services: { orders: api.service, payments: payments.service },
     routes: [
       { path: "pedidos", element: <h1>Lista de pedidos</h1> },
       { path: "pedidos/:numero", Component: OrderPage },
     ],
   });
-  return { api, router };
+  return { api, payments, router };
 }
 
 const heading = () => page.getByRole("heading", { name: "Pedido 1042" });
@@ -193,7 +195,190 @@ describe("an order (T06)", () => {
   );
 });
 
+describe("the payment of an order (T06)", () => {
+  const waiting = () =>
+    ordersApi([orderOf(1042, { status: "AWAITING_PAYMENT" })]);
+  const card = () => page.getByRole("group", { name: "Pagamento" });
+  const payButton = () =>
+    page.getByRole("button", { name: "Pagar no simulador" });
+
+  it("shows the code to pay, until when, and copies it", async () => {
+    const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+    const writeText = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockResolvedValue();
+    const payment = pixOf(1042);
+    await showOrder({
+      api: waiting(),
+      payments: paymentsApi([
+        { ...payment, charge: { ...payment.charge!, expiresAt } },
+      ]),
+    });
+
+    await expect
+      .element(card())
+      .toMatchTextContent(/Situação\s*Aguardando pagamento/);
+    await expect.element(page.getByText("00020126PEDIMOVA1042")).toBeVisible();
+    await expect
+      .element(page.getByRole("timer"))
+      .toMatchTextContent(/^1[45]:\d\d$/);
+    await userEvent.click(page.getByRole("button", { name: "Copiar código" }));
+    await expect.element(page.getByText("Código PIX copiado.")).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith("00020126PEDIMOVA1042");
+    await expect
+      .element(page.getByRole("link", { name: /Ver o pagamento pay_3c9110/ }))
+      .toHaveAttribute("href", `/app/pagamentos/${payment.id}`);
+    // Paying for the customer is a demonstration, and only of the ADMIN.
+    expect(payButton().elements()).toEqual([]);
+  });
+
+  it("is paid in the simulator, and the order goes on by itself", async () => {
+    const { api, payments } = await showOrder({
+      api: waiting(),
+      payments: paymentsApi([pixOf(1042)]),
+      profile: "ADMIN",
+    });
+
+    await userEvent.dblClick(payButton());
+    await expect
+      .element(page.getByText(/A confirmação do provedor chega em instantes/))
+      .toBeVisible();
+    expect(payments.service.simulatePayment).toHaveBeenCalledOnce();
+    expect(payButton().elements()).toEqual([]);
+
+    payments.change(1042, { status: "APPROVED" });
+    api.move(1042, "PAID", {
+      actor: { kind: "SYSTEM", area: "PAYMENTS" },
+      note: "PIX recebido",
+    });
+    await expect
+      .poll(() => timeline().at(-1), { timeout: 8_000 })
+      .toMatch(/^Pago.*Pagamentos \(automático\)PIX recebido$/);
+    await expect.element(card()).toMatchTextContent(/Situação\s*Aprovado/);
+    expect(page.getByRole("timer").elements()).toEqual([]);
+  });
+
+  it("says when it could not be paid any more", async () => {
+    const { payments } = await showOrder({
+      api: waiting(),
+      payments: paymentsApi([pixOf(1042)]),
+      profile: "ADMIN",
+    });
+    await expect.element(payButton()).toBeVisible();
+    payments.change(1042, { status: "EXPIRED" });
+
+    await userEvent.click(payButton());
+
+    await expect
+      .element(page.getByText("Este pagamento não espera mais pelo PIX."))
+      .toBeVisible();
+    await expect.element(card()).toMatchTextContent(/Situação\s*Expirado/);
+  });
+
+  // RN20: a provider that does not answer has its explanation.
+  it("explains the wait for the provider", async () => {
+    await showOrder({
+      api: waiting(),
+      payments: paymentsApi([
+        pixOf(1042, { status: "AWAITING_PROVIDER", charge: null }),
+      ]),
+    });
+
+    await expect
+      .element(page.getByText("O provedor ainda não respondeu"))
+      .toBeVisible();
+    await expect.element(page.getByText(/por até 10 minutos/)).toBeVisible();
+  });
+
+  it("follows the refund of a cancelled order until it is there", async () => {
+    const { api, payments } = await showOrder({
+      api: ordersApi([
+        orderOf(1042, {
+          status: "CANCELLED",
+          cancellationReason: "USER_REQUEST",
+        }),
+      ]),
+      payments: paymentsApi([pixOf(1042, { status: "APPROVED" })]),
+      profile: "FINANCE",
+    });
+    await expect
+      .element(page.getByText(/O valor está sendo devolvido/))
+      .toBeVisible();
+
+    const at = "2026-12-28T14:35:00Z";
+    payments.change(1042, { status: "REFUNDED", refund: { at, late: true } });
+    api.refund(1042, true);
+
+    await expect
+      .poll(() => timeline().at(-1), NEXT_READ)
+      .toMatch(
+        /^Estorno de R\$\s269,70.*Pagamento recebido após o cancelamento, estornado$/,
+      );
+    await expect
+      .element(page.getByText("Devolvido por inteiro em 28/12/2026, 11:35."))
+      .toBeVisible();
+    expect(page.getByText("Atualizado agora").elements()).toEqual([]);
+  });
+
+  it("does not take the order with it when the payments are down", async () => {
+    const { payments } = await showOrder({
+      api: ordersApi([orderOf(1042, { status: "PAID" })]),
+      payments: {
+        ...paymentsApi(),
+        service: {
+          ...paymentsApi().service,
+          ofOrder: vi.fn(() =>
+            Promise.reject(new ServiceError("UNAVAILABLE", "Parado.")),
+          ),
+        },
+      },
+    });
+
+    await expect.element(heading()).toBeVisible();
+    await expect
+      .element(page.getByText(/O pagamento não pôde ser carregado agora/))
+      .toBeVisible();
+    expect(payments.service.ofOrder).toHaveBeenCalledOnce();
+  });
+
+  // RF02: the Estoquista sees the orders, and not the payments.
+  it("is not even asked for by the profile that may not see it", async () => {
+    const { payments } = await showOrder({
+      api: waiting(),
+      payments: paymentsApi([pixOf(1042)]),
+      profile: "STOCK_CLERK",
+    });
+
+    await expect.element(card()).toMatchTextContent(/Forma\s*PIX/);
+    expect(card().element().textContent).not.toContain("PEDIMOVA");
+    expect(payments.service.ofOrder).not.toHaveBeenCalled();
+  });
+});
+
 describe("the cancellation of an order (RF16)", () => {
+  // RN15: a paid order is given back, and by who may give money back.
+  it.each<[UserProfile, boolean]>([
+    ["ADMIN", true],
+    ["FINANCE", true],
+    ["ATTENDANT", false],
+    ["STOCK_CLERK", false],
+  ])("of a paid order, by %s: %s", async (profile, allowed) => {
+    await showOrder({
+      api: ordersApi([orderOf(1042, { status: "PAID" })]),
+      payments: paymentsApi([pixOf(1042, { status: "APPROVED" })]),
+      profile,
+    });
+    await expect.element(heading()).toBeVisible();
+    expect(cancelButton().elements()).toHaveLength(allowed ? 1 : 0);
+
+    if (allowed) {
+      await userEvent.click(cancelButton());
+      await expect
+        .element(dialog())
+        .toMatchTextContent(/R\$\s269,70 será devolvido por inteiro/);
+    }
+  });
+
   it("needs a reason, and shows it in the history", async () => {
     const { api } = await showOrder();
 

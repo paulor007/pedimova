@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import { TextAreaField } from "../../../components/ui/TextAreaField";
 import { ORDER_STATUS } from "../../../domain/orderStatus";
+import { formatCents } from "../../../lib/money";
 import {
   CANCELLATION_RULES,
   type OrderDetail,
@@ -86,6 +87,15 @@ export function CancelOrderDialog({
           Situação agora: <strong>{ORDER_STATUS[order.status].label}</strong>. O
           estoque volta a ter as unidades separadas para ele, e o cancelamento
           não pode ser desfeito.
+          {(order.status === "PAID" || order.status === "PICKING") && (
+            <>
+              {" "}
+              <strong>
+                O pagamento de {formatCents(order.totalCents)} será devolvido
+                por inteiro ao cliente.
+              </strong>
+            </>
+          )}
         </>
       }
       confirmLabel="Cancelar pedido"

@@ -42,6 +42,7 @@ export interface OrderCustomerModel {
 }
 
 export interface OrderInput {
+  cardToken?: string | null;
   customerId: string;
   items: OrderItemInput[];
   paymentMethod: "PIX" | "CARD";
@@ -76,6 +77,7 @@ export interface OrderModel {
   items: OrderItemModel[];
   number: number;
   paymentMethod: "PIX" | "CARD";
+  refund: OrderRefundModel | null;
   status:
     | "PENDING"
     | "AWAITING_PAYMENT"
@@ -86,6 +88,12 @@ export interface OrderModel {
     | "CANCELLED";
   totalCents: number;
   updatedAt: string;
+}
+
+export interface OrderRefundModel {
+  amountCents: number;
+  at: string;
+  late: boolean;
 }
 
 export interface OrderSummaryModel {
@@ -225,6 +233,12 @@ export const orderInputRules = {
     reason: { required: true, minLength: 1, maxLength: 200 },
   },
   OrderInput: {
+    cardToken: {
+      required: false,
+      minLength: 1,
+      maxLength: 100,
+      pattern: "\\S+",
+    },
     customerId: { required: true },
     items: { required: true, minItems: 1, maxItems: 50 },
     paymentMethod: { required: true },

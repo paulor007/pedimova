@@ -1,7 +1,7 @@
 import { Copy, Link } from "lucide-react";
 
 import type { MenuAction } from "../../../components/ui/ActionMenu";
-import { useToast } from "../../../components/ui/toast/useToast";
+import { useCopy } from "./useCopy";
 
 type CopiedRecord = {
   /** "produto" or "cliente", for the texts */
@@ -18,18 +18,7 @@ type CopiedRecord = {
  * and sees what their own profile allows.
  */
 export function useCopyActions(): (record: CopiedRecord) => MenuAction[] {
-  const toast = useToast();
-
-  async function copy(text: string, done: string, failed: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(done);
-    } catch {
-      // The person denied it, or the page has no HTTPS: there the browser
-      // has no clipboard to offer.
-      toast.error(failed);
-    }
-  }
+  const copy = useCopy();
 
   return ({ noun, code, path }) => [
     {
