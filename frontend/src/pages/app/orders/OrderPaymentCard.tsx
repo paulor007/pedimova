@@ -1,5 +1,5 @@
 import { Copy, Smartphone } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { Alert } from "../../../components/ui/Alert";
 import { Button } from "../../../components/ui/Button";
@@ -45,24 +45,21 @@ export function OrderPaymentCard({
   return (
     <Card role="group" aria-label="Pagamento" className="grid gap-4">
       <h2 className="text-lg font-semibold">Pagamento</h2>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-        <dt className="text-fg-muted">Forma</dt>
-        <dd className="text-right">
+      <dl className="grid gap-2 text-sm">
+        <Fact name="Forma">
           {PAYMENT_METHOD[order.paymentMethod].label}
           {payment?.charge?.cardLastDigits &&
             ` final ${payment.charge.cardLastDigits}`}
-        </dd>
-        <dt className="text-fg-muted">Valor</dt>
-        <dd className="text-right font-semibold tabular-nums">
-          {formatCents(order.totalCents)}
-        </dd>
+        </Fact>
+        <Fact name="Valor">
+          <span className="font-semibold tabular-nums">
+            {formatCents(order.totalCents)}
+          </span>
+        </Fact>
         {payment && (
-          <>
-            <dt className="text-fg-muted">Situação</dt>
-            <dd className="text-right">
-              <PaymentStatusBadge status={payment.status} />
-            </dd>
-          </>
+          <Fact name="Situação">
+            <PaymentStatusBadge status={payment.status} />
+          </Fact>
         )}
       </dl>
 
@@ -94,6 +91,16 @@ export function OrderPaymentCard({
         </>
       )}
     </Card>
+  );
+}
+
+/** The value goes under its name on a phone too narrow for the two. */
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
+      <dt className="text-fg-muted">{name}</dt>
+      <dd>{children}</dd>
+    </div>
   );
 }
 

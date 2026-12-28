@@ -275,6 +275,22 @@ describe("the payment of an order (T06)", () => {
     await expect.element(card()).toMatchTextContent(/Situação\s*Expirado/);
   });
 
+  it("fits the narrowest phone, with the longest situation", async () => {
+    // 320 px, less the margins of the internal area.
+    await page.viewport(272, 740);
+    await showOrder({
+      api: waiting(),
+      payments: paymentsApi([pixOf(1042)]),
+      profile: "ADMIN",
+    });
+
+    await expect.element(payButton()).toBeVisible();
+    // The bar at the foot goes to the edges of the area, which is not here.
+    expect(card().element().getBoundingClientRect().right).toBeLessThanOrEqual(
+      272,
+    );
+  });
+
   // RN20: a provider that does not answer has its explanation.
   it("explains the wait for the provider", async () => {
     await showOrder({
