@@ -20,6 +20,7 @@
     "e2e:estoque": "node --test --test-concurrency=1 e2e/estoque.e2e.ts",
     "e2e:pedidos": "node --test --test-concurrency=1 e2e/pedidos.e2e.ts",
     "e2e:pagamentos": "node --test --test-concurrency=1 e2e/pagamentos.e2e.ts",
+    "e2e:entregas": "node --test --test-concurrency=1 e2e/entregas.e2e.ts",
     "e2e:plataforma": "node --test --test-concurrency=1 e2e/plataforma.e2e.ts"
   },
   "dependencies": {

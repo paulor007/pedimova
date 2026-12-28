@@ -29,6 +29,7 @@ import {
   type Profile,
 } from "./auth.ts";
 import {
+  APPROVED,
   BROWSERS,
   CHOSEN,
   admin,
@@ -44,8 +45,10 @@ import {
   newCustomer,
   now,
   openedOrder,
+  orderIn,
   picture,
   productWith,
+  tokenOf,
   typeOf,
   type Order,
 } from "./orders.ts";
@@ -55,7 +58,6 @@ import { compose, containers, eventually, without } from "./stack.ts";
 const PROVIDER_URL = process.env.E2E_PROVIDER_URL ?? "http://127.0.0.1:8085";
 const PROVIDER_KEY = "payments-development-key";
 
-const APPROVED = "4111111111111111";
 const NO_LIMIT = "4000000000009995";
 
 const finance = apiAs("Financeiro");
@@ -121,13 +123,6 @@ function paymentOf(number: number, ...statuses: string[]): Promise<Payment> {
   });
 }
 
-function orderIn(number: number, status: string): Promise<Order> {
-  return eventually(`order ${number} ${status}`, async () => {
-    const order = await now<Order>(`/orders/${number}`);
-    return order.status === status ? order : undefined;
-  });
-}
-
 /**
  * The deadline of a payment comes now: from here on the platform closes the
  * charge, as it does when the fifteen minutes of a PIX, or the ten of a
@@ -145,12 +140,6 @@ function tokenize(number: string, expiry = "12/30"): Promise<APIResponse> {
   return attendant.post("/card-tokens", {
     data: { number, expiry, holder: "ANA DE TESTE" },
   });
-}
-
-async function tokenOf(number: string): Promise<string> {
-  const answer = await tokenize(number);
-  assert.equal(answer.status(), 201, await answer.text());
-  return ((await answer.json()) as { token: string }).token;
 }
 
 /** An order of two units of a product with five, paid as said. */
