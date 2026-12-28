@@ -77,8 +77,11 @@ describe("A plataforma com um comando", () => {
       "inventory-service healthy",
       "jaeger healthy",
       "keycloak healthy",
+      "mailpit healthy",
       "masterdata-db healthy",
       "masterdata-service healthy",
+      "notification-db healthy",
+      "notification-service healthy",
       "order-db healthy",
       "order-service healthy",
       "payment-db healthy",
@@ -100,7 +103,10 @@ describe("A plataforma com um comando", () => {
       "jaeger 127.0.0.1:16686",
       "jaeger 127.0.0.1:4318",
       "keycloak 127.0.0.1:8180",
+      "mailpit 127.0.0.1:1025",
+      "mailpit 127.0.0.1:8025",
       "masterdata-db 127.0.0.1:5433",
+      "notification-db 127.0.0.1:5438",
       "order-db 127.0.0.1:5435",
       "payment-db 127.0.0.1:5436",
       "payment-provider 127.0.0.1:8085",
@@ -112,6 +118,7 @@ describe("A plataforma com um comando", () => {
     assert.equal(await answersOn(8082), false);
     assert.equal(await answersOn(8083), false);
     assert.equal(await answersOn(8084), false);
+    assert.equal(await answersOn(8086), false);
   });
 
   it("não roda o que é nosso como administrador do contêiner", async () => {
@@ -123,6 +130,7 @@ describe("A plataforma com um comando", () => {
       "order-service",
       "payment-service",
       "payment-provider",
+      "notification-service",
     ]) {
       const uid = await compose("exec", "-T", service, "id", "-u");
       assert.notEqual(uid.trim(), "0", service);
@@ -154,6 +162,7 @@ describe("A plataforma com um comando", () => {
         "/stock/balances",
         "/orders",
         "/payments",
+        "/notifications/orders/1",
       ]) {
         const refused = await fetch(`${base}${path}`);
         assert.equal(refused.status, 401);
@@ -169,6 +178,8 @@ describe("A plataforma com um comando", () => {
     assert.equal((await api.get("/stock/balances")).status(), 200);
     assert.equal((await api.get("/orders")).status(), 200);
     assert.equal((await api.get("/payments")).status(), 200);
+    const mails = await api.get("/notifications/orders/1");
+    assert.equal(mails.status(), 200);
     await api.dispose();
   });
 
