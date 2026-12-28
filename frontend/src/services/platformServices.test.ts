@@ -23,9 +23,9 @@ it("answers the screens after the wait of the demonstration", async () => {
   expect((await call).total).toBe(9);
 });
 
-// Products and customers have their service: the browser asks the API,
+// Products, customers and the stock have their service: the browser asks the API,
 // at the address of the build, and never the demonstration.
-it("asks the API for products and customers", async () => {
+it("asks the API for products, customers and the stock", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(
     async () =>
       new Response(
@@ -41,23 +41,25 @@ it("asks the API for products and customers", async () => {
       ),
   );
   vi.stubGlobal("fetch", fetch);
-  const { products, customers } = browserServices(
+  const { products, customers, inventory } = browserServices(
     { accessToken: async () => "token-da-sessao", onUnauthorized: () => {} },
     "https://api.example.com",
   );
 
   await products.list({});
   await customers.list({ search: "Maria" });
+  await inventory.balances({ belowMinimum: true });
 
   expect(fetch.mock.calls.map(([input]) => String(input))).toEqual([
     "https://api.example.com/products",
     "https://api.example.com/customers?search=Maria",
+    "https://api.example.com/stock/balances?belowMinimum=true",
   ]);
   expect(
     fetch.mock.calls.map(([, init]) =>
       new Headers(init?.headers).get("Authorization"),
     ),
-  ).toEqual(["Bearer token-da-sessao", "Bearer token-da-sessao"]);
+  ).toEqual(Array(3).fill("Bearer token-da-sessao"));
 });
 
 it("uses /api when the build names no address", async () => {

@@ -3,16 +3,36 @@ import { describe, expect, it } from "vitest";
 import { isUserProfile } from "../domain/userProfile";
 import realm from "../../../keycloak/realm/pedimova-realm.json";
 
+const people = realm.users.filter((user) => !user.serviceAccountClientId);
+const services = realm.users.filter((user) => user.serviceAccountClientId);
+
 // Each account has exactly one of the four profiles (ADR 0014). The screens
 // and the API refuse an account with more; this keeps the accounts of the
 // realm file inside the rule before anyone tries to enter with them.
 describe("the accounts of the realm", () => {
-  it.each(realm.users.map((user) => [user.username, user.realmRoles]))(
-    "%s has exactly one profile",
+  it.each(people.map((user) => [user.username, user.realmRoles]))(
+    "%s has exactly one profile, and no role of a service",
     (_username, roles) => {
       expect(roles.filter(isUserProfile)).toHaveLength(1);
+      expect(roles).not.toContain("RECORD_USE");
     },
   );
+
+  // A service enters with an account of its own (ADR 0020), which does one
+  // thing: no profile, and no password for a person to enter with.
+  it.each(services.map((user) => [user.username, user]))(
+    "%s only registers uses",
+    (_username, user) => {
+      expect(user.realmRoles).toEqual(["RECORD_USE"]);
+      expect(user.credentials).toBeUndefined();
+    },
+  );
+
+  it("include the one of the inventory service", () => {
+    expect(services.map((user) => user.serviceAccountClientId)).toEqual([
+      "inventory-service",
+    ]);
+  });
 });
 
 // A password goes only to the login page (ADR 0014). Keycloak gives every

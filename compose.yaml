@@ -4,6 +4,9 @@
 # this computer and the passwords are not secret.
 #
 #   browser -> frontend (5173) -> gateway (8080) -> masterdata-service -> masterdata-db
+#                                                -> inventory-service  -> inventory-db
+#   masterdata-service -> rabbitmq -> inventory-service: the news of the products
+#   inventory-service -> masterdata-service: the first use of a product (RN17)
 #   browser -> keycloak (8180)
 name: pedimova
 
@@ -48,6 +51,7 @@ services:
       # Every address of the container; the port below limits who reaches it.
       SERVER_ADDRESS: 0.0.0.0
       PEDIMOVA_SERVICES_MASTERDATA: http://masterdata-service:8081
+      PEDIMOVA_SERVICES_INVENTORY: http://inventory-service:8082
       # The issuer written in the tokens stays the address of the browser; the
       # keys are read inside the network of the containers.
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
@@ -55,6 +59,8 @@ services:
       - "127.0.0.1:8080:8080"
     depends_on:
       masterdata-service:
+        condition: service_healthy
+      inventory-service:
         condition: service_healthy
     healthcheck:
       <<: *readiness
@@ -76,6 +82,9 @@ services:
     environment:
       SERVER_ADDRESS: 0.0.0.0
       SPRING_DATASOURCE_URL: jdbc:postgresql://masterdata-db:5432/masterdata
+      # Not among the dependencies below: without RabbitMQ the service works,
+      # and the events wait in its database.
+      SPRING_RABBITMQ_HOST: rabbitmq
       # The service checks each token again, with the same keys as the gateway.
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
       # Only the gateway reaches the service here, and it writes the X-Forwarded
@@ -135,6 +144,89 @@ services:
       timeout: 3s
       retries: 10
 
+  # The stock: the balance of each product and its movements (ADR 0020). Ready
+  # only while it reaches its database.
+  inventory-service:
+    build:
+      context: backend/inventory-service
+      dockerfile: ../Dockerfile
+    image: pedimova/inventory-service
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_DATASOURCE_URL: jdbc:postgresql://inventory-db:5432/inventory
+      # Straight to the service: the gateway does not open the route that
+      # registers the use of a product. The token of this call comes from
+      # Keycloak, inside the network of the containers.
+      PEDIMOVA_MASTERDATA_ADDRESS: http://masterdata-service:8081
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/token
+      # Not among the dependencies below: without RabbitMQ the balances are
+      # still there, and only the news of the products are late.
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
+    depends_on:
+      inventory-db:
+        condition: service_healthy
+    healthcheck:
+      <<: *readiness
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8082 &&
+          printf 'GET /actuator/health/readiness HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status":"UP"' <&3
+
+  # The database of the stock, and of no other service. The log keeps errors
+  # without their data, as in masterdata-db.
+  inventory-db:
+    image: postgres:18.7
+    command:
+      - postgres
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
+    environment:
+      POSTGRES_DB: inventory
+      POSTGRES_USER: inventory
+      POSTGRES_PASSWORD: inventory
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - inventory-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "inventory", "-d", "inventory"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # The events between the services (ADR 0021). The exchanges, the queues and
+  # the account of each service come from the files in rabbitmq/, read at every
+  # start; no service creates any.
+  rabbitmq:
+    image: rabbitmq:4.4.2
+    # RabbitMQ keeps its data under the name of the computer it runs on: a
+    # fixed name finds it again after the container is made anew.
+    hostname: rabbitmq
+    ports:
+      - "127.0.0.1:5672:5672"
+    volumes:
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-pedimova.conf:ro
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      # An event confirmed to its sender and not yet read is only here.
+      - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 30s
+
   # The identity provider (ADR 0014): the login page, the passwords and the
   # profiles of the accounts. The realm pedimova comes from the file in
   # keycloak/realm on every new container, with its four demonstration
@@ -181,3 +273,5 @@ services:
 
 volumes:
   masterdata-db:
+  inventory-db:
+  rabbitmq:

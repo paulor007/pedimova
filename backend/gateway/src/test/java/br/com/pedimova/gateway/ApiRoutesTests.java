@@ -44,6 +44,8 @@ class ApiRoutesTests {
 
 	private static final RecordingService masterdata = RecordingService.start();
 
+	private static final RecordingService inventory = RecordingService.start();
+
 	private final HttpClient client = HttpClient.newHttpClient();
 
 	@LocalServerPort
@@ -55,17 +57,20 @@ class ApiRoutesTests {
 	@DynamicPropertySource
 	static void services(DynamicPropertyRegistry registry) {
 		registry.add("pedimova.services.masterdata", masterdata::address);
+		registry.add("pedimova.services.inventory", inventory::address);
 		TestIdentityProvider.register(registry);
 	}
 
 	@AfterAll
 	static void stop() {
 		masterdata.close();
+		inventory.close();
 	}
 
 	@BeforeEach
 	void answersOk() {
 		masterdata.answers(Answer.of(200, Map.of("Content-Type", "application/json"), "{}"));
+		inventory.answers(Answer.of(200, Map.of("Content-Type", "application/json"), "{}"));
 	}
 
 	@ParameterizedTest
@@ -75,6 +80,32 @@ class ApiRoutesTests {
 		assertThat(send(request("/api" + route)).statusCode()).isEqualTo(200);
 
 		assertThat(masterdata.received()).singleElement().extracting(Received::address).isEqualTo(route);
+		assertThat(inventory.received()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "/stock/balances", "/stock/balances?search=caf%C3%A9&productId=" + ID + "&productId=" + ID,
+			"/stock/balances/" + ID, "/stock/movements?page=2", "/stock/adjustments" })
+	void passesTheStockOnToItsOwnService(String route) throws Exception {
+		assertThat(send(request("/api" + route)).statusCode()).isEqualTo(200);
+
+		assertThat(inventory.received()).singleElement().extracting(Received::address).isEqualTo(route);
+		assertThat(masterdata.received()).isEmpty();
+	}
+
+	// The key that keeps an adjustment from happening twice has to arrive.
+	@Test
+	void passesOnTheKeyOfAnAdjustment() throws Exception {
+		send(request("/api/stock/adjustments").header("Content-Type", "application/json")
+			.header("Idempotency-Key", ID)
+			.POST(BodyPublishers.ofString("{\"quantity\":3}"))
+			.build());
+
+		assertThat(inventory.received()).singleElement().satisfies((received) -> {
+			assertThat(received.method()).isEqualTo("POST");
+			assertThat(received.body()).isEqualTo("{\"quantity\":3}");
+			assertThat(received.headers()).containsEntry("Idempotency-key", List.of(ID));
+		});
 	}
 
 	@Test
@@ -154,15 +185,17 @@ class ApiRoutesTests {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "/api", "/api/", "/api/actuator/health", "/api/v3/api-docs", "/api/swagger-ui.html",
-			"/api/orders", "/api/productsx", "/products", "/customers/" + ID, "/actuator/env",
-			"/api/products/../actuator/health", "/api/products/../../actuator/health",
-			"/api/products/%2e%2e/actuator/health", "/api/customers/./../v3/api-docs",
-			"/api/products/..;x=1/actuator/health" })
+			"/api/orders", "/api/productsx", "/api/stockx", "/stock/balances", "/api/internal/products/" + ID + "/use",
+			"/products", "/customers/" + ID, "/actuator/env", "/api/products/../actuator/health",
+			"/api/products/../../actuator/health", "/api/products/%2e%2e/actuator/health",
+			"/api/customers/./../v3/api-docs", "/api/products/..;x=1/actuator/health",
+			"/api/stock/../internal/products" })
 	void answersThatThereIsNoSuchRouteAndNeverAsksAService(String path) throws Exception {
 		HttpResponse<String> answer = send(request(path));
 
 		assertThat(answer.statusCode()).isIn(400, 404);
 		assertThat(masterdata.received()).isEmpty();
+		assertThat(inventory.received()).isEmpty();
 	}
 
 	@Test

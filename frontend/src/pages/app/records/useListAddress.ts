@@ -3,7 +3,11 @@ import { useLocation, useNavigation, useSearchParams } from "react-router";
 /** What every list keeps in the address, besides its own filters. */
 export type ListAddress = Readonly<{ search: string; page: number }>;
 
-type UpdateOptions = Readonly<{ typing?: boolean }>;
+type UpdateOptions = Readonly<{
+  typing?: boolean;
+  /** Leaves no entry in the history, as for a window that opens or closes */
+  replace?: boolean;
+}>;
 
 /**
  * Filters, order and page of a list, kept in the page address: the link can
@@ -39,7 +43,7 @@ export function useListAddress<Filters extends ListAddress>(
    */
   function update(
     changes: Partial<Filters>,
-    { typing = false }: UpdateOptions = {},
+    { typing = false, replace = false }: UpdateOptions = {},
   ) {
     const next: Filters = {
       ...filters,
@@ -50,7 +54,7 @@ export function useListAddress<Filters extends ListAddress>(
     // flushSync: the fields read their values from the address, so it must
     // change at once; as a transition, fast typing would lose letters.
     setParams(write(next), {
-      replace: typing && isTypingEntry,
+      replace: replace || (typing && isTypingEntry),
       state: typing ? { searchTyping: true } : null,
       preventScrollReset: true,
       flushSync: true,

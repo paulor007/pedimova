@@ -88,6 +88,8 @@ class ApiSecurityTests {
 				// A method the rules do not give a profile is refused to it before
 				// the service says it has no such route.
 				route(HttpMethod.PATCH, "/products" + UNKNOWN, 405, 403, 403, 403),
+				// Between services: closed to every person.
+				route(HttpMethod.PUT, "/internal/products" + UNKNOWN + "/use", 403, 403, 403, 403),
 				// A route no rule names is closed to every profile.
 				route(HttpMethod.GET, "/internal", 403, 403, 403, 403));
 	}
@@ -128,6 +130,39 @@ class ApiSecurityTests {
 
 		assertThat(request(HttpMethod.GET, "/products", token)).hasStatus(HttpStatus.FORBIDDEN);
 		assertThat(request(HttpMethod.GET, "/customers", token)).hasStatus(HttpStatus.FORBIDDEN);
+	}
+
+	// A service enters with an account of its own, which only registers uses: it
+	// neither reads nor changes a record.
+	@Test
+	void letsAServiceOnlyRegisterAUse() {
+		String token = TestIdentityProvider.sign(TestIdentityProvider.claimsFor("RECORD_USE").build());
+
+		assertThat(request(HttpMethod.PUT, "/internal/products" + UNKNOWN + "/use", token))
+			.hasStatus(HttpStatus.NOT_FOUND);
+		assertThat(request(HttpMethod.GET, "/internal/products" + UNKNOWN + "/use", token))
+			.hasStatus(HttpStatus.FORBIDDEN);
+		assertThat(request(HttpMethod.PUT, "/internal/customers" + UNKNOWN + "/use", token))
+			.hasStatus(HttpStatus.FORBIDDEN);
+		for (String path : List.of("/products", "/products" + UNKNOWN, "/customers", "/customers" + UNKNOWN)) {
+			assertThat(request(HttpMethod.GET, path, token)).as(path).hasStatus(HttpStatus.FORBIDDEN);
+			assertThat(request(HttpMethod.DELETE, path, token)).as(path).hasStatus(HttpStatus.FORBIDDEN);
+		}
+	}
+
+	@Test
+	void grantsNothingToAProfileThatIsAlsoAService() {
+		String token = TestIdentityProvider.sign(TestIdentityProvider.claimsFor("ADMIN", "RECORD_USE").build());
+
+		assertThat(request(HttpMethod.PUT, "/internal/products" + UNKNOWN + "/use", token))
+			.hasStatus(HttpStatus.FORBIDDEN);
+		assertThat(request(HttpMethod.GET, "/products", token)).hasStatus(HttpStatus.FORBIDDEN);
+	}
+
+	@Test
+	void refusesToRegisterAUseWithoutAToken() {
+		assertThat(this.mvc.put().uri("/internal/products/{id}/use", UUID.randomUUID()))
+			.hasStatus(HttpStatus.UNAUTHORIZED);
 	}
 
 	@ParameterizedTest

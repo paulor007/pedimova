@@ -25,12 +25,6 @@ export type ProductSummary = Readonly<{
   name: string;
   category: ProductCategory;
   priceCents: number;
-  /**
-   * Units that new orders can still take, or null where the stock is not
-   * known: the API of products has no stock, which comes with the
-   * inventory service (E3).
-   */
-  available: number | null;
   active: boolean;
 }>;
 

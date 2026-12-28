@@ -71,7 +71,7 @@ describe("the product list over HTTP", () => {
     ]);
   });
 
-  it("brings the page the API answered, without a stock it does not have", async () => {
+  it("brings the page the API answered", async () => {
     const { products } = setup({
       status: 200,
       body: {
@@ -101,7 +101,6 @@ describe("the product list over HTTP", () => {
           name: "Grampeador de mesa",
           category: "OFFICE",
           priceCents: 2590,
-          available: null,
           active: false,
         },
       ],

@@ -10,7 +10,8 @@ export type ReceivedRequest = Readonly<{
   method: string;
   /** Without the address of the API, as in /products/… */
   path: string;
-  query: Readonly<Record<string, string>>;
+  /** A name that repeats has all its values */
+  query: Readonly<Record<string, string | string[]>>;
   headers: Readonly<Record<string, string>>;
   body: unknown;
 }>;
@@ -32,6 +33,15 @@ export type FakeApi = Readonly<{
 
 export const FAKE_API_URL = "/api";
 
+function queryOf(params: URLSearchParams) {
+  return Object.fromEntries(
+    [...new Set(params.keys())].map((name) => {
+      const values = params.getAll(name);
+      return [name, values.length > 1 ? values : values[0]];
+    }),
+  );
+}
+
 export function fakeApi(
   answer: (request: ReceivedRequest) => FakeAnswer | Promise<FakeAnswer>,
 ): FakeApi {
@@ -42,7 +52,7 @@ export function fakeApi(
     const request: ReceivedRequest = {
       method: init.method ?? "GET",
       path: url.pathname.replace(/^\/api/, ""),
-      query: Object.fromEntries(url.searchParams),
+      query: queryOf(url.searchParams),
       headers: Object.fromEntries(new Headers(init.headers)),
       body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
     };

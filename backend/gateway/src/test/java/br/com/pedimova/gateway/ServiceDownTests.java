@@ -36,6 +36,7 @@ class ServiceDownTests {
 		try (ServerSocket free = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
 			String address = "http://127.0.0.1:" + free.getLocalPort();
 			registry.add("pedimova.services.masterdata", () -> address);
+			registry.add("pedimova.services.inventory", () -> address);
 		}
 		TestIdentityProvider.register(registry);
 	}
@@ -48,6 +49,12 @@ class ServiceDownTests {
 		assertThat(answer.headers().firstValue("Content-Type")).contains("application/problem+json");
 		assertThat(answer.body()).contains("not available").doesNotContain("127.0.0.1").doesNotContain("52998224725");
 		assertThat(output).contains("masterdata gave no answer: UNAVAILABLE").doesNotContain("52998224725");
+	}
+
+	@Test
+	void saysWhichServiceIsNotAvailable(CapturedOutput output) throws Exception {
+		assertThat(get("/api/stock/balances").statusCode()).isEqualTo(503);
+		assertThat(output).contains("inventory gave no answer: UNAVAILABLE");
 	}
 
 	@Test

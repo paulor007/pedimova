@@ -3,6 +3,7 @@
 - Situação: Aceita
 - Data: 2026-12-25
 - Complementa os registros [0011](0011-gravacao-no-servico-de-cadastros.md) e [0012](0012-clientes-no-servico-de-cadastros.md), que não tinham exclusão, com a nova redação da regra RN17.
+- Complementado pelo registro [0020](0020-servico-de-estoque.md), com a rota e a identidade que registram o uso de um produto.
 
 ## Contexto
 

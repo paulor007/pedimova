@@ -46,6 +46,8 @@ describe("a request", () => {
         active: false,
         page: 2,
         x: "",
+        productId: ["a", "b"],
+        none: [],
       },
     });
 
@@ -54,7 +56,12 @@ describe("a request", () => {
       {
         method: "GET",
         path: "/products",
-        query: { search: "café", active: "false", page: "2" },
+        query: {
+          search: "café",
+          active: "false",
+          page: "2",
+          productId: ["a", "b"],
+        },
         headers: { accept: "application/json, application/problem+json" },
         body: undefined,
       },
@@ -373,6 +380,40 @@ describe("an answer that is not the success", () => {
       kind: "IN_USE",
       message:
         "Este cadastro já foi usado e não pode ser excluído. Você pode desativá-lo.",
+    });
+  });
+
+  it("tells an earlier attempt recorded by the type of the problem", () => {
+    const { body } = problem(
+      422,
+      undefined,
+      "urn:pedimova:problem:idempotency-key-reused",
+    );
+
+    expect(
+      failureOf({ status: 422, body, etag: null }, MESSAGES),
+    ).toMatchObject({
+      kind: "ALREADY_RECORDED",
+      message:
+        "Uma tentativa anterior já foi registrada. Confira antes de repetir.",
+    });
+  });
+
+  // Nothing was written, which is not certain of any other 503.
+  it("says why a movement waited for the masterdata service", () => {
+    const { body } = problem(
+      503,
+      undefined,
+      "urn:pedimova:problem:use-not-registered",
+    );
+    const answer = { status: 503, body, etag: null };
+
+    expect(
+      failureOf(answer, { ...MESSAGES, useNotRegistered: "Nada foi feito." }),
+    ).toMatchObject({ kind: "UNAVAILABLE", message: "Nada foi feito." });
+    expect(failureOf(answer, MESSAGES)).toMatchObject({
+      kind: "UNAVAILABLE",
+      message: MESSAGES.unavailable,
     });
   });
 

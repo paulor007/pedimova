@@ -84,8 +84,6 @@ function summaryOf(model: ProductSummaryModel): ProductSummary {
     name: model.name,
     category: model.category,
     priceCents: model.priceCents,
-    // The stock is not part of this API; it comes with E3.
-    available: null,
     active: model.active,
   };
 }

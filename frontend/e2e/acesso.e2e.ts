@@ -346,12 +346,15 @@ for (const browserName of CHOSEN) {
       await page.goto(`${APP_URL}/app/produtos`);
       await listed;
 
-      // The token the screens sent: the profile of the account, for this
-      // service, and nothing the profile may not do.
+      // The token the screens sent: the profile of the account, for the
+      // services behind the gateway, and nothing the profile may not do.
       const token = sent.at(-1);
       assert.ok(token, "The screens sent no token");
       const claims = claimsOf(token);
-      assert.deepEqual(claims.aud, "pedimova-masterdata");
+      assert.deepEqual([claims.aud].flat().sort(), [
+        "pedimova-inventory",
+        "pedimova-masterdata",
+      ]);
       assert.deepEqual((claims.realm_access as { roles: string[] }).roles, [
         "STOCK_CLERK",
       ]);
@@ -545,12 +548,13 @@ describe("A API do serviço de cadastros", () => {
 
 describe("O Keycloak", () => {
   // With the right user and password, straight at the address of the tokens:
-  // no login page, no PKCE. The clients are the one of the screens and those
-  // Keycloak creates in every realm.
+  // no login page, no PKCE. The clients are the one of the screens, that of
+  // the inventory service and those Keycloak creates in every realm.
   it("só recebe a senha na página de entrada", async () => {
     const account = await accountOf("Estoquista");
     for (const client of [
       "pedimova-web",
+      "inventory-service",
       "admin-cli",
       "account",
       "account-console",

@@ -69,6 +69,12 @@ const CALLS: [string, ServiceArea, string, Call][] = [
     (s, options) => s.inventory.balances({}, options),
   ],
   [
+    "inventory.balance",
+    "INVENTORY",
+    "Não foi possível carregar o estoque agora.",
+    (s, options) => s.inventory.balance(scenario.products[0].id, options),
+  ],
+  [
     "inventory.movements",
     "INVENTORY",
     "Não foi possível carregar as movimentações agora.",

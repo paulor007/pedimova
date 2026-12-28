@@ -120,6 +120,28 @@ jobs:
       - name: Build and tests
         run: ./mvnw -B -ntp verify
 
+  # The service of the stock, a Maven project of its own.
+  inventory:
+    name: Inventory service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend/inventory-service
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: backend/inventory-service/pom.xml
+
+      - name: Build and tests
+        run: ./mvnw -B -ntp verify
+
   # The gateway, a Maven project of its own.
   gateway:
     name: Gateway
@@ -187,6 +209,10 @@ jobs:
 
       - name: Products and customers
         run: npm run e2e
+        working-directory: frontend
+
+      - name: Stock
+        run: npm run e2e:estoque
         working-directory: frontend
 
       - name: Access and profiles

@@ -1,6 +1,5 @@
 import type { ProductId } from "../domain/ids";
 import type { StockBalance } from "../domain/inventory";
-import { availableQuantity } from "../domain/inventoryRules";
 import type { Product } from "../domain/product";
 import type { PlatformData } from "../domain/platformData";
 import type { Page } from "../lib/pagination";
@@ -52,7 +51,6 @@ function listProducts(
       name: product.name,
       category: product.category,
       priceCents: product.priceCents,
-      available: availableQuantity(balanceOf(data, product)),
       active: product.active,
     }));
   return pageOf(rows, query, SORT_VALUES, {

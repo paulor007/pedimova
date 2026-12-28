@@ -3,6 +3,7 @@ package br.com.pedimova.masterdata.core.security;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.core.GrantedAuthority;
@@ -16,8 +17,19 @@ import org.springframework.security.oauth2.jwt.Jwt;
  * a role written in other letters or with the ROLE_ prefix. An account has exactly one
  * profile (ADR 0014): a token with two or more grants nothing, so the API never allows
  * what the screens, which use a single profile, do not offer.
+ *
+ * <p>
+ * The other services enter with accounts of their own, which have the role RECORD_USE and
+ * no profile (ADR 0020). It counts as one more: with a profile beside it, the token
+ * grants nothing.
  */
 public final class RealmRoles implements Converter<Jwt, Collection<GrantedAuthority>> {
+
+	/**
+	 * The role of a service that registers the use of a record before it writes about it
+	 * (RN17). It opens that route and nothing else.
+	 */
+	static final String RECORD_USE = "RECORD_USE";
 
 	static final String REALM_ACCESS = "realm_access";
 
@@ -31,18 +43,25 @@ public final class RealmRoles implements Converter<Jwt, Collection<GrantedAuthor
 		if (!(realmAccess.get(ROLES) instanceof Collection<?> roles)) {
 			return List.of();
 		}
-		List<AccessProfile> profiles = roles.stream()
+		List<String> authorities = roles.stream()
 			.filter(String.class::isInstance)
 			.map(String.class::cast)
-			.flatMap((role) -> AccessProfile.named(role).stream())
+			.flatMap((role) -> authorityOf(role).stream())
 			.distinct()
 			.toList();
 
-		if (profiles.size() != 1) {
+		if (authorities.size() != 1) {
 			return List.of();
 		}
 
-		return List.of(new SimpleGrantedAuthority(profiles.getFirst().authority()));
+		return List.of(new SimpleGrantedAuthority(authorities.getFirst()));
+	}
+
+	private static Optional<String> authorityOf(String role) {
+		if (RECORD_USE.equals(role)) {
+			return Optional.of("ROLE_" + RECORD_USE);
+		}
+		return AccessProfile.named(role).map(AccessProfile::authority);
 	}
 
 }

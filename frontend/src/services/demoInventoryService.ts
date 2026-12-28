@@ -5,7 +5,7 @@ import type { PlatformData } from "../domain/platformData";
 import type { Product } from "../domain/product";
 import type { Page } from "../lib/pagination";
 import type { PlatformStore } from "../storage/platformStore";
-import { serve, type DemoBackend } from "./demoBackend";
+import { refuseWrite, serve, type DemoBackend } from "./demoBackend";
 import { pageOf, sameAs, textMatches } from "./demoListing";
 import { balanceOf } from "./demoProductService";
 import type {
@@ -44,6 +44,7 @@ function stockRow(data: PlatformData, product: Product): StockRow {
 
 function listBalances(data: PlatformData, query: BalanceQuery): Page<StockRow> {
   const rows = data.products
+    .filter(({ id }) => query.productIds?.includes(id) ?? true)
     .filter((product) => textMatches(query.search, product.name, product.sku))
     .map((product) => stockRow(data, product))
     // Out of stock is below the minimum too, and needs stock the most.
@@ -70,11 +71,13 @@ function movementRow(data: PlatformData, movement: StockMovement): MovementRow {
     ? {
         ...line,
         adjustment: movement.adjustment,
+        reason: movement.reason,
         origin: { kind: "USER", name: movement.actor.name },
       }
     : {
         ...line,
         adjustment: null,
+        reason: null,
         origin: { kind: "ORDER", number: movement.orderNumber },
       };
 }
@@ -112,11 +115,23 @@ export function demoInventoryService(
         { area: "INVENTORY", failure: BALANCES_FAILURE, signal },
         async () => listBalances(await store.read(), query),
       ),
+    balance: (id, { signal } = {}) =>
+      serve(
+        backend,
+        { area: "INVENTORY", failure: BALANCES_FAILURE, signal },
+        async () => {
+          const data = await store.read();
+          const product = data.products.find((p) => p.id === id);
+          return product === undefined ? null : stockRow(data, product);
+        },
+      ),
     movements: (query, { signal } = {}) =>
       serve(
         backend,
         { area: "INVENTORY", failure: MOVEMENTS_FAILURE, signal },
         async () => listMovements(await store.read(), query),
       ),
+    adjust: (_draft, { signal } = {}) =>
+      refuseWrite(backend, { area: "INVENTORY", signal }),
   };
 }

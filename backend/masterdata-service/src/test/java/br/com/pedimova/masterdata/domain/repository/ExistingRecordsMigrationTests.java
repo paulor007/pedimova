@@ -20,8 +20,9 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /*
  * The other tests start from an empty database. A real one already has
- * products and customers when V5 arrives: they stay as they were, and none of
- * them counts as used, since nothing had been able to use them.
+ * products and customers when V5 and V6 arrive: they stay as they were, none of
+ * them counts as used, since nothing had been able to use them, and the other
+ * services are told of each product.
  */
 @SpringBootTest
 @Import(PostgresTestConfiguration.class)
@@ -54,6 +55,11 @@ class ExistingRecordsMigrationTests {
 					SELECT (SELECT count(in_use_since) FROM product) + (SELECT count(in_use_since) FROM customer)
 					       + (SELECT count(*) FROM deletion_record)
 					""").query(Integer.class).single()).isZero();
+			// The product is news to the services that start to listen now.
+			assertThat(existing.sql("""
+					SELECT count(*) FROM outbox_event e JOIN product p ON e.product = product_news(p)
+					WHERE e.type = 'product.created' AND e.published_at IS NULL AND e.product ->> 'sku' = 'ESC-010'
+					""").query(Integer.class).single()).isEqualTo(1);
 		}
 		finally {
 			this.jdbc.sql("DROP DATABASE " + DATABASE + " WITH (FORCE)").update();

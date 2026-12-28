@@ -4,7 +4,7 @@ O provedor de identidade da plataforma (ADR 0014). Ele mostra a página de entra
 
 | Pasta                   | Conteúdo                                                                                                     |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `realm/`                | O realm `pedimova`: os quatro perfis, o cliente `pedimova-web`, as contas de demonstração e as regras de acesso |
+| `realm/`                | O realm `pedimova`: os quatro perfis, o cliente `pedimova-web` das telas, o cliente `inventory-service` do serviço de estoque, as contas de demonstração e as regras de acesso |
 | `themes/pedimova/login` | O tema da página de entrada, com a identidade visual da Pedimova                                              |
 
 ## Subir
@@ -51,7 +51,8 @@ O console fica em http://localhost:8180/admin. Essa conta é temporária e local
 - **Senhas:** ficam no Keycloak, que guarda apenas o hash. Usuário ou senha errados recebem a mesma mensagem, sem dizer qual dos dois errou.
 - **Tentativas:** depois de 5 senhas erradas, a conta espera 1 minuto antes de tentar de novo; a espera cresce até 15 minutos.
 - **Sessão:** o token de acesso vale 2 minutos e é renovado em segundo plano enquanto a pessoa usa a plataforma. Cada renovação troca o token de renovação, e o anterior deixa de valer. Os limites da sessão estão em [Limites da sessão](#limites-da-sessão).
-- **Tokens:** o token de acesso leva o papel da conta em `realm_access.roles` e o serviço de cadastros na audiência (`pedimova-masterdata`); não leva e-mail. O token de identidade leva os perfis em `perfis`, para as telas.
+- **Tokens:** o token de acesso leva o papel da conta em `realm_access.roles` e, na audiência, os serviços de cadastros e de estoque (`pedimova-masterdata` e `pedimova-inventory`); não leva e-mail. O token de identidade leva os perfis em `perfis`, para as telas.
+- **Identidade de serviço:** o serviço de estoque registra o uso de um produto no de cadastros com uma identidade própria, o cliente `inventory-service` (registro [0020](../docs/adr/0020-servico-de-estoque.md)). Ele só obtém token com o próprio segredo, sem página de entrada; o token vale só para o serviço de cadastros e só leva o papel `RECORD_USE`, que nenhuma pessoa tem. O segredo no arquivo do realm é de desenvolvimento.
 - **Página de entrada:** sem cadastro, sem recuperação de senha e sem "lembrar de mim". A política de segurança de conteúdo não permite scripts externos nem inline.
 - **Registros:** os eventos de entrada, saída e erro ficam no Keycloak por 7 dias e não vão para o log do contêiner, que não registra usuários nem endereços.
 
