@@ -10,6 +10,7 @@ import br.com.pedimova.masterdata.domain.exception.BusinessException;
 import br.com.pedimova.masterdata.domain.exception.NotFoundException;
 import br.com.pedimova.masterdata.domain.exception.OutdatedVersionException;
 import br.com.pedimova.masterdata.domain.exception.RecordInUseException;
+import br.com.pedimova.masterdata.domain.exception.RecordsUnavailableException;
 import br.com.pedimova.masterdata.domain.exception.ValueInUseException;
 
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -43,6 +44,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
 	static final URI RECORD_IN_USE = URI.create("urn:pedimova:problem:record-in-use");
+
+	static final URI RECORDS_UNAVAILABLE = URI.create("urn:pedimova:problem:records-unavailable");
 
 	@ExceptionHandler(NotFoundException.class)
 	ResponseEntity<Object> handleNotFound(NotFoundException ex, WebRequest request) {
@@ -81,6 +84,17 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	ResponseEntity<Object> handleSimultaneousChange(OptimisticLockingFailureException ex, WebRequest request) {
 		return problem(ex, HttpStatus.CONFLICT, "Another request changed this record at the same time; read it again",
 				request);
+	}
+
+	// A new order names records it cannot use. The service of the orders tells its
+	// caller which ones, so they go in the answer; nothing was marked as used.
+	@ExceptionHandler(RecordsUnavailableException.class)
+	ResponseEntity<Object> handleRecordsUnavailable(RecordsUnavailableException ex, WebRequest request) {
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+		body.setType(RECORDS_UNAVAILABLE);
+		body.setProperty("customerAvailable", ex.isCustomerAvailable());
+		body.setProperty("unavailableProducts", ex.getUnavailableProducts());
+		return handleExceptionInternal(ex, body, new HttpHeaders(), HttpStatus.UNPROCESSABLE_CONTENT, request);
 	}
 
 	// A rule of the domain without an answer of its own above: the request is

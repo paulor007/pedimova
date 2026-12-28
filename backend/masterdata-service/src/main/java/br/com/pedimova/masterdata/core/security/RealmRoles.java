@@ -19,9 +19,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
  * what the screens, which use a single profile, do not offer.
  *
  * <p>
- * The other services enter with accounts of their own, which have the role RECORD_USE and
- * no profile (ADR 0020). It counts as one more: with a profile beside it, the token
- * grants nothing.
+ * The other services enter with accounts of their own, which have one role of theirs,
+ * RECORD_USE or ORDER_RECORDS, and no profile (ADR 0020, ADR 0022). It counts as one
+ * more: with a profile beside it, the token grants nothing.
  */
 public final class RealmRoles implements Converter<Jwt, Collection<GrantedAuthority>> {
 
@@ -30,6 +30,13 @@ public final class RealmRoles implements Converter<Jwt, Collection<GrantedAuthor
 	 * (RN17). It opens that route and nothing else.
 	 */
 	static final String RECORD_USE = "RECORD_USE";
+
+	/**
+	 * The role of the service of the orders, which copies the customer and the products
+	 * into each new order (RN03, RN17). It is not RECORD_USE: the stock has no business
+	 * with the name of a customer.
+	 */
+	static final String ORDER_RECORDS = "ORDER_RECORDS";
 
 	static final String REALM_ACCESS = "realm_access";
 
@@ -58,8 +65,8 @@ public final class RealmRoles implements Converter<Jwt, Collection<GrantedAuthor
 	}
 
 	private static Optional<String> authorityOf(String role) {
-		if (RECORD_USE.equals(role)) {
-			return Optional.of("ROLE_" + RECORD_USE);
+		if (RECORD_USE.equals(role) || ORDER_RECORDS.equals(role)) {
+			return Optional.of("ROLE_" + role);
 		}
 		return AccessProfile.named(role).map(AccessProfile::authority);
 	}

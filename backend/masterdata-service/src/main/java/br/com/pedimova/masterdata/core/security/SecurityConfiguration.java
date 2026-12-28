@@ -94,6 +94,7 @@ class SecurityConfiguration {
 		}
 		// For the other services, never for a person; the gateway does not open it.
 		requests.requestMatchers(HttpMethod.PUT, "/internal/products/*/use").hasRole(RealmRoles.RECORD_USE);
+		requests.requestMatchers(HttpMethod.POST, "/internal/order-records").hasRole(RealmRoles.ORDER_RECORDS);
 		// A route no rule names is refused to everyone, so a new route stays
 		// closed until it gets a rule.
 		requests.anyRequest().denyAll();
