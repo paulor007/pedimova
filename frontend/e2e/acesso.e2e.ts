@@ -544,6 +544,41 @@ describe("A API do serviço de cadastros", () => {
 });
 
 describe("O Keycloak", () => {
+  // With the right user and password, straight at the address of the tokens:
+  // no login page, no PKCE. The clients are the one of the screens and those
+  // Keycloak creates in every realm.
+  it("só recebe a senha na página de entrada", async () => {
+    const account = await accountOf("Estoquista");
+    for (const client of [
+      "pedimova-web",
+      "admin-cli",
+      "account",
+      "account-console",
+      "broker",
+      "realm-management",
+      "security-admin-console",
+    ]) {
+      const answer = await fetch(`${AUTH_URL}/protocol/openid-connect/token`, {
+        method: "POST",
+        body: new URLSearchParams({
+          grant_type: "password",
+          client_id: client,
+          username: account.username,
+          password: account.password,
+          scope: "openid",
+        }),
+      });
+      const { error, access_token } = (await answer.json()) as {
+        error?: string;
+        access_token?: string;
+      };
+
+      assert.ok([400, 401].includes(answer.status), client);
+      assert.match(error ?? "", /^(unauthorized|invalid)_client$/, client);
+      assert.equal(access_token, undefined, client);
+    }
+  });
+
   it(
     "bloqueia a conta depois de senhas erradas seguidas",
     { skip: ADMIN_PASSWORD ? false : "needs E2E_KEYCLOAK_ADMIN_PASSWORD" },
