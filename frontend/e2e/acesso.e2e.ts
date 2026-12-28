@@ -354,6 +354,7 @@ for (const browserName of CHOSEN) {
       assert.deepEqual([claims.aud].flat().sort(), [
         "pedimova-inventory",
         "pedimova-masterdata",
+        "pedimova-orders",
       ]);
       assert.deepEqual((claims.realm_access as { roles: string[] }).roles, [
         "STOCK_CLERK",
@@ -548,13 +549,14 @@ describe("A API do serviço de cadastros", () => {
 
 describe("O Keycloak", () => {
   // With the right user and password, straight at the address of the tokens:
-  // no login page, no PKCE. The clients are the one of the screens, that of
-  // the inventory service and those Keycloak creates in every realm.
+  // no login page, no PKCE. The clients are the one of the screens, those of
+  // the services and those Keycloak creates in every realm.
   it("só recebe a senha na página de entrada", async () => {
     const account = await accountOf("Estoquista");
     for (const client of [
       "pedimova-web",
       "inventory-service",
+      "order-service",
       "admin-cli",
       "account",
       "account-console",
