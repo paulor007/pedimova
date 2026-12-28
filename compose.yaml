@@ -165,7 +165,7 @@ services:
       PEDIMOVA_MASTERDATA_ADDRESS: http://masterdata-service:8081
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/token
       # Not among the dependencies below: without RabbitMQ the balances are
-      # still there, and only the news of the products are late.
+      # still there, and only the news of the products and of the orders are late.
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
     depends_on:
@@ -224,6 +224,9 @@ services:
       PEDIMOVA_MASTERDATA_ADDRESS: http://masterdata-service:8081
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/token
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
+      # Not among the dependencies below: without RabbitMQ the orders are still
+      # created, and wait for the answer of the stock.
+      SPRING_RABBITMQ_HOST: rabbitmq
       # The address of a new order is the one the person used, as in the
       # masterdata service.
       SERVER_REQUEST_HEADER_FORWARDED_STRATEGY: framework

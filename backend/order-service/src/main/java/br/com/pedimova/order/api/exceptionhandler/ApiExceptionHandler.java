@@ -5,12 +5,15 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
+import br.com.pedimova.order.core.web.EntityTags;
 import br.com.pedimova.order.domain.exception.BusinessException;
 import br.com.pedimova.order.domain.exception.CustomerUnavailableException;
 import br.com.pedimova.order.domain.exception.IdempotencyKeyReusedException;
 import br.com.pedimova.order.domain.exception.NotFoundException;
+import br.com.pedimova.order.domain.exception.OutdatedVersionException;
 import br.com.pedimova.order.domain.exception.ProductsUnavailableException;
 import br.com.pedimova.order.domain.exception.RecordsNotTakenException;
+import br.com.pedimova.order.domain.exception.TransitionNotAllowedException;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -23,6 +26,8 @@ import org.springframework.security.authentication.AuthenticationServiceExceptio
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -44,11 +49,27 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
 	static final URI IDEMPOTENCY_KEY_REUSED = URI.create("urn:pedimova:problem:idempotency-key-reused");
 
+	static final URI TRANSITION_NOT_ALLOWED = URI.create("urn:pedimova:problem:transition-not-allowed");
+
 	static final URI MASTERDATA_UNAVAILABLE = URI.create("urn:pedimova:problem:masterdata-unavailable");
 
 	@ExceptionHandler(NotFoundException.class)
 	ResponseEntity<Object> handleNotFound(NotFoundException ex, WebRequest request) {
 		return problem(ex, HttpStatus.NOT_FOUND, ex.getMessage(), request);
+	}
+
+	// The order went on after it was read (RN23). Reading it again shows its new
+	// status, and the change can be decided over that.
+	@ExceptionHandler(OutdatedVersionException.class)
+	ResponseEntity<Object> handleOutdatedVersion(OutdatedVersionException ex, WebRequest request) {
+		return problem(ex, HttpStatus.PRECONDITION_FAILED, ex.getMessage(), request);
+	}
+
+	// The status of the order does not allow the change (RN15, RN16), and reading
+	// it again would not help.
+	@ExceptionHandler(TransitionNotAllowedException.class)
+	ResponseEntity<Object> handleTransitionNotAllowed(TransitionNotAllowedException ex, WebRequest request) {
+		return problem(ex, HttpStatus.CONFLICT, TRANSITION_NOT_ALLOWED, ex.getMessage(), request);
 	}
 
 	// The key made an order, and not this one: the client changed the values
@@ -162,6 +183,18 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 			body.setProperty("errors", List.of(field.get()));
 		}
 		return response;
+	}
+
+	// A change without If-Match could erase another one unseen. 428 says that
+	// the request has to be conditional, which a plain 400 would not.
+	@Override
+	protected ResponseEntity<Object> handleServletRequestBindingException(ServletRequestBindingException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		if (ex instanceof MissingRequestHeaderException missing
+				&& HttpHeaders.IF_MATCH.equalsIgnoreCase(missing.getHeaderName())) {
+			return problem(ex, HttpStatus.PRECONDITION_REQUIRED, EntityTags.VERSION_REQUIRED, request);
+		}
+		return super.handleServletRequestBindingException(ex, headers, status, request);
 	}
 
 	private ResponseEntity<Object> problem(Exception ex, HttpStatus status, URI type, String detail,

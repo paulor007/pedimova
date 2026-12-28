@@ -71,6 +71,15 @@ public class OrderChange {
 		return change;
 	}
 
+	/**
+	 * The status the order has now, and the part of the platform that brought it there.
+	 */
+	static OrderChange by(PlatformArea area, Order order) {
+		OrderChange change = new OrderChange(order);
+		change.area = area;
+		return change;
+	}
+
 	public OrderStatus getStatus() {
 		return this.status;
 	}

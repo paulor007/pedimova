@@ -18,7 +18,7 @@ import org.springframework.web.util.pattern.PathPatternParser;
  *
  * <ul>
  * <li>the four profiles read the orders;</li>
- * <li>only ADMIN and ATTENDANT create them.</li>
+ * <li>only ADMIN and ATTENDANT create them, and cancel one that is not paid.</li>
  * </ul>
  */
 public final class AccessRules {
@@ -28,7 +28,8 @@ public final class AccessRules {
 	 */
 	public static final List<Rule> RULES = List.of(
 			Rule.reads(List.of("/orders", "/orders/*"), EnumSet.allOf(AccessProfile.class)),
-			Rule.creations(List.of("/orders"), EnumSet.of(AccessProfile.ADMIN, AccessProfile.ATTENDANT)));
+			Rule.creations(List.of("/orders", "/orders/*/cancellation"),
+					EnumSet.of(AccessProfile.ADMIN, AccessProfile.ATTENDANT)));
 
 	private static final PathPatternParser PARSER = new PathPatternParser();
 
