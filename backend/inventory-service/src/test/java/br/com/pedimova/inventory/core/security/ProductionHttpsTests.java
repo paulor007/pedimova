@@ -23,6 +23,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @SpringBootTest(properties = {
 		"spring.security.oauth2.resourceserver.jwt.issuer-uri=https://auth.pedimova.test/realms/pedimova",
 		"spring.security.oauth2.resourceserver.jwt.jwk-set-uri=https://auth.pedimova.test/realms/pedimova/protocol/openid-connect/certs",
+		"spring.security.oauth2.client.provider.keycloak.token-uri=https://auth.pedimova.test/realms/pedimova/protocol/openid-connect/token",
+		"pedimova.masterdata.address=https://masterdata.pedimova.test",
 		"pedimova.security.allowed-origins=https://app.pedimova.test" })
 @ActiveProfiles("production")
 @AutoConfigureMockMvc

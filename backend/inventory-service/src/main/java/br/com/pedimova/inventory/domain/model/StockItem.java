@@ -3,6 +3,8 @@ package br.com.pedimova.inventory.domain.model;
 import java.time.Instant;
 import java.util.UUID;
 
+import br.com.pedimova.inventory.domain.exception.InsufficientStockException;
+import br.com.pedimova.inventory.domain.exception.StockLimitException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -14,6 +16,9 @@ import jakarta.persistence.Id;
  */
 @Entity
 public class StockItem {
+
+	/** The limit of the table, stock_item_physical_in_range. */
+	static final int MOST_UNITS = 1_000_000_000;
 
 	@Id
 	private UUID productId;
@@ -51,6 +56,32 @@ public class StockItem {
 	protected StockItem() {
 	}
 
+	/** Notes that the masterdata service confirmed the use, which is never undone. */
+	public void confirmUse() {
+		if (this.useRegisteredAt == null) {
+			this.useRegisteredAt = Instant.now();
+		}
+	}
+
+	/**
+	 * Refuses an adjustment that this balance cannot take: units promised to orders do
+	 * not leave (RN06, RN09), and there is a limit to what a warehouse holds.
+	 */
+	public void check(Adjustment adjustment) {
+		if (getAvailable() + adjustment.change() < 0) {
+			throw new InsufficientStockException();
+		}
+		if (this.physical + adjustment.change() > MOST_UNITS) {
+			throw new StockLimitException(MOST_UNITS);
+		}
+	}
+
+	/** Takes the adjustment, or refuses it as check() does. */
+	public void adjust(Adjustment adjustment) {
+		check(adjustment);
+		this.physical += adjustment.change();
+	}
+
 	public UUID getProductId() {
 		return this.productId;
 	}
@@ -69,6 +100,13 @@ public class StockItem {
 
 	public boolean isActive() {
 		return this.active;
+	}
+
+	/**
+	 * Whether the masterdata service already knows that this product is in use (RN17).
+	 */
+	public boolean isUseRegistered() {
+		return this.useRegisteredAt != null;
 	}
 
 	/** Units in the warehouse; a reservation does not change it (RN08). */

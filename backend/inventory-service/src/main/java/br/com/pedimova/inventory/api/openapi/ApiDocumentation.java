@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 
 import br.com.pedimova.inventory.core.security.AccessRules;
+import br.com.pedimova.inventory.core.web.ApiHeaders;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
@@ -94,6 +95,27 @@ class ApiDocumentation {
 		if (path.contains("{productId}")) {
 			responses.addApiResponse("404", problem("The stock has no product with this id"));
 		}
+		if (method == HttpMethod.POST) {
+			describeAdjustment(operation);
+		}
+	}
+
+	private static void describeAdjustment(Operation operation) {
+		operation.getParameters()
+			.stream()
+			.filter((parameter) -> ApiHeaders.IDEMPOTENCY_KEY.equals(parameter.getName()))
+			.forEach((parameter) -> parameter.setDescription("A UUID made for this adjustment and sent again when "
+					+ "asking again for the same one: the answer is then the movement already recorded"));
+		ApiResponses responses = operation.getResponses();
+		responses.addApiResponse("404", problem("The stock has no product with this id: it does not exist, was "
+				+ "deleted, or was created a moment ago and its news has not arrived yet"));
+		responses.addApiResponse("409", problem(
+				"There are not that many units available; type is " + "urn:pedimova:problem:insufficient-stock"));
+		responses.addApiResponse("422", problem("The key already belongs to another adjustment, or the stock of the "
+				+ "product would go over its limit"));
+		responses.addApiResponse("503", problem("The masterdata service did not confirm the use of the product, and "
+				+ "nothing was written (type is urn:pedimova:problem:use-not-registered); or the token could not be "
+				+ "checked"));
 	}
 
 	// springdoc writes */* when the controller does not name the type; the

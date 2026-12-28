@@ -69,6 +69,12 @@ class ApiSecurityTests {
 				// The four profiles read the stock.
 				route(HttpMethod.GET, "/stock/balances", 200, 200, 200, 200),
 				route(HttpMethod.GET, "/stock/balances" + UNKNOWN, 404, 404, 404, 404),
+				route(HttpMethod.GET, "/stock/movements", 200, 200, 200, 200),
+				// Only ADMIN and STOCK_CLERK adjust it; without a key and a body, 400.
+				route(HttpMethod.POST, "/stock/adjustments", 400, 403, 400, 403),
+				// The history is not rewritten by anyone.
+				route(HttpMethod.PUT, "/stock/movements" + UNKNOWN, 403, 403, 403, 403),
+				route(HttpMethod.DELETE, "/stock/movements" + UNKNOWN, 403, 403, 403, 403),
 				// A method no rule names is refused before the service says it has no
 				// such route, and so is a route no rule names.
 				route(HttpMethod.DELETE, "/stock/balances" + UNKNOWN, 403, 403, 403, 403),
@@ -133,7 +139,7 @@ class ApiSecurityTests {
 
 	@Test
 	void refusesAChangeWithoutAToken() {
-		assertThat(this.mvc.post().uri("/stock/balances").contentType(MediaType.APPLICATION_JSON).content("{}"))
+		assertThat(this.mvc.post().uri("/stock/adjustments").contentType(MediaType.APPLICATION_JSON).content("{}"))
 			.hasStatus(HttpStatus.UNAUTHORIZED);
 	}
 

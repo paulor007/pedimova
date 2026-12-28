@@ -56,6 +56,9 @@ class ApiDocumentationTests {
 	@Test
 	void describesTheErrorsOfEachRoute() {
 		assertThat(responsesOf("/stock/balances", "get")).containsOnlyKeys("200", "400", "401", "403", "503");
+		assertThat(responsesOf("/stock/movements", "get")).containsOnlyKeys("200", "400", "401", "403", "503");
+		assertThat(responsesOf("/stock/adjustments", "post")).containsOnlyKeys("201", "400", "401", "403", "404", "409",
+				"422", "503");
 		assertThat(responsesOf("/stock/balances/{productId}", "get")).containsOnlyKeys("200", "400", "401", "403",
 				"404", "503");
 	}
@@ -66,6 +69,7 @@ class ApiDocumentationTests {
 	void describesWhoMayCallEachRoute() {
 		assertThat(forbiddenOf("/stock/balances", "get"))
 			.endsWith("only ADMIN, ATTENDANT, STOCK_CLERK, FINANCE may call it");
+		assertThat(forbiddenOf("/stock/adjustments", "post")).endsWith("only ADMIN, STOCK_CLERK may call it");
 	}
 
 	// The whole API asks for a bearer token, and says which.
@@ -93,6 +97,33 @@ class ApiDocumentationTests {
 			.extractingPath("$.components.schemas.FieldProblem.required")
 			.asArray()
 			.containsExactlyInAnyOrder("pointer", "code", "detail");
+	}
+
+	@Test
+	void describesTheKeyOfAnAdjustmentAsRequired() {
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.paths['/stock/adjustments'].post.parameters[?(@.name == 'Idempotency-Key')].required")
+			.asArray()
+			.containsExactly(true);
+	}
+
+	// The limits of each field are those the API checks.
+	@Test
+	void describesTheLimitsOfAnAdjustment() {
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.AdjustmentInput.properties.quantity")
+			.asMap()
+			.containsEntry("minimum", 1)
+			.containsEntry("maximum", 1_000_000);
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.AdjustmentInput.properties.reason")
+			.asMap()
+			.containsEntry("maxLength", 200)
+			.containsEntry("minLength", 1);
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.AdjustmentInput.required")
+			.asArray()
+			.containsExactlyInAnyOrder("productId", "type", "direction", "quantity", "reason");
 	}
 
 	// Every field of an answer is always there, so the generated types make

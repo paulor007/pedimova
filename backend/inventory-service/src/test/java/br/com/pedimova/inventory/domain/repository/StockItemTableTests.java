@@ -36,7 +36,7 @@ class StockItemTableTests {
 			"physical = 1000000001,stock_item_physical_in_range", "reserved = -1,stock_item_reserved_not_negative",
 			"reserved = 6,stock_item_available_not_negative",
 			"minimum_stock = -1,stock_item_minimum_stock_not_negative",
-			"use_registered_at = NULL,stock_item_units_only_in_use",
+			"use_registered_at = NULL,UPDATE on stock_item is not allowed",
 			"deleted_at = now(),stock_item_in_use_not_deleted" })
 	void refusesABalanceOutOfTheRules(String change, String constraint) {
 		UUID id = new Stock(this.jdbc).product("COZ-001", "Garrafa térmica 1 L", 10, 5, 2);

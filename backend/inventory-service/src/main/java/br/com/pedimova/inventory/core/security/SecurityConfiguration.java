@@ -55,10 +55,15 @@ class SecurityConfiguration {
 	@Bean
 	SecurityFilterChain apiSecurity(HttpSecurity http, SecurityProblems problems, SecurityProperties properties,
 			@Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri:}") String issuer,
-			@Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri:}") String keys) throws Exception {
+			@Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri:}") String keys,
+			@Value("${spring.security.oauth2.client.provider.keycloak.token-uri:}") String tokens,
+			@Value("${pedimova.masterdata.address:}") String masterdata) throws Exception {
 		if (properties.requireHttps()) {
 			requireHttps("spring.security.oauth2.resourceserver.jwt.issuer-uri", issuer);
 			requireHttps("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", keys);
+			// The first receives the secret of this service; the second, its token.
+			requireHttps("spring.security.oauth2.client.provider.keycloak.token-uri", tokens);
+			requireHttps("pedimova.masterdata.address", masterdata);
 			http.redirectToHttps(Customizer.withDefaults());
 		}
 		http.csrf(AbstractHttpConfigurer::disable)

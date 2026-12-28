@@ -1,11 +1,14 @@
 package br.com.pedimova.inventory.api.exceptionhandler;
 
+import java.net.URI;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
 import br.com.pedimova.inventory.domain.exception.BusinessException;
+import br.com.pedimova.inventory.domain.exception.InsufficientStockException;
 import br.com.pedimova.inventory.domain.exception.NotFoundException;
+import br.com.pedimova.inventory.domain.exception.UseNotRegisteredException;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -33,9 +36,28 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
+	static final URI INSUFFICIENT_STOCK = URI.create("urn:pedimova:problem:insufficient-stock");
+
+	static final URI USE_NOT_REGISTERED = URI.create("urn:pedimova:problem:use-not-registered");
+
 	@ExceptionHandler(NotFoundException.class)
 	ResponseEntity<Object> handleNotFound(NotFoundException ex, WebRequest request) {
 		return problem(ex, HttpStatus.NOT_FOUND, ex.getMessage(), request);
+	}
+
+	// The balance does not have the units the adjustment takes out. Reading it
+	// again shows what is available now.
+	@ExceptionHandler(InsufficientStockException.class)
+	ResponseEntity<Object> handleInsufficientStock(InsufficientStockException ex, WebRequest request) {
+		return problem(ex, HttpStatus.CONFLICT, INSUFFICIENT_STOCK, ex.getMessage(), request);
+	}
+
+	// The masterdata service did not confirm the use of the product (RN17). The
+	// type tells this 503 from the others: here it is certain that nothing was
+	// written.
+	@ExceptionHandler(UseNotRegisteredException.class)
+	ResponseEntity<Object> handleUseNotRegistered(UseNotRegisteredException ex, WebRequest request) {
+		return problem(ex, HttpStatus.SERVICE_UNAVAILABLE, USE_NOT_REGISTERED, ex.getMessage(), request);
 	}
 
 	// A rule of the domain without an answer of its own above: the request is
@@ -118,6 +140,13 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 			body.setProperty("errors", List.of(field.get()));
 		}
 		return response;
+	}
+
+	private ResponseEntity<Object> problem(Exception ex, HttpStatus status, URI type, String detail,
+			WebRequest request) {
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(status, detail);
+		body.setType(type);
+		return handleExceptionInternal(ex, body, new HttpHeaders(), status, request);
 	}
 
 	private ResponseEntity<Object> problem(Exception ex, HttpStatus status, String detail, WebRequest request) {

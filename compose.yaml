@@ -6,6 +6,7 @@
 #   browser -> frontend (5173) -> gateway (8080) -> masterdata-service -> masterdata-db
 #                                                -> inventory-service  -> inventory-db
 #   masterdata-service -> rabbitmq -> inventory-service: the news of the products
+#   inventory-service -> masterdata-service: the first use of a product (RN17)
 #   browser -> keycloak (8180)
 name: pedimova
 
@@ -153,6 +154,11 @@ services:
     environment:
       SERVER_ADDRESS: 0.0.0.0
       SPRING_DATASOURCE_URL: jdbc:postgresql://inventory-db:5432/inventory
+      # Straight to the service: the gateway does not open the route that
+      # registers the use of a product. The token of this call comes from
+      # Keycloak, inside the network of the containers.
+      PEDIMOVA_MASTERDATA_ADDRESS: http://masterdata-service:8081
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/token
       # Not among the dependencies below: without RabbitMQ the balances are
       # still there, and only the news of the products are late.
       SPRING_RABBITMQ_HOST: rabbitmq
