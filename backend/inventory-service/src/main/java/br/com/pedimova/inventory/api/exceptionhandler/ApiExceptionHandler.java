@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import br.com.pedimova.inventory.domain.exception.BusinessException;
+import br.com.pedimova.inventory.domain.exception.IdempotencyKeyReusedException;
 import br.com.pedimova.inventory.domain.exception.InsufficientStockException;
 import br.com.pedimova.inventory.domain.exception.NotFoundException;
 import br.com.pedimova.inventory.domain.exception.UseNotRegisteredException;
@@ -38,6 +39,8 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
 	static final URI INSUFFICIENT_STOCK = URI.create("urn:pedimova:problem:insufficient-stock");
 
+	static final URI IDEMPOTENCY_KEY_REUSED = URI.create("urn:pedimova:problem:idempotency-key-reused");
+
 	static final URI USE_NOT_REGISTERED = URI.create("urn:pedimova:problem:use-not-registered");
 
 	@ExceptionHandler(NotFoundException.class)
@@ -50,6 +53,13 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(InsufficientStockException.class)
 	ResponseEntity<Object> handleInsufficientStock(InsufficientStockException ex, WebRequest request) {
 		return problem(ex, HttpStatus.CONFLICT, INSUFFICIENT_STOCK, ex.getMessage(), request);
+	}
+
+	// The key made a movement, and not this one: the client changed the values
+	// after an answer that never came, and has to know the first one is there.
+	@ExceptionHandler(IdempotencyKeyReusedException.class)
+	ResponseEntity<Object> handleIdempotencyKeyReused(IdempotencyKeyReusedException ex, WebRequest request) {
+		return problem(ex, HttpStatus.UNPROCESSABLE_CONTENT, IDEMPOTENCY_KEY_REUSED, ex.getMessage(), request);
 	}
 
 	// The masterdata service did not confirm the use of the product (RN17). The

@@ -69,7 +69,8 @@ class ApiSecurityTests {
 				// The four profiles read the stock.
 				route(HttpMethod.GET, "/stock/balances", 200, 200, 200, 200),
 				route(HttpMethod.GET, "/stock/balances" + UNKNOWN, 404, 404, 404, 404),
-				route(HttpMethod.GET, "/stock/movements", 200, 200, 200, 200),
+				// FINANCE has no access to the stock, besides what the products show.
+				route(HttpMethod.GET, "/stock/movements", 200, 200, 200, 403),
 				// Only ADMIN and STOCK_CLERK adjust it; without a key and a body, 400.
 				route(HttpMethod.POST, "/stock/adjustments", 400, 403, 400, 403),
 				// The history is not rewritten by anyone.

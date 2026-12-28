@@ -188,7 +188,10 @@ class AdjustmentTests {
 		adjust(key, this.thermos, "ENTRY", "IN", 5, "Compra");
 
 		assertThat(adjust(key, this.thermos, type, direction, quantity, reason))
-			.hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+			.hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+			.bodyJson()
+			.extractingPath("$.type")
+			.isEqualTo("urn:pedimova:problem:idempotency-key-reused");
 		assertThat(adjust(key, this.blender, "ENTRY", "IN", 5, "Compra")).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
 		assertThat(physical(this.thermos)).isEqualTo(47);
 	}

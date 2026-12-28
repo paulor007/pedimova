@@ -426,7 +426,7 @@
                 }
               }
             },
-            "description" : "The key already belongs to another adjustment, or the stock of the product would go over its limit"
+            "description" : "The key already belongs to another adjustment (type is urn:pedimova:problem:idempotency-key-reused), or the stock of the product would go over its limit"
           },
           "503" : {
             "content" : {
@@ -730,7 +730,7 @@
                 }
               }
             },
-            "description" : "The profiles of the token do not allow this route; only ADMIN, ATTENDANT, STOCK_CLERK, FINANCE may call it"
+            "description" : "The profiles of the token do not allow this route; only ADMIN, ATTENDANT, STOCK_CLERK may call it"
           },
           "503" : {
             "content" : {

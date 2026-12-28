@@ -111,8 +111,8 @@ class ApiDocumentation {
 				+ "deleted, or was created a moment ago and its news has not arrived yet"));
 		responses.addApiResponse("409", problem(
 				"There are not that many units available; type is " + "urn:pedimova:problem:insufficient-stock"));
-		responses.addApiResponse("422", problem("The key already belongs to another adjustment, or the stock of the "
-				+ "product would go over its limit"));
+		responses.addApiResponse("422", problem("The key already belongs to another adjustment (type is "
+				+ "urn:pedimova:problem:idempotency-key-reused), or the stock of the product would go over its limit"));
 		responses.addApiResponse("503", problem("The masterdata service did not confirm the use of the product, and "
 				+ "nothing was written (type is urn:pedimova:problem:use-not-registered); or the token could not be "
 				+ "checked"));

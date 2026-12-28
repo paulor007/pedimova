@@ -17,7 +17,9 @@ import org.springframework.web.util.pattern.PathPatternParser;
  * to everyone.
  *
  * <ul>
- * <li>the four profiles read the balances and the movements;</li>
+ * <li>the four profiles read the balances: the list of products, open to all of them,
+ * shows what is available;</li>
+ * <li>all but FINANCE read the movements, as the screen of the stock;</li>
  * <li>only ADMIN and STOCK_CLERK adjust the stock.</li>
  * </ul>
  */
@@ -27,8 +29,9 @@ public final class AccessRules {
 	 * The rules in the order they are checked: the first that matches a request decides.
 	 */
 	public static final List<Rule> RULES = List.of(
-			Rule.reads(List.of("/stock/balances", "/stock/balances/*", "/stock/movements"),
-					EnumSet.allOf(AccessProfile.class)),
+			Rule.reads(List.of("/stock/balances", "/stock/balances/*"), EnumSet.allOf(AccessProfile.class)),
+			Rule.reads(List.of("/stock/movements"),
+					EnumSet.of(AccessProfile.ADMIN, AccessProfile.ATTENDANT, AccessProfile.STOCK_CLERK)),
 			Rule.creations(List.of("/stock/adjustments"), EnumSet.of(AccessProfile.ADMIN, AccessProfile.STOCK_CLERK)));
 
 	private static final PathPatternParser PARSER = new PathPatternParser();
