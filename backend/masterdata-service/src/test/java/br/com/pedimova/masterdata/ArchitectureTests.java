@@ -36,8 +36,7 @@ class ArchitectureTests {
 	}
 
 	// api calls domain; infrastructure implements what domain declares; core
-	// serves every layer and knows none. infrastructure is optional because
-	// the service has no adapter yet.
+	// serves every layer and knows none.
 	@Test
 	void layersDependInOneDirection() {
 		layeredArchitecture().consideringOnlyDependenciesInLayers()
@@ -45,7 +44,7 @@ class ArchitectureTests {
 			.definedBy("br.com.pedimova.masterdata.api..")
 			.layer("domain")
 			.definedBy("br.com.pedimova.masterdata.domain..")
-			.optionalLayer("infrastructure")
+			.layer("infrastructure")
 			.definedBy("br.com.pedimova.masterdata.infrastructure..")
 			.layer("core")
 			.definedBy("br.com.pedimova.masterdata.core..")

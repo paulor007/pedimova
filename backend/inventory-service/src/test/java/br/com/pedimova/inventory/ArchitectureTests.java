@@ -43,7 +43,7 @@ class ArchitectureTests {
 			.definedBy("br.com.pedimova.inventory.api..")
 			.layer("domain")
 			.definedBy("br.com.pedimova.inventory.domain..")
-			.optionalLayer("infrastructure")
+			.layer("infrastructure")
 			.definedBy("br.com.pedimova.inventory.infrastructure..")
 			.layer("core")
 			.definedBy("br.com.pedimova.inventory.core..")
