@@ -76,10 +76,7 @@ export function orderOf(
   };
 }
 
-const detailOf = (order: OrderRecord): OrderDetail => ({
-  order,
-  notifications: [],
-});
+const detailOf = (order: OrderRecord): OrderDetail => ({ order });
 
 export function ordersApi(initial: readonly OrderRecord[] = []) {
   const saved = new Map(

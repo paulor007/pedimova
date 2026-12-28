@@ -85,10 +85,7 @@ function orderDetail(data: PlatformData, number: number): OrderDetail | null {
   if (order === undefined) {
     return null;
   }
-  return {
-    order: orderRecord(order),
-    notifications: data.notifications.filter((n) => n.orderId === order.id),
-  };
+  return { order: orderRecord(order) };
 }
 
 /**

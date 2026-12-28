@@ -143,7 +143,6 @@ describe("an order over HTTP", () => {
 
     expect(detail).toMatchObject({
       order: { number: 1042, version: 1, cancellationReason: null },
-      notifications: [],
     });
     expect(
       detail?.order.timeline.map((entry) => [

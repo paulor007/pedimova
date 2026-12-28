@@ -46,16 +46,19 @@ it("asks the API for every area", async () => {
       ),
   );
   vi.stubGlobal("fetch", fetch);
-  const { products, customers, inventory, orders, payments } = browserServices(
-    { accessToken: async () => "token-da-sessao", onUnauthorized: () => {} },
-    "https://api.example.com",
-  );
+  const { products, customers, inventory, orders, payments, notifications } =
+    browserServices(
+      { accessToken: async () => "token-da-sessao", onUnauthorized: () => {} },
+      "https://api.example.com",
+    );
 
   await products.list({});
   await customers.list({ search: "Maria" });
   await inventory.balances({ belowMinimum: true });
   await orders.list({ statuses: ["PAID", "PICKING"] });
   await payments.list({ methods: ["PIX"] });
+  fetch.mockResolvedValue(Response.json([]));
+  await notifications.ofOrder(1042);
 
   expect(fetch.mock.calls.map(([input]) => String(input))).toEqual([
     "https://api.example.com/products",
@@ -63,12 +66,13 @@ it("asks the API for every area", async () => {
     "https://api.example.com/stock/balances?belowMinimum=true",
     "https://api.example.com/orders?status=PAID&status=PICKING",
     "https://api.example.com/payments?method=PIX",
+    "https://api.example.com/notifications/orders/1042",
   ]);
   expect(
     fetch.mock.calls.map(([, init]) =>
       new Headers(init?.headers).get("Authorization"),
     ),
-  ).toEqual(Array(5).fill("Bearer token-da-sessao"));
+  ).toEqual(Array(6).fill("Bearer token-da-sessao"));
 });
 
 it("uses /api when the build names no address", async () => {

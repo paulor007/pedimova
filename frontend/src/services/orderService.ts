@@ -1,6 +1,5 @@
 import type { IsoDateTime } from "../domain/common";
 import type { CustomerId, OrderId, ProductId } from "../domain/ids";
-import type { Notification } from "../domain/notification";
 import type {
   CancellationReason,
   OrderItem,
@@ -57,12 +56,11 @@ export type OrderRecord = OrderSummary &
     version: number;
   }>;
 
-/** What the orders know of one of them (RF14); its payment is with the payments. */
-export type OrderDetail = Readonly<{
-  order: OrderRecord;
-  /** E-mails to the customer, in the order they were sent (RF25) */
-  notifications: readonly Notification[];
-}>;
+/**
+ * What the orders know of one of them (RF14). Its payment is with the payments,
+ * and the e-mails to its customer, with the notifications.
+ */
+export type OrderDetail = Readonly<{ order: OrderRecord }>;
 
 /** What the person fills in to create an order (RF12). */
 export type OrderDraft = Readonly<{
