@@ -26,6 +26,7 @@ const MODEL: OrderModel = {
   ...SUMMARY,
   updatedAt: "2026-12-28T14:30:01Z",
   cancellationReason: null,
+  trackingCode: null,
   refund: null,
   items: [
     {
@@ -373,6 +374,43 @@ describe("the cancellation of an order over HTTP", () => {
       headers: { "if-match": '"1"' },
       body: { reason: "O cliente desistiu" },
     });
+  });
+
+  // RF15: each step is over the version the person was looking at.
+  it("go to the customer one step at a time", async () => {
+    const steps = ["PICKING", "SHIPPED", "DELIVERED"] as const;
+    const { api, orders } = setup(
+      ...steps.map((status, index) => ({
+        status: 200,
+        body: {
+          ...MODEL,
+          status,
+          trackingCode: index > 0 ? "AA123456789BR" : null,
+        } satisfies OrderModel,
+        headers: { ETag: `"${index + 4}"` },
+      })),
+    );
+
+    const picked = await orders.startPicking({ number: 1042, version: 3 });
+    const sent = await orders.ship(picked.order, "AA123456789BR");
+    const { order } = await orders.confirmDelivery(sent.order);
+
+    expect(order).toMatchObject({
+      status: "DELIVERED",
+      trackingCode: "AA123456789BR",
+      version: 6,
+    });
+    expect(
+      api.requests.map(({ method, path, headers, body }) => [
+        `${method} ${path}`,
+        headers["if-match"],
+        body,
+      ]),
+    ).toEqual([
+      ["POST /orders/1042/picking", '"3"', undefined],
+      ["POST /orders/1042/shipment", '"4"', { trackingCode: "AA123456789BR" }],
+      ["POST /orders/1042/delivery", '"5"', undefined],
+    ]);
   });
 
   // RN23: someone changed it first, or it can no longer be cancelled (RN15).

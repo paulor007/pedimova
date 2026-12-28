@@ -42,7 +42,7 @@ export interface MovementModel {
   availableAfter: number;
   direction: "IN" | "OUT" | null;
   id: string;
-  kind: "ADJUSTMENT" | "RESERVATION" | "RELEASE";
+  kind: "ADJUSTMENT" | "RESERVATION" | "RELEASE" | "DEDUCTION";
   orderId: string | null;
   orderNumber: number | null;
   product: MovementProductModel;

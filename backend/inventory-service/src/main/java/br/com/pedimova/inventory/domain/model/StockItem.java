@@ -101,6 +101,15 @@ public class StockItem {
 		this.reserved -= quantity;
 	}
 
+	/**
+	 * Keeps a promise: the units leave the warehouse (RN08). They were no longer
+	 * available, so what is available stays the same.
+	 */
+	public void deduct(int quantity) {
+		release(quantity);
+		this.physical -= quantity;
+	}
+
 	public UUID getProductId() {
 		return this.productId;
 	}
@@ -128,7 +137,7 @@ public class StockItem {
 		return this.useRegisteredAt != null;
 	}
 
-	/** Units in the warehouse; a reservation does not change it (RN08). */
+	/** Units in the warehouse; only shipping an order takes its units out (RN08). */
 	public int getPhysical() {
 		return this.physical;
 	}

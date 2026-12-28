@@ -87,6 +87,7 @@ export interface OrderModel {
     | "DELIVERED"
     | "CANCELLED";
   totalCents: number;
+  trackingCode: string | null;
   updatedAt: string;
 }
 
@@ -134,6 +135,10 @@ export interface Problem {
   status: number;
   title: string;
   type?: string;
+}
+
+export interface ShipmentInput {
+  trackingCode?: string | null;
 }
 
 /** The routes of the service, with what each one takes and answers. */
@@ -208,10 +213,77 @@ export interface OrderPaths {
         number: number;
       };
       header: {
-        /** The ETag of the read the cancellation starts from, exactly as it came */
+        /** The ETag of the read the change starts from, exactly as it came */
         "If-Match": string;
       };
       body: CancellationInput;
+      responses: {
+        200: OrderModel;
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        404: Problem;
+        409: Problem;
+        412: Problem;
+        428: Problem;
+        503: Problem;
+      };
+    };
+  };
+  "/orders/{number}/delivery": {
+    post: {
+      path: {
+        number: number;
+      };
+      header: {
+        /** The ETag of the read the change starts from, exactly as it came */
+        "If-Match": string;
+      };
+      responses: {
+        200: OrderModel;
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        404: Problem;
+        409: Problem;
+        412: Problem;
+        428: Problem;
+        503: Problem;
+      };
+    };
+  };
+  "/orders/{number}/picking": {
+    post: {
+      path: {
+        number: number;
+      };
+      header: {
+        /** The ETag of the read the change starts from, exactly as it came */
+        "If-Match": string;
+      };
+      responses: {
+        200: OrderModel;
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        404: Problem;
+        409: Problem;
+        412: Problem;
+        428: Problem;
+        503: Problem;
+      };
+    };
+  };
+  "/orders/{number}/shipment": {
+    post: {
+      path: {
+        number: number;
+      };
+      header: {
+        /** The ETag of the read the change starts from, exactly as it came */
+        "If-Match": string;
+      };
+      body: ShipmentInput;
       responses: {
         200: OrderModel;
         400: Problem;
@@ -246,5 +318,8 @@ export const orderInputRules = {
   OrderItemInput: {
     productId: { required: true },
     quantity: { required: true, minimum: 1, maximum: 1000000 },
+  },
+  ShipmentInput: {
+    trackingCode: { required: false, maxLength: 40, pattern: "[A-Za-z0-9-]+" },
   },
 } as const;

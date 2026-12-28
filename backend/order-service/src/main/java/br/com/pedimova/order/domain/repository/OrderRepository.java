@@ -3,6 +3,8 @@ package br.com.pedimova.order.domain.repository;
 import java.util.Optional;
 import java.util.UUID;
 
+import br.com.pedimova.order.domain.exception.OrderNotFoundException;
+import br.com.pedimova.order.domain.exception.OutdatedVersionException;
 import br.com.pedimova.order.domain.model.Order;
 import jakarta.persistence.LockModeType;
 
@@ -28,6 +30,19 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select o from CustomerOrder o where o.number = :number")
 	Optional<Order> findByNumberToChange(long number);
+
+	/**
+	 * The same, for a change that a person makes from the screen (RN23).
+	 * @param versionRead the version the person was looking at: over any other, nothing
+	 * changes
+	 */
+	default Order findToChangeOver(long number, long versionRead) {
+		Order order = findByNumberToChange(number).orElseThrow(() -> new OrderNotFoundException(number));
+		if (order.getVersion() != versionRead) {
+			throw new OutdatedVersionException(versionRead, order.getVersion());
+		}
+		return order;
+	}
 
 	/** The same, by its id. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -128,7 +128,7 @@ const COLUMNS: readonly Column<MovementRow>[] = [
   },
 ];
 
-/** To the order that reserved or released the units (T11). */
+/** To the order that reserved the units, gave them back or took them (T11). */
 function OrderLink({ number }: { number: number }) {
   return <TextLink to={orderPath(number)}>Pedido {number}</TextLink>;
 }

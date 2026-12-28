@@ -179,6 +179,21 @@ class OrderTableTests {
 				"customer_order_protected");
 	}
 
+	// RF15: the tracking code comes with the shipping, and stays as it came.
+	@Test
+	void keepsTheTrackingCodeOfTheShipping() {
+		assertRefused(() -> update("tracking_code = 'AA123456789BR'", order("PICKING")), "customer_order_protected");
+		long number = order("PICKING");
+		assertRefused(() -> ship(number, "AA 123"), "customer_order_tracking_code_valid");
+		assertRefused(() -> ship(number, "A".repeat(41)), "customer_order_tracking_code_valid");
+
+		ship(number, "AA123456789BR");
+
+		assertRefused(() -> update("tracking_code = 'BB987654321BR'", number), "customer_order_protected");
+		assertRefused(() -> update("tracking_code = NULL", number), "customer_order_protected");
+		assertThatNoException().isThrownBy(() -> change(number, "DELIVERED"));
+	}
+
 	// The token of a card is only of an order by card, and only until the charge.
 	@Test
 	void keepsATokenOnlyWhileItWaits() {
@@ -210,6 +225,15 @@ class OrderTableTests {
 			this.jdbc.sql("INSERT INTO order_history (order_id, status, area) VALUES (?, ?, 'ORDERS')")
 				.params(id, status)
 				.update();
+		});
+	}
+
+	private void ship(long number, String trackingCode) {
+		this.transaction.executeWithoutResult((transactionStatus) -> {
+			this.jdbc.sql("UPDATE customer_order SET status = 'SHIPPED', tracking_code = ? WHERE number = ?")
+				.params(trackingCode, number)
+				.update();
+			history(number, "SHIPPED");
 		});
 	}
 

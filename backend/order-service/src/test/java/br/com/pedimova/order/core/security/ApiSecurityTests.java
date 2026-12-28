@@ -70,6 +70,10 @@ class ApiSecurityTests {
 				route(HttpMethod.POST, "/orders", 400, 400, 403, 403),
 				// FINANCE cancels too, one that is paid; without the version read, 428.
 				route(HttpMethod.POST, "/orders/999999/cancellation", 428, 428, 403, 428),
+				// Only ADMIN and STOCK_CLERK take a paid order to the customer.
+				route(HttpMethod.POST, "/orders/999999/picking", 428, 403, 428, 403),
+				route(HttpMethod.POST, "/orders/999999/shipment", 428, 403, 428, 403),
+				route(HttpMethod.POST, "/orders/999999/delivery", 428, 403, 428, 403),
 				// Nobody rewrites or erases an order.
 				route(HttpMethod.PUT, "/orders/999999", 403, 403, 403, 403),
 				route(HttpMethod.PATCH, "/orders/999999", 403, 403, 403, 403),

@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 /*
@@ -143,6 +144,76 @@ class ReservationServiceTests {
 
 		assertThat(statusOf(order)).isEqualTo("REJECTED");
 		assertThat(balance(this.blender)).containsExactly(3, 0, 3);
+	}
+
+	// RN08: the units leave, and what is available was already without them.
+	@Test
+	void letsGoTheUnitsOfAnOrderThatWasShipped() {
+		UUID order = created(new Line(this.thermos, 4), new Line(this.blender, 1));
+
+		this.reservations.deduct(UUID.randomUUID(), order, NUMBER);
+
+		assertThat(balance(this.thermos)).containsExactly(6, 0, 6);
+		assertThat(balance(this.blender)).containsExactly(2, 0, 2);
+		assertThat(statusOf(order)).isEqualTo("DEDUCTED");
+		assertThat(movements()).filteredOn("kind", "DEDUCTION")
+			.extracting("quantity", "available_after", "order_id", "order_number")
+			.containsExactlyInAnyOrder(tuple(4, 6, order, NUMBER), tuple(1, 2, order, NUMBER));
+		// Nobody waits for an answer.
+		assertThat(answers()).hasSize(1);
+	}
+
+	// What is promised to the others stays where it is.
+	@Test
+	void letsGoOnlyWhatTheOrderHeld() {
+		UUID shipped = created(new Line(this.thermos, 4));
+		created(new Line(this.thermos, 3));
+
+		this.reservations.deduct(UUID.randomUUID(), shipped, NUMBER);
+
+		assertThat(balance(this.thermos)).containsExactly(6, 3, 3);
+	}
+
+	// RN14 and RN25: the units leave once, and nothing that comes later brings them back.
+	@Test
+	void letsTheUnitsGoOnce() {
+		UUID shipping = UUID.randomUUID();
+		UUID order = created(new Line(this.thermos, 4));
+
+		for (UUID event : List.of(shipping, shipping, UUID.randomUUID())) {
+			this.reservations.deduct(event, order, NUMBER);
+		}
+		this.reservations.cancel(UUID.randomUUID(), order, NUMBER);
+
+		assertThat(balance(this.thermos)).containsExactly(6, 0, 6);
+		assertThat(statusOf(order)).isEqualTo("DEDUCTED");
+		assertThat(movements()).hasSize(2);
+	}
+
+	// RN24: the order service never says it, and if it did the units would stay.
+	@Test
+	void letsNothingGoForAnOrderThatWasCancelled() {
+		UUID order = created(new Line(this.thermos, 4));
+		this.reservations.cancel(UUID.randomUUID(), order, NUMBER);
+
+		this.reservations.deduct(UUID.randomUUID(), order, NUMBER);
+
+		assertThat(balance(this.thermos)).containsExactly(10, 0, 10);
+		assertThat(statusOf(order)).isEqualTo("RELEASED");
+	}
+
+	@Test
+	void refusesTheShippingOfAnOrderItDoesNotKnow() {
+		UUID event = UUID.randomUUID();
+
+		assertThatThrownBy(() -> this.reservations.deduct(event, UUID.randomUUID(), NUMBER))
+			.isInstanceOf(IllegalStateException.class);
+
+		// It is not taken as done: whoever looks into it may send it again.
+		assertThat(this.jdbc.sql("SELECT count(*) FROM processed_event WHERE event_id = ?")
+			.param(event)
+			.query(Integer.class)
+			.single()).isZero();
 	}
 
 	// RN14: the same event again, and the same news in another event.

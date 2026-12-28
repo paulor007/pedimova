@@ -30,6 +30,8 @@ class OrderNewsListener {
 			case "order.created" -> this.reservationService.reserve(event.id(), event.order().toReserve());
 			case "order.cancelled" ->
 				this.reservationService.cancel(event.id(), event.order().id(), event.order().number());
+			case "order.shipped" ->
+				this.reservationService.deduct(event.id(), event.order().id(), event.order().number());
 			default -> throw new IllegalArgumentException("Unknown type of event");
 		}
 	}

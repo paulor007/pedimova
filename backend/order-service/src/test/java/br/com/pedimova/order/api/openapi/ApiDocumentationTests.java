@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import br.com.pedimova.order.PostgresTestConfiguration;
@@ -59,6 +60,10 @@ class ApiDocumentationTests {
 		assertThat(responsesOf("/orders", "post")).containsOnlyKeys("201", "400", "401", "403", "422", "503");
 		assertThat(responsesOf("/orders/{number}", "get")).containsOnlyKeys("200", "304", "400", "401", "403", "404",
 				"503");
+		for (String change : List.of("picking", "shipment", "delivery", "cancellation")) {
+			assertThat(responsesOf("/orders/{number}/" + change, "post")).as(change)
+				.containsOnlyKeys("200", "400", "401", "403", "404", "409", "412", "428", "503");
+		}
 	}
 
 	// The 403 of each route names the profiles that may call it, from the same
@@ -67,6 +72,7 @@ class ApiDocumentationTests {
 	void describesWhoMayCallEachRoute() {
 		assertThat(forbiddenOf("/orders", "get")).endsWith("only ADMIN, ATTENDANT, STOCK_CLERK, FINANCE may call it");
 		assertThat(forbiddenOf("/orders", "post")).endsWith("only ADMIN, ATTENDANT may call it");
+		assertThat(forbiddenOf("/orders/{number}/shipment", "post")).endsWith("only ADMIN, STOCK_CLERK may call it");
 	}
 
 	// The whole API asks for a bearer token, and says which.

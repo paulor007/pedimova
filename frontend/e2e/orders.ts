@@ -59,6 +59,7 @@ export type Order = {
   customer: { id: string; name: string };
   items: { sku: string; quantity: number; unitPriceCents: number }[];
   cancellationReason: string | null;
+  trackingCode: string | null;
   refund: { late: boolean } | null;
   history: {
     status: string;
@@ -135,6 +136,18 @@ export async function newCustomer(): Promise<Customer> {
   return (await answer.json()) as Customer;
 }
 
+/** The test card the simulated provider approves. */
+export const APPROVED = "4111111111111111";
+
+/** What the provider gives for a card, before the order that it pays. */
+export async function tokenOf(number: string): Promise<string> {
+  const answer = await attendant.post("/card-tokens", {
+    data: { number, expiry: "12/30", holder: "ANA DE TESTE" },
+  });
+  assert.equal(answer.status(), 201, await answer.text());
+  return ((await answer.json()) as { token: string }).token;
+}
+
 /** Paid by PIX, unless there is a card. */
 export function create(
   customerId: string,
@@ -205,6 +218,43 @@ export async function productWith(units: number): Promise<Product> {
   });
   assert.equal(answer.status(), 201, await answer.text());
   return product;
+}
+
+/** The order once it is in the situation. */
+export function orderIn(number: number, status: string): Promise<Order> {
+  return eventually(`order ${number} ${status}`, async () => {
+    const order = await now<Order>(`/orders/${number}`);
+    return order.status === status ? order : undefined;
+  });
+}
+
+/** An order of two units of a product with five, already paid. */
+export async function aPaidOrder() {
+  const customer = await newCustomer();
+  const product = await productWith(5);
+  const { number } = await created(
+    await create(customer.id, [{ productId: product.id, quantity: 2 }], {
+      cardToken: await tokenOf(APPROVED),
+    }),
+  );
+  return { customer, product, number, order: await orderIn(number, "PAID") };
+}
+
+/** A step of a paid order to the customer, over the version read now. */
+export async function step(
+  name: "picking" | "shipment" | "delivery",
+  number: number,
+  {
+    as = clerk,
+    version,
+    trackingCode,
+  }: { as?: Api; version?: string; trackingCode?: string } = {},
+) {
+  const read = await as.get(`/orders/${number}`);
+  return as.post(`/orders/${number}/${name}`, {
+    headers: { "If-Match": version ?? read.headers()["etag"]! },
+    ...(name === "shipment" && { data: { trackingCode } }),
+  });
 }
 
 /** The order once it leaves the situation in which it waits for the stock. */

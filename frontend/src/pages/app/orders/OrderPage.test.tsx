@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../index.css";
+import type { OrderStatus } from "../../../domain/orderStatus";
 import type { UserProfile } from "../../../domain/userProfile";
 import { ServiceError } from "../../../services/serviceCall";
 import { paymentsApi, pixOf } from "../payments/fakePayments";
@@ -368,6 +369,152 @@ describe("the payment of an order (T06)", () => {
     await expect.element(card()).toMatchTextContent(/Forma\s*PIX/);
     expect(card().element().textContent).not.toContain("PEDIMOVA");
     expect(payments.service.ofOrder).not.toHaveBeenCalled();
+  });
+});
+
+describe("the way of a paid order to the customer (RF15)", () => {
+  const button = (name: string) => page.getByRole("button", { name });
+  const paid = (status: OrderStatus = "PAID") =>
+    ordersApi([orderOf(1042, { status })]);
+  const delivery = () => page.getByRole("group", { name: "Entrega" });
+
+  it("goes one step at a time, and the history says who took each", async () => {
+    const { api } = await showOrder({ api: paid(), profile: "STOCK_CLERK" });
+
+    await expect.element(button("Iniciar separação")).toBeVisible();
+    const start = button("Iniciar separação").element() as HTMLButtonElement;
+    start.click();
+    start.click();
+    await expect
+      .element(page.getByText("Separação do pedido 1042 iniciada."))
+      .toBeVisible();
+    expect(api.service.startPicking).toHaveBeenCalledOnce();
+    expect(delivery().elements()).toEqual([]);
+
+    await userEvent.click(button("Marcar como enviado"));
+    await expect
+      .element(dialog())
+      .toMatchTextContent(/3 unidades saem do estoque/);
+    await userEvent.type(
+      page.getByRole("textbox", { name: /Código de rastreio/ }),
+      " AA123456789BR ",
+    );
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Marcar como enviado" }),
+    );
+    await expect.element(page.getByText("Pedido 1042 enviado.")).toBeVisible();
+    await expect.element(delivery()).toMatchTextContent(/AA123456789BR/);
+
+    await userEvent.click(button("Confirmar entrega"));
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Confirmar entrega" }),
+    );
+    await expect
+      .element(page.getByText("Entrega do pedido 1042 confirmada."))
+      .toBeVisible();
+    expect(timeline().slice(-3)).toEqual([
+      "Em separação28/12/2026, 11:30 · Joana Ribeiro (Estoquista)",
+      "Enviado28/12/2026, 11:30 · Joana Ribeiro (Estoquista)",
+      "Entregue28/12/2026, 11:30 · Joana Ribeiro (Estoquista)",
+    ]);
+    await expect.element(delivery()).toMatchTextContent(/AA123456789BR/);
+    expect(button("Confirmar entrega").elements()).toEqual([]);
+  });
+
+  it("may have no tracking code, but not a wrong one", async () => {
+    const { api } = await showOrder({
+      api: paid("PICKING"),
+      profile: "STOCK_CLERK",
+    });
+    await userEvent.click(button("Marcar como enviado"));
+    const code = page.getByRole("textbox", { name: /Código de rastreio/ });
+    const confirm = dialog().getByRole("button", {
+      name: "Marcar como enviado",
+    });
+
+    await userEvent.type(code, "AA 123");
+    await userEvent.click(confirm);
+    await expect
+      .element(page.getByText("Use só letras, números e hífen."))
+      .toBeVisible();
+    await expect.element(code).toHaveFocus();
+    expect(api.service.ship).not.toHaveBeenCalled();
+
+    await userEvent.clear(code);
+    await userEvent.click(confirm);
+    await expect
+      .element(delivery())
+      .toMatchTextContent(/Enviado sem código de rastreio/);
+    expect(api.service.ship.mock.calls[0]?.[1]).toBeNull();
+  });
+
+  // RF02: the step of the warehouse, beside what the others may still do.
+  it.each<[UserProfile, OrderStatus, readonly string[]]>([
+    ["ADMIN", "PAID", ["Iniciar separação", "Cancelar pedido"]],
+    ["STOCK_CLERK", "PAID", ["Iniciar separação"]],
+    ["ATTENDANT", "PAID", []],
+    ["FINANCE", "PICKING", ["Cancelar pedido"]],
+    ["ADMIN", "SHIPPED", ["Confirmar entrega"]],
+    ["FINANCE", "SHIPPED", []],
+    ["ADMIN", "DELIVERED", []],
+  ])("offers to %s, of an order %s: %s", async (profile, status, names) => {
+    await showOrder({ api: paid(status), profile });
+    await expect.element(heading()).toBeVisible();
+
+    const offered = page
+      .getByRole("button", { name: /separação|enviado|entrega|Cancelar/ })
+      .elements()
+      .map((element) => element.textContent);
+    expect(offered).toEqual(names);
+  });
+
+  // RN15 and RN23: it was cancelled while the parcel was being closed.
+  it("looks again at an order that was cancelled meanwhile", async () => {
+    const { api } = await showOrder({
+      api: paid("PICKING"),
+      profile: "STOCK_CLERK",
+    });
+    await userEvent.click(button("Marcar como enviado"));
+    api.move(1042, "CANCELLED", { reason: "USER_REQUEST" });
+
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Marcar como enviado" }),
+    );
+
+    await expect
+      .element(page.getByText(/A situação deste pedido mudou/))
+      .toBeVisible();
+    await expect.element(page.getByText("Pedido cancelado")).toBeVisible();
+    await expect.element(dialog()).not.toBeInTheDocument();
+  });
+
+  it("says when the step could not be taken, and offers it again", async () => {
+    const api = paid();
+    api.service.startPicking.mockRejectedValueOnce(
+      new ServiceError(
+        "UNAVAILABLE",
+        "Não foi possível mudar o pedido agora. Confira a situação dele e tente de novo.",
+      ),
+    );
+    await showOrder({ api, profile: "STOCK_CLERK" });
+
+    await userEvent.click(button("Iniciar separação"));
+    await expect
+      .element(page.getByRole("alert"))
+      .toMatchTextContent(/Não foi possível mudar o pedido agora/);
+
+    await userEvent.click(button("Iniciar separação"));
+    await expect.element(button("Marcar como enviado")).toBeVisible();
+    expect(page.getByRole("alert").elements()).toEqual([]);
+  });
+
+  it("keeps the two buttons at hand on the narrowest phone", async () => {
+    await page.viewport(320, 740);
+    await showOrder({ api: paid(), profile: "ADMIN" });
+
+    await expect.element(button("Iniciar separação")).toBeInViewport();
+    await expect.element(cancelButton()).toBeInViewport();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
   });
 });
 

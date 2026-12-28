@@ -29,7 +29,7 @@ public class OrderModelAssembler {
 				customerOf(order), order.getItems().stream().map(OrderModelAssembler::toModel).toList(),
 				order.getItemCount(), order.getTotalCents(), order.getPaymentMethod(), order.getStatus(),
 				order.getCancellationReason(), order.getHistory().stream().map(OrderModelAssembler::toModel).toList(),
-				toModel(order.getRefund()));
+				order.getTrackingCode(), toModel(order.getRefund()));
 	}
 
 	private static OrderCustomerModel customerOf(Order order) {

@@ -11,6 +11,7 @@ import br.com.pedimova.order.api.model.OrderSummaryModel;
 import br.com.pedimova.order.api.model.PageModel;
 import br.com.pedimova.order.api.model.input.CancellationInput;
 import br.com.pedimova.order.api.model.input.OrderInput;
+import br.com.pedimova.order.api.model.input.ShipmentInput;
 import br.com.pedimova.order.core.web.ApiHeaders;
 import br.com.pedimova.order.core.web.EntityTags;
 import br.com.pedimova.order.domain.filter.OrderFilter;
@@ -19,6 +20,7 @@ import br.com.pedimova.order.domain.model.Order;
 import br.com.pedimova.order.domain.model.OrderStatus;
 import br.com.pedimova.order.domain.service.OrderCancellationService;
 import br.com.pedimova.order.domain.service.OrderCreationService;
+import br.com.pedimova.order.domain.service.OrderDeliveryService;
 import br.com.pedimova.order.domain.service.OrderService;
 import io.opentelemetry.api.trace.Span;
 import jakarta.validation.Valid;
@@ -53,13 +55,17 @@ class OrderController {
 
 	private final OrderCancellationService orderCancellationService;
 
+	private final OrderDeliveryService orderDeliveryService;
+
 	private final OrderModelAssembler orderModelAssembler;
 
 	OrderController(OrderService orderService, OrderCreationService orderCreationService,
-			OrderCancellationService orderCancellationService, OrderModelAssembler orderModelAssembler) {
+			OrderCancellationService orderCancellationService, OrderDeliveryService orderDeliveryService,
+			OrderModelAssembler orderModelAssembler) {
 		this.orderService = orderService;
 		this.orderCreationService = orderCreationService;
 		this.orderCancellationService = orderCancellationService;
+		this.orderDeliveryService = orderDeliveryService;
 		this.orderModelAssembler = orderModelAssembler;
 	}
 
@@ -106,8 +112,34 @@ class OrderController {
 	@PostMapping("/{number}/cancellation")
 	ResponseEntity<OrderModel> cancel(@PathVariable long number, @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
 			@RequestBody @Valid CancellationInput input) {
-		Order order = this.orderCancellationService.cancel(number, EntityTags.versionIn(ifMatch), input.reason(),
-				CurrentAccount.get());
+		return changed(this.orderCancellationService.cancel(number, EntityTags.versionIn(ifMatch), input.reason(),
+				CurrentAccount.get()));
+	}
+
+	// The three steps of a paid order to the customer, each of which it takes at most
+	// once. They are made over the version in If-Match, as the cancellation is.
+	@PostMapping("/{number}/picking")
+	ResponseEntity<OrderModel> startPicking(@PathVariable long number,
+			@RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
+		return changed(
+				this.orderDeliveryService.startPicking(number, EntityTags.versionIn(ifMatch), CurrentAccount.get()));
+	}
+
+	@PostMapping("/{number}/shipment")
+	ResponseEntity<OrderModel> ship(@PathVariable long number, @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
+			@RequestBody @Valid ShipmentInput input) {
+		return changed(this.orderDeliveryService.ship(number, EntityTags.versionIn(ifMatch), input.trackingCode(),
+				CurrentAccount.get()));
+	}
+
+	@PostMapping("/{number}/delivery")
+	ResponseEntity<OrderModel> confirmDelivery(@PathVariable long number,
+			@RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
+		return changed(
+				this.orderDeliveryService.confirmDelivery(number, EntityTags.versionIn(ifMatch), CurrentAccount.get()));
+	}
+
+	private ResponseEntity<OrderModel> changed(Order order) {
 		nameTheTraceAfter(order);
 		return withVersion(ResponseEntity.ok(), order);
 	}

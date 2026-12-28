@@ -32,6 +32,7 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0024](0024-rastreamento-com-opentelemetry-e-jaeger.md) | Rastreamento com OpenTelemetry e Jaeger | Aceita |
 | [0025](0025-servico-de-pagamentos-e-provedor-simulado.md) | Serviço de pagamentos e provedor simulado | Aceita |
 | [0026](0026-pagamento-e-estorno-por-eventos.md) | Pagamento e estorno por eventos | Aceita |
+| [0027](0027-entrega-do-pedido-e-baixa-do-estoque.md) | Entrega do pedido e baixa do estoque | Aceita |
 
 ## Modelo
 

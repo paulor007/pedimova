@@ -9,6 +9,7 @@ import type {
   OrderDetail,
   OrderRecord,
   OrderService,
+  OrderToChange,
 } from "../../../services/orderService";
 import { ServiceError } from "../../../services/serviceCall";
 
@@ -26,6 +27,12 @@ const BRUNO: UserActor = {
   kind: "USER",
   name: "Bruno Dias",
   profile: "ATTENDANT",
+};
+
+const JOANA: UserActor = {
+  kind: "USER",
+  name: "Joana Ribeiro",
+  profile: "STOCK_CLERK",
 };
 
 /** An order of Ana with three bottles, as it was just created. */
@@ -63,6 +70,7 @@ export function orderOf(
       },
     ],
     cancellationReason: null,
+    trackingCode: null,
     version: 0,
     ...changes,
   };
@@ -87,10 +95,12 @@ export function ordersApi(initial: readonly OrderRecord[] = []) {
       actor = { kind: "SYSTEM", area: "INVENTORY" },
       note = null,
       reason = null,
+      trackingCode = null,
     }: {
       actor?: OrderRecord["timeline"][number]["actor"];
       note?: string | null;
       reason?: CancellationReason | null;
+      trackingCode?: string | null;
     } = {},
   ) {
     const { order } = saved.get(number)!;
@@ -99,6 +109,7 @@ export function ordersApi(initial: readonly OrderRecord[] = []) {
       ...order,
       status,
       cancellationReason: reason,
+      trackingCode: trackingCode ?? order.trackingCode,
       updatedAt: at,
       version: order.version + 1,
       timeline: [
@@ -130,6 +141,22 @@ export function ordersApi(initial: readonly OrderRecord[] = []) {
         ],
       }),
     );
+  }
+
+  /** What a person asks for, over the version they were looking at. */
+  function change(
+    { number, version }: OrderToChange,
+    ...changes: Parameters<typeof move> extends [number, ...infer Rest]
+      ? Rest
+      : never
+  ) {
+    if (saved.get(number)?.order.version !== version) {
+      throw new ServiceError(
+        "OUTDATED",
+        "A situação deste pedido mudou. Confira antes de continuar.",
+      );
+    }
+    return move(number, ...changes);
   }
 
   const service = {
@@ -166,20 +193,21 @@ export function ordersApi(initial: readonly OrderRecord[] = []) {
       saved.set(number, detail);
       return detail;
     }),
-    cancel: vi.fn<OrderService["cancel"]>(
-      async ({ number, version }, reason) => {
-        if (saved.get(number)?.order.version !== version) {
-          throw new ServiceError(
-            "OUTDATED",
-            "A situação deste pedido mudou. Confira antes de continuar.",
-          );
-        }
-        return move(number, "CANCELLED", {
-          actor: BRUNO,
-          note: reason,
-          reason: "USER_REQUEST",
-        });
-      },
+    startPicking: vi.fn<OrderService["startPicking"]>(async (order) =>
+      change(order, "PICKING", { actor: JOANA }),
+    ),
+    ship: vi.fn<OrderService["ship"]>(async (order, trackingCode) =>
+      change(order, "SHIPPED", { actor: JOANA, trackingCode }),
+    ),
+    confirmDelivery: vi.fn<OrderService["confirmDelivery"]>(async (order) =>
+      change(order, "DELIVERED", { actor: JOANA }),
+    ),
+    cancel: vi.fn<OrderService["cancel"]>(async (order, reason) =>
+      change(order, "CANCELLED", {
+        actor: BRUNO,
+        note: reason,
+        reason: "USER_REQUEST",
+      }),
     ),
   } satisfies OrderService;
 

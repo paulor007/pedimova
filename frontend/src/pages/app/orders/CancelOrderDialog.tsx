@@ -9,9 +9,8 @@ import {
   type OrderDetail,
   type OrderRecord,
 } from "../../../services/orderService";
-import { ServiceError } from "../../../services/serviceCall";
 import { useServices } from "../../../services/servicesContext";
-import { errorMessage } from "../records/errorMessage";
+import { useOrderChange } from "./useOrderChange";
 
 const MAX_REASON = CANCELLATION_RULES.reason.maxLength;
 
@@ -34,47 +33,31 @@ export function CancelOrderDialog({
   onOutdated,
 }: CancelOrderDialogProps) {
   const { orders } = useServices();
+  const { changing, failure, change, forget } = useOrderChange(onOutdated);
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
-  const [cancelling, setCancelling] = useState(false);
-  const cancellingRef = useRef(false);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
 
   function close() {
     setReason("");
     setMissing(false);
-    setFailure(null);
+    forget();
     onClose();
   }
 
   async function cancel() {
-    // One at a time: a second Enter waits for the first.
-    if (cancellingRef.current) {
-      return;
-    }
     if (reason.trim() === "") {
       setMissing(true);
       reasonRef.current?.focus();
       return;
     }
-    cancellingRef.current = true;
-    setCancelling(true);
-    setFailure(null);
-    try {
-      const detail = await orders.cancel(order, reason.trim());
+    const detail = await change(
+      () => orders.cancel(order, reason.trim()),
+      "Não foi possível cancelar o pedido agora.",
+    );
+    if (detail) {
       close();
       onCancelled(detail);
-    } catch (error) {
-      setFailure(
-        errorMessage(error, "Não foi possível cancelar o pedido agora."),
-      );
-      if (error instanceof ServiceError && error.kind === "OUTDATED") {
-        onOutdated();
-      }
-    } finally {
-      cancellingRef.current = false;
-      setCancelling(false);
     }
   }
 
@@ -101,7 +84,7 @@ export function CancelOrderDialog({
       confirmLabel="Cancelar pedido"
       confirmingLabel="Cancelando…"
       cancelLabel="Manter pedido"
-      confirming={cancelling}
+      confirming={changing}
       error={failure ?? undefined}
       onConfirm={() => void cancel()}
       onClose={close}

@@ -15,7 +15,8 @@ import br.com.pedimova.order.domain.model.PlatformArea;
  */
 public record OrderModel(UUID id, long number, Instant createdAt, Instant updatedAt, OrderCustomerModel customer,
 		List<OrderItemModel> items, int itemCount, long totalCents, PaymentMethod paymentMethod, OrderStatus status,
-		CancellationReason cancellationReason, List<OrderChangeModel> history, OrderRefundModel refund) {
+		CancellationReason cancellationReason, List<OrderChangeModel> history, String trackingCode,
+		OrderRefundModel refund) {
 
 	/** A product, as it was when the order was created (RN03). */
 	public record OrderItemModel(UUID productId, String sku, String productName, int quantity, long unitPriceCents) {
