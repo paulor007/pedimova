@@ -28,8 +28,10 @@ type DataTableProps<T> = {
   columns: readonly Column<T>[];
   rows: readonly T[];
   getRowKey: (row: T) => string;
-  /** Address of the row's detail; the first cell becomes its link */
+  /** Address of the row's detail */
   getRowHref: (row: T) => string;
+  /** The column whose cell is the link to the detail; the first, if not said */
+  linkColumnId?: string;
   /** Kept in the history entry of the detail, such as the way back here */
   rowState?: unknown;
   /** Keeps the scroll when the address changes inside the same page */
@@ -43,19 +45,22 @@ const ALIGN_CLASSES = {
   end: "text-right tabular-nums",
 } as const;
 
-/** A click anywhere on the row opens it, through the link in its first cell. */
+/** A click anywhere on the row opens it, through the link to its detail. */
 function openRow(event: MouseEvent<HTMLTableRowElement>) {
   const clicked = event.target;
 
-  // The link handles its own clicks, and selecting text must not open the row.
+  // Links and buttons handle their own clicks, and selecting text must not
+  // open the row.
   if (
-    (clicked instanceof Element && clicked.closest("a")) ||
+    (clicked instanceof Element && clicked.closest("a, button")) ||
     window.getSelection()?.toString()
   ) {
     return;
   }
 
-  event.currentTarget.querySelector("a")?.click();
+  event.currentTarget
+    .querySelector<HTMLAnchorElement>("a[data-row-link]")
+    ?.click();
 }
 
 /**
@@ -68,6 +73,7 @@ export function DataTable<T>({
   rows,
   getRowKey,
   getRowHref,
+  linkColumnId = columns[0]?.id,
   rowState,
   preventScrollReset,
   sort,
@@ -142,7 +148,7 @@ export function DataTable<T>({
               onClick={openRow}
               className="cursor-pointer transition-colors hover:bg-surface-raised/50"
             >
-              {columns.map((column, index) => (
+              {columns.map((column) => (
                 <td
                   key={column.id}
                   className={cn(
@@ -150,8 +156,9 @@ export function DataTable<T>({
                     ALIGN_CLASSES[column.align ?? "start"],
                   )}
                 >
-                  {index === 0 ? (
+                  {column.id === linkColumnId ? (
                     <Link
+                      data-row-link=""
                       to={getRowHref(row)}
                       state={rowState}
                       preventScrollReset={preventScrollReset}

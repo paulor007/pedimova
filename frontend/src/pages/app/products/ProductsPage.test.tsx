@@ -7,6 +7,7 @@ import type { UserProfile } from "../../../domain/userProfile";
 import { normalizeText } from "../../../lib/text";
 import { paginate } from "../../../lib/pagination";
 import { sortRows } from "../../../lib/sort";
+import type { InventoryService } from "../../../services/inventoryService";
 import type {
   ProductQuery,
   ProductService,
@@ -29,7 +30,6 @@ function product(
     name,
     category,
     priceCents,
-    available: null,
     active,
   };
 }
@@ -84,14 +84,49 @@ function productsOver(rows: readonly ProductSummary[]) {
   return { service, queries, list };
 }
 
+/** The stock of these products: 7 units available of each one it knows. */
+function stockOf(rows: readonly ProductSummary[]) {
+  const balances = vi.fn<InventoryService["balances"]>(async (query) =>
+    paginate(
+      rows
+        .filter((row) => query.productIds?.includes(row.id))
+        .map((row) => ({
+          productId: row.id,
+          sku: row.sku,
+          name: row.name,
+          active: row.active,
+          physical: 9,
+          reserved: 2,
+          available: 7,
+          minimum: 3,
+          alert: "NORMAL" as const,
+        })),
+      1,
+      20,
+    ),
+  );
+  const unused = () => Promise.reject(new Error("not in this test"));
+  const service: InventoryService = {
+    balances,
+    balance: unused,
+    movements: unused,
+    adjust: unused,
+  };
+  return { service, balances };
+}
+
 async function showProducts(
   products: ProductService,
-  { path = "/app/produtos", profile = "ADMIN" as UserProfile } = {},
+  {
+    path = "/app/produtos",
+    profile = "ADMIN" as UserProfile,
+    inventory = stockOf(CATALOG).service,
+  } = {},
 ) {
   return renderScreen({
     path,
     profile,
-    services: { products },
+    services: { products, inventory },
     routes: [
       { path: "produtos", Component: ProductsPage },
       { path: "produtos/novo", element: <h1>Novo produto</h1> },
@@ -115,39 +150,65 @@ describe("the product list (T09)", () => {
     const rows = table().getByRole("row");
     await expect
       .element(rows.nth(1))
-      .toHaveTextContent("SKU-001Garrafa térmica 1 LCozinhaR$ 89,90Ativo");
+      .toHaveTextContent("SKU-001Garrafa térmica 1 LCozinhaR$ 89,907Ativo");
     await expect
       .element(rows.nth(3))
-      .toHaveTextContent("SKU-003Detergente neutro 5 LLimpezaR$ 38,70Inativo");
+      .toHaveTextContent("SKU-003Detergente neutro 5 LLimpezaR$ 38,707Inativo");
     await expect
       .element(page.getByText("Mostrando 1–4 de 4 produtos"))
       .toBeVisible();
   });
 
-  // The API of products has no stock (E3): no column shows a number that
-  // nobody counted.
-  it("leaves out the available stock when the service does not know it", async () => {
-    await showProducts(productsOver(CATALOG).service);
+  it("asks the stock what is available of the products it shows", async () => {
+    const { service, balances } = stockOf(CATALOG.slice(1));
+    await showProducts(productsOver(CATALOG).service, { inventory: service });
 
-    await expect.element(table()).toBeVisible();
-    expect(
-      table()
-        .getByRole("columnheader")
-        .elements()
-        .map((th) => th.textContent),
-    ).toEqual(["SKU", "Nome", "Categoria", "Preço", "Situação"]);
+    const rows = table().getByRole("row");
+    await expect.element(rows.nth(2)).toMatchTextContent(/25,907Ativo/);
+    // The stock has not heard of the first one yet: no number is made up.
+    await expect.element(rows.nth(1)).toMatchTextContent(/89,90—Ativo/);
+    expect(balances.mock.calls.map(([query]) => query)).toEqual([
+      { productIds: CATALOG.map((row) => row.id) },
+    ]);
   });
 
-  it("shows the available stock when the service knows it", async () => {
-    const rows = CATALOG.map((row, index) => ({
-      ...row,
-      available: index * 3,
-    }));
-    await showProducts(productsOver(rows).service);
+  // The products do not depend on the stock: only its column says so.
+  it("works without the stock, saying it is not available now", async () => {
+    const { service } = stockOf(CATALOG);
+    await showProducts(productsOver(CATALOG).service, {
+      inventory: {
+        ...service,
+        balances: () =>
+          Promise.reject(
+            new ServiceError(
+              "UNAVAILABLE",
+              "Não foi possível carregar o estoque agora.",
+            ),
+          ),
+      },
+    });
 
     await expect
-      .element(table().getByRole("columnheader", { name: "Disponível" }))
-      .toBeVisible();
+      .element(table().getByRole("row").nth(1))
+      .toMatchTextContent(/89,90indisponível agoraAtivo/);
+    expect(page.getByRole("alert").elements()).toEqual([]);
+  });
+
+  it("does not wait for the stock to show the products", async () => {
+    const answer =
+      deferred<Awaited<ReturnType<InventoryService["balances"]>>>();
+    const { service } = stockOf(CATALOG);
+    await showProducts(productsOver(CATALOG).service, {
+      inventory: { ...service, balances: () => answer.promise },
+    });
+
+    await expect
+      .element(table().getByRole("row").nth(1))
+      .toMatchTextContent(/Garrafa térmica 1 LCozinhaR\$ 89,90Ativo/);
+    answer.resolve(paginate([], 1, 20));
+    await expect
+      .element(table().getByRole("row").nth(1))
+      .toMatchTextContent(/89,90—Ativo/);
   });
 
   it("shows placeholders while the API answers, and says it is loading", async () => {

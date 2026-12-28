@@ -1086,3 +1086,46 @@ describe("a product for who only views products", () => {
     },
   );
 });
+
+describe("the way from a product to its stock", () => {
+  const entry = () =>
+    page.getByRole("link", { name: "Registrar entrada de estoque" });
+
+  it.each<UserProfile>(["ADMIN", "STOCK_CLERK"])(
+    "opens the adjustment of this product to %s",
+    async (profile) => {
+      await openProduct(
+        productsApi().service,
+        `/app/produtos/${BOTTLE_ID}`,
+        profile,
+      );
+
+      await expect
+        .element(entry())
+        .toHaveAttribute("href", `/app/estoque?ajustar=${BOTTLE_ID}`);
+    },
+  );
+
+  it.each<UserProfile>(["ATTENDANT", "FINANCE"])(
+    "is not offered to %s, who does not adjust it",
+    async (profile) => {
+      await openProduct(
+        productsApi().service,
+        `/app/produtos/${BOTTLE_ID}`,
+        profile,
+      );
+
+      await expect
+        .element(page.getByRole("heading", { name: "Garrafa térmica 1 L" }))
+        .toBeVisible();
+      expect(entry().elements()).toEqual([]);
+    },
+  );
+
+  it("is not offered before the product is saved", async () => {
+    await openProduct(productsApi().service, "/app/produtos/novo");
+
+    await expect.element(save()).toBeVisible();
+    expect(entry().elements()).toEqual([]);
+  });
+});

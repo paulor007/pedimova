@@ -1,4 +1,10 @@
-import { CircleAlert, RotateCw, Save, SearchX } from "lucide-react";
+import {
+  CircleAlert,
+  PackagePlus,
+  RotateCw,
+  Save,
+  SearchX,
+} from "lucide-react";
 import type { FocusEvent, ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 
@@ -29,6 +35,7 @@ import { formatCents } from "../../../lib/money";
 import { PRODUCT_FIELD_RULES } from "../../../services/productService";
 import { useServices } from "../../../services/servicesContext";
 import { useSession } from "../../../auth/useSession";
+import { adjustmentPath } from "../inventory/inventoryPaths";
 import { BackToList } from "../records/BackToList";
 import { errorMessage } from "../records/errorMessage";
 import { useListReturn } from "../records/listReturn";
@@ -287,6 +294,7 @@ function ProductEditor({ product, onOutdated, situation }: ProductEditorProps) {
         module="products"
         title={editor.base ? editor.base.name : "Novo produto"}
         badge={editor.base && <SituationBadge active={editor.base.active} />}
+        action={editor.base && <StockEntryLink id={editor.base.id} />}
       >
         <p className="text-sm text-fg-muted">
           {editor.base ? (
@@ -471,6 +479,20 @@ function ProductEditor({ product, onOutdated, situation }: ProductEditorProps) {
   );
 }
 
+/** To the window of T11 that adjusts the stock, with this product chosen. */
+function StockEntryLink({ id }: { id: ProductId }) {
+  const session = useSession();
+
+  return (
+    can(session.profile, "inventory:adjust") && (
+      <ButtonLink variant="secondary" to={adjustmentPath(id)}>
+        <PackagePlus aria-hidden="true" className="size-4" />
+        Registrar entrada de estoque
+      </ButtonLink>
+    )
+  );
+}
+
 /** T10 for who only views products: the fields, without the actions. */
 function ProductDetails({ product }: { product: Product }) {
   const rows: [string, ReactNode][] = [
@@ -487,7 +509,11 @@ function ProductDetails({ product }: { product: Product }) {
   ];
   return (
     <>
-      <ScreenHeader module="products" title={product.name} />
+      <ScreenHeader
+        module="products"
+        title={product.name}
+        action={<StockEntryLink id={product.id} />}
+      />
       <Card highlighted>
         <dl className="grid gap-4 sm:grid-cols-[12rem_1fr]">
           {rows.map(([label, value]) => (

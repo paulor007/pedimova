@@ -14,6 +14,8 @@ type CardListProps<T> = {
   preventScrollReset?: boolean;
   /** The 3 or 4 main fields of one row */
   renderCard: (row: T) => ReactNode;
+  /** What else can be done with the row, below its card and out of its link */
+  renderActions?: (row: T) => ReactNode;
 };
 
 /** Lists on narrow screens: one card per row, each opening its detail. */
@@ -25,19 +27,28 @@ export function CardList<T>({
   rowState,
   preventScrollReset,
   renderCard,
+  renderActions,
 }: CardListProps<T>) {
   return (
     <ul aria-label={label} className="grid gap-3 sm:grid-cols-2">
       {rows.map((row) => (
-        <li key={getRowKey(row)}>
+        <li
+          key={getRowKey(row)}
+          className="flex flex-col rounded-card border border-line bg-surface"
+        >
           <Link
             to={getRowHref(row)}
             state={rowState}
             preventScrollReset={preventScrollReset}
-            className="block rounded-card border border-line bg-surface p-4 transition-colors hover:bg-surface-raised/50"
+            className="block flex-1 rounded-card p-4 transition-colors hover:bg-surface-raised/50"
           >
             {renderCard(row)}
           </Link>
+          {renderActions && (
+            <div className="flex flex-wrap gap-2 px-4 pb-4">
+              {renderActions(row)}
+            </div>
+          )}
         </li>
       ))}
     </ul>

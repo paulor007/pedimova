@@ -5,7 +5,7 @@ import {
   RotateCw,
   SearchX,
 } from "lucide-react";
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { ScreenHeader } from "../../../components/app/ScreenHeader";
 import { Button } from "../../../components/ui/Button";
@@ -19,6 +19,7 @@ import {
 } from "../../../components/ui/DataTable";
 import { Pagination } from "../../../components/ui/Pagination";
 import { SelectField } from "../../../components/ui/SelectField";
+import { Skeleton } from "../../../components/ui/Skeleton";
 import { StateMessage } from "../../../components/ui/StateMessage";
 import { TextField } from "../../../components/ui/TextField";
 import { can } from "../../../domain/permissions";
@@ -119,12 +120,12 @@ const SORT_OPTIONS = [
   { value: "price-desc", label: "Maior preço primeiro" },
 ];
 
-function columnsFor(
-  rows: readonly ProductSummary[],
+/** What is available of a product, read from the stock apart from the list. */
+type AvailableOf = (product: ProductSummary) => ReactNode;
+
+function columnsWith(
+  available: AvailableOf,
 ): readonly Column<ProductSummary>[] {
-  // The stock is not known to the API of products (E3): without it, the
-  // column stays out instead of showing a number nobody counted.
-  const knowsStock = rows.some((row) => row.available !== null);
   return [
     {
       id: "sku",
@@ -150,16 +151,12 @@ function columnsFor(
       cell: (row) => formatCents(row.priceCents),
       sortValue: (row) => row.priceCents,
     },
-    ...(knowsStock
-      ? [
-          {
-            id: "available",
-            header: "Disponível",
-            align: "end",
-            cell: (row) => row.available,
-          } satisfies Column<ProductSummary>,
-        ]
-      : []),
+    {
+      id: "available",
+      header: "Disponível",
+      align: "end",
+      cell: available,
+    },
     {
       id: "situation",
       header: "Situação",
@@ -168,7 +165,13 @@ function columnsFor(
   ];
 }
 
-function ProductCard({ product }: { product: ProductSummary }) {
+function ProductCard({
+  product,
+  available,
+}: {
+  product: ProductSummary;
+  available: ReactNode;
+}) {
   return (
     <div className="grid gap-2">
       <div className="flex items-center justify-between gap-3">
@@ -184,13 +187,16 @@ function ProductCard({ product }: { product: ProductSummary }) {
           {formatCents(product.priceCents)}
         </span>
       </div>
+      <div className="flex items-center gap-2 text-sm text-fg-muted">
+        Disponível: <span className="text-fg tabular-nums">{available}</span>
+      </div>
     </div>
   );
 }
 
 /** T09: the products, with search, filters, order and pages of 20. */
 export function ProductsPage() {
-  const { products } = useServices();
+  const { products, inventory } = useServices();
   const session = useSession();
   const canManage = can(session.profile, "products:manage");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -218,6 +224,27 @@ export function ProductsPage() {
     filters.category !== "" ||
     filters.situation !== "";
   const page = list.data;
+
+  // The stock is another service: the list does not wait for it, and works
+  // without it, with only this column saying so.
+  const ids = page?.items.map((product) => product.id) ?? [];
+  const stock = useLoad(`stock ${ids.join()}`, async (signal) =>
+    ids.length === 0
+      ? []
+      : (await inventory.balances({ productIds: ids }, { signal })).items,
+  );
+
+  function availableOf(product: ProductSummary): ReactNode {
+    if (stock.status === "loading") {
+      return <Skeleton className="ml-auto inline-block h-4 w-8" />;
+    }
+    if (stock.status === "error") {
+      return <span className="text-fg-muted">indisponível agora</span>;
+    }
+    // A product saved a moment ago may not have reached the stock yet.
+    const balance = stock.data.find((row) => row.productId === product.id);
+    return balance?.available ?? "—";
+  }
 
   function clearFilters() {
     searchBox.replace("");
@@ -394,7 +421,7 @@ export function ProductsPage() {
               <div className="hidden lg:block">
                 <DataTable
                   caption="Produtos"
-                  columns={columnsFor(page.items)}
+                  columns={columnsWith(availableOf)}
                   rows={page.items}
                   getRowKey={(product) => product.id}
                   getRowHref={productHref}
@@ -413,7 +440,12 @@ export function ProductsPage() {
                   getRowKey={(product) => product.id}
                   getRowHref={productHref}
                   rowState={listState}
-                  renderCard={(product) => <ProductCard product={product} />}
+                  renderCard={(product) => (
+                    <ProductCard
+                      product={product}
+                      available={availableOf(product)}
+                    />
+                  )}
                 />
               </div>
             </>

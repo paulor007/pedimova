@@ -10,6 +10,7 @@ import type { ProductId } from "./domain/ids";
 import type { UserProfile } from "./domain/userProfile";
 import { servicesWith } from "./pages/app/records/screenHarness";
 import type { CustomerService } from "./services/customerService";
+import type { InventoryService } from "./services/inventoryService";
 import type { ProductService } from "./services/productService";
 import { ServicesContext } from "./services/servicesContext";
 import { routes } from "./routes";
@@ -75,6 +76,25 @@ function someCustomers(): CustomerService {
   };
 }
 
+/** A stock that answers empty lists. */
+function someStock(): InventoryService {
+  const never = () => Promise.reject(new Error("not in this test"));
+  const empty = async () => ({
+    items: [],
+    page: 1,
+    pageCount: 1,
+    first: 0,
+    last: 0,
+    total: 0,
+  });
+  return {
+    balances: vi.fn(empty),
+    balance: vi.fn(async () => null),
+    movements: vi.fn(empty),
+    adjust: never,
+  };
+}
+
 /** The routes of the application, opened at the address, in a session. */
 async function openApp(path: string, profile: UserProfile) {
   configureAuth(fakeAuthClient({ session: allowed(profile) }));
@@ -84,6 +104,7 @@ async function openApp(path: string, profile: UserProfile) {
       value={servicesWith({
         products: someProducts(),
         customers: someCustomers(),
+        inventory: someStock(),
       })}
     >
       <ToastProvider>
@@ -197,6 +218,32 @@ describe("the routes of customers", () => {
       .toBeVisible();
     await expect
       .element(page.getByText("Não encontramos este cliente"))
+      .toBeVisible();
+  });
+});
+
+describe("the route of the stock", () => {
+  it.each<UserProfile>(["ADMIN", "ATTENDANT", "STOCK_CLERK"])(
+    "opens to %s",
+    async (profile) => {
+      await openApp("/app/estoque", profile);
+
+      await expect
+        .element(page.getByRole("heading", { level: 1, name: "Estoque" }))
+        .toBeVisible();
+      await expect
+        .element(
+          page.getByText("Nenhum produto no estoque ainda", { exact: true }),
+        )
+        .toBeVisible();
+    },
+  );
+
+  it("refuses FINANCE", async () => {
+    await openApp("/app/estoque", "FINANCE");
+
+    await expect
+      .element(page.getByText("Seu perfil não tem acesso a esta área"))
       .toBeVisible();
   });
 });

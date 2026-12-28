@@ -25,6 +25,7 @@ import {
   NewCustomerPage,
 } from "./pages/app/customers/CustomerPage";
 import { CustomersPage } from "./pages/app/customers/CustomersPage";
+import { InventoryPage } from "./pages/app/inventory/InventoryPage";
 import { NewProductPage, ProductPage } from "./pages/app/products/ProductPage";
 import { ProductsPage } from "./pages/app/products/ProductsPage";
 import { UpcomingModulePage } from "./pages/app/UpcomingModulePage";
@@ -165,7 +166,7 @@ export const routes: RouteObject[] = [
           },
           {
             path: "estoque",
-            Component: UpcomingModulePage,
+            Component: InventoryPage,
             ...moduleScreen("inventory"),
           },
           {
