@@ -726,8 +726,10 @@ async function openedOrder(page: Page): Promise<number> {
 
 const confirmOrder = (page: Page) =>
   page.getByRole("button", { name: "Confirmar pedido" }).click();
+// Inside the main part: the lists of the menu have their names from another
+// element, and the Firefox of Playwright crashes on reading a list after that.
 const history = (page: Page) =>
-  page.getByRole("list", { name: "Linha do tempo" });
+  page.getByRole("main").getByRole("list", { name: "Linha do tempo" });
 
 for (const name of CHOSEN) {
   describe(`As telas de pedidos, no ${name}`, () => {
