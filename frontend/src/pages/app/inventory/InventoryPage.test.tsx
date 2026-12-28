@@ -122,6 +122,7 @@ async function openStock(
     routes: [
       { path: "estoque", Component: InventoryPage },
       { path: "produtos/:id", element: <h1>Um produto</h1> },
+      { path: "pedidos/:numero", element: <h1>Um pedido</h1> },
     ],
   });
 }
@@ -519,6 +520,40 @@ describe("the movements (RF10)", () => {
       .element(page.getByRole("link", { name: "Movimentações" }))
       .toHaveAttribute("aria-current", "page");
   });
+
+  it.each([1440, 375])(
+    "lead to the order that made them, at %i px",
+    async (width) => {
+      await page.viewport(width, 812);
+      const inventory = await withMovements();
+      const [adjustment] = (await inventory.movements({})).items;
+      inventory.movements.mockResolvedValue(
+        paginate(
+          [
+            {
+              ...adjustment,
+              kind: "RESERVATION",
+              adjustment: null,
+              reason: null,
+              quantity: 3,
+              origin: { kind: "ORDER", number: 1042 },
+            },
+          ],
+          1,
+          20,
+        ),
+      );
+      const { router } = await openStock(inventory, {
+        path: "/app/estoque?aba=movimentacoes",
+      });
+
+      await userEvent.click(page.getByRole("link", { name: "Pedido 1042" }));
+
+      await expect
+        .poll(() => router.state.location.pathname)
+        .toBe("/app/pedidos/1042");
+    },
+  );
 
   it("are those of one product from its row, and all again", async () => {
     const inventory = await withMovements();

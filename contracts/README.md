@@ -6,7 +6,7 @@ Cada arquivo é a descrição OpenAPI de um serviço, como o código Java a gera
 | --------------------------------- | -------------------- | ---------------------------------------- |
 | `masterdata-service.openapi.json` | Serviço de cadastros | `frontend/src/services/masterdataApi.ts` |
 | `inventory-service.openapi.json`  | Serviço de estoque   | `frontend/src/services/inventoryApi.ts`  |
-| `order-service.openapi.json`      | Serviço de pedidos   | Ainda não: as telas de pedidos são demo  |
+| `order-service.openapi.json`      | Serviço de pedidos   | `frontend/src/services/orderApi.ts`      |
 
 As rotas com que um serviço chama outro (`/internal`, no de cadastros) não estão aqui: o gateway não as abre, e nenhuma tela as usa. Elas estão nos registros [0020](../docs/adr/0020-servico-de-estoque.md) e [0022](../docs/adr/0022-servico-de-pedidos.md).
 

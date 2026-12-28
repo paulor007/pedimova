@@ -12,7 +12,6 @@ import { MaskedTextField } from "../../../components/ui/MaskedTextField";
 import { SelectField } from "../../../components/ui/SelectField";
 import { Skeleton } from "../../../components/ui/Skeleton";
 import { StateMessage } from "../../../components/ui/StateMessage";
-import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { TextField } from "../../../components/ui/TextField";
 import { TextLink } from "../../../components/ui/TextLink";
 import { useToast } from "../../../components/ui/toast/useToast";
@@ -23,8 +22,8 @@ import {
   type CustomerKind,
 } from "../../../domain/customer";
 import { parseId, type CustomerId } from "../../../domain/ids";
-import { ORDER_STATUS } from "../../../domain/orderStatus";
 import { can } from "../../../domain/permissions";
+import { formatCount } from "../../../lib/count";
 import { formatDateTime } from "../../../lib/dates";
 import { maskDocument, normalizeDocument } from "../../../lib/documents";
 import { maskCep, maskPhone } from "../../../lib/masks";
@@ -32,10 +31,11 @@ import { formatCents } from "../../../lib/money";
 import {
   ADDRESS_FIELD_RULES,
   CUSTOMER_FIELD_RULES,
-  type CustomerDetail,
 } from "../../../services/customerService";
 import { useServices } from "../../../services/servicesContext";
 import { useSession } from "../../../auth/useSession";
+import { OrderStatusBadge } from "../orders/OrderStatusBadge";
+import { customerOrdersPath, orderPath } from "../orders/orderPaths";
 import { BackToList } from "../records/BackToList";
 import { errorMessage } from "../records/errorMessage";
 import { useListReturn } from "../records/listReturn";
@@ -231,7 +231,7 @@ export function CustomerPage() {
       ) : (
         <CustomerDetails customer={customer} />
       )}
-      <OrderHistory detail={detail} />
+      <OrderHistory customerId={customer.id} />
     </div>
   );
 }
@@ -625,39 +625,55 @@ function CustomerDetails({ customer }: { customer: Customer }) {
   );
 }
 
-/**
- * The orders of the customer, newest first, with what was bought. They
- * come with the order service (E4): until then the service answers null,
- * and the section stays out instead of showing an empty history.
- */
-function OrderHistory({ detail }: { detail: CustomerDetail }) {
-  if (detail.orders === null) {
-    return null;
-  }
+/** How many orders the page shows; the list of orders has them all. */
+const LATEST_ORDERS = 5;
+
+/** The last orders of the customer, newest first (RF05). */
+function OrderHistory({ customerId }: { customerId: CustomerId }) {
+  const { orders } = useServices();
+  const loaded = useLoad(`orders of ${customerId}`, (signal) =>
+    orders.list({ customerId }, { signal }),
+  );
+  const page = loaded.data;
+
   return (
-    <Card className="grid gap-4">
+    <Card className="grid gap-4" aria-busy={loaded.status === "loading"}>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="text-lg font-semibold">Histórico de pedidos</h2>
-        {detail.totalBoughtCents !== null && (
-          <p className="text-sm text-fg-muted">
-            Total comprado:{" "}
-            <span className="font-semibold text-fg tabular-nums">
-              {formatCents(detail.totalBoughtCents)}
-            </span>
-          </p>
+        {page && page.total > 0 && (
+          <TextLink to={customerOrdersPath(customerId)} className="text-sm">
+            {page.total > LATEST_ORDERS
+              ? `Ver os ${formatCount(page.total, "pedido", "pedidos")}`
+              : "Ver na lista de pedidos"}
+          </TextLink>
         )}
       </div>
-      {detail.orders.length === 0 ? (
+      {loaded.status === "loading" && <Skeleton className="h-24 w-full" />}
+      {loaded.status === "error" && (
+        <Alert
+          tone="danger"
+          role="alert"
+          action={
+            <Button variant="secondary" onClick={loaded.reload}>
+              Tentar de novo
+            </Button>
+          }
+        >
+          {errorMessage(loaded.error)}
+        </Alert>
+      )}
+      {page && page.total === 0 && (
         <p className="text-sm text-fg-muted">Nenhum pedido ainda.</p>
-      ) : (
+      )}
+      {page && page.total > 0 && (
         <ul className="divide-y divide-line" aria-label="Pedidos do cliente">
-          {detail.orders.map((order) => (
+          {page.items.slice(0, LATEST_ORDERS).map((order) => (
             <li
               key={order.id}
               className="flex flex-wrap items-center justify-between gap-3 py-3"
             >
               <Link
-                to={`/app/pedidos/${order.id}`}
+                to={orderPath(order.number)}
                 className="rounded-control font-medium text-fg hover:text-accent"
               >
                 Pedido {order.number}
@@ -665,9 +681,7 @@ function OrderHistory({ detail }: { detail: CustomerDetail }) {
               <span className="text-sm text-fg-muted">
                 {formatDateTime(order.createdAt)}
               </span>
-              <StatusBadge tone={ORDER_STATUS[order.status].tone}>
-                {ORDER_STATUS[order.status].label}
-              </StatusBadge>
+              <OrderStatusBadge status={order.status} />
               <span className="tabular-nums">
                 {formatCents(order.totalCents)}
               </span>

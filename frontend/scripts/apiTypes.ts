@@ -22,6 +22,8 @@ export interface JsonSchema {
   readonly pattern?: string;
   readonly maxLength?: number;
   readonly minLength?: number;
+  readonly maxItems?: number;
+  readonly minItems?: number;
   readonly minimum?: number;
   readonly maximum?: number;
   readonly default?: unknown;
@@ -56,7 +58,7 @@ export interface OpenApiDescription {
 /** A service whose API the screens call. */
 export interface ApiService {
   /** Its name, which the generated names start with, as in MasterdataPaths */
-  readonly name: "masterdata" | "inventory";
+  readonly name: "masterdata" | "inventory" | "order";
   /** The contract in the repository and the file generated from it. */
   readonly contract: URL;
   readonly output: URL;
@@ -65,6 +67,7 @@ export interface ApiService {
 export const API_SERVICES = [
   apiService("masterdata"),
   apiService("inventory"),
+  apiService("order"),
 ] as const;
 
 function apiService(name: ApiService["name"]): ApiService {
@@ -249,6 +252,8 @@ function inputRules(
         const rule: Record<string, unknown> = { required: required.has(field) };
         if (value.minLength) rule.minLength = value.minLength;
         if (value.maxLength !== undefined) rule.maxLength = value.maxLength;
+        if (value.minItems) rule.minItems = value.minItems;
+        if (value.maxItems !== undefined) rule.maxItems = value.maxItems;
         if (value.minimum !== undefined) rule.minimum = value.minimum;
         if (value.maximum !== undefined) rule.maximum = value.maximum;
         if (value.pattern !== undefined) rule.pattern = value.pattern;

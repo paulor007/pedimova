@@ -12,6 +12,7 @@ import { demoProductService } from "./demoProductService";
 import { apiBaseUrl, httpClient } from "./httpClient";
 import { httpCustomerService } from "./httpCustomerService";
 import { httpInventoryService } from "./httpInventoryService";
+import { httpOrderService } from "./httpOrderService";
 import { httpProductService } from "./httpProductService";
 import type { InventoryService } from "./inventoryService";
 import type { OrderService } from "./orderService";
@@ -51,10 +52,10 @@ export type SessionAccess = Readonly<{
 
 /**
  * The services of this browser, and the only place that knows where each
- * area comes from (ADR 0002). Products, customers and the stock come from
- * the API, whose gateway passes each call on to its service with the token
- * of the session; the areas whose service is still to come keep the
- * demonstration, which only reads.
+ * area comes from (ADR 0002). Orders, products, customers and the stock
+ * come from the API, whose gateway passes each call on to its service with
+ * the token of the session; the payments, whose service is still to come,
+ * keep the demonstration, which only reads.
  */
 export function browserServices(
   session: SessionAccess,
@@ -67,5 +68,6 @@ export function browserServices(
     customers: httpCustomerService(api),
     products: httpProductService(api),
     inventory: httpInventoryService(api),
+    orders: httpOrderService(api),
   };
 }

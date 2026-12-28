@@ -221,11 +221,15 @@ describe("the detail of an order (RF14)", () => {
 
     expect(detail?.order).toMatchObject({
       status: "CANCELLED",
-      cancellation: {
-        reason: "USER_REQUEST",
-        note: "Cliente desistiu da compra",
-      },
+      cancellationReason: "USER_REQUEST",
+      itemCount: detail?.order.items.reduce((n, item) => n + item.quantity, 0),
     });
+    expect(
+      detail?.order.timeline.find(
+        (entry) =>
+          entry.kind === "STATUS_CHANGED" && entry.status === "CANCELLED",
+      ),
+    ).toMatchObject({ note: "Cliente desistiu da compra" });
     expect(detail?.payment).toMatchObject({
       status: "REFUNDED",
       amountCents: 65800,

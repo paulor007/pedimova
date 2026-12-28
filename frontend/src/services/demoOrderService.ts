@@ -3,7 +3,7 @@ import { orderTotalCents } from "../domain/orderRules";
 import type { PlatformData } from "../domain/platformData";
 import type { Page } from "../lib/pagination";
 import type { PlatformStore } from "../storage/platformStore";
-import { serve, type DemoBackend } from "./demoBackend";
+import { refuseWrite, serve, type DemoBackend } from "./demoBackend";
 import {
   inPeriod,
   oneOf,
@@ -15,6 +15,7 @@ import {
 import type {
   OrderDetail,
   OrderQuery,
+  OrderRecord,
   OrderService,
   OrderSortColumn,
   OrderSummary,
@@ -33,8 +34,8 @@ function matches(order: Order, query: OrderQuery): boolean {
   );
 }
 
-/** A line of the order list; the customer detail lists orders the same way. */
-export function orderSummary(order: Order): OrderSummary {
+/** A line of the order list. */
+function orderSummary(order: Order): OrderSummary {
   return {
     id: order.id,
     number: order.number,
@@ -66,13 +67,25 @@ function listOrders(data: PlatformData, query: OrderQuery): Page<OrderSummary> {
   });
 }
 
+function orderRecord(order: Order): OrderRecord {
+  return {
+    ...orderSummary(order),
+    items: order.items,
+    timeline: order.timeline,
+    cancellationReason:
+      order.status === "CANCELLED" ? order.cancellation.reason : null,
+    updatedAt: order.updatedAt,
+    version: order.version,
+  };
+}
+
 function orderDetail(data: PlatformData, number: number): OrderDetail | null {
   const order = data.orders.find((o) => o.number === number);
   if (order === undefined) {
     return null;
   }
   return {
-    order,
+    order: orderRecord(order),
     payment: data.payments.find((p) => p.orderId === order.id) ?? null,
     notifications: data.notifications.filter((n) => n.orderId === order.id),
   };
@@ -100,5 +113,9 @@ export function demoOrderService(
         { area: "ORDERS", failure: DETAIL_FAILURE, signal },
         async () => orderDetail(await store.read(), number),
       ),
+    create: (_draft, { signal } = {}) =>
+      refuseWrite(backend, { area: "ORDERS", signal }),
+    cancel: (_order, _reason, { signal } = {}) =>
+      refuseWrite(backend, { area: "ORDERS", signal }),
   };
 }

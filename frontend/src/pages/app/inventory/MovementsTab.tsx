@@ -7,6 +7,7 @@ import { CardList } from "../../../components/ui/CardList";
 import { DataTable, type Column } from "../../../components/ui/DataTable";
 import { Pagination } from "../../../components/ui/Pagination";
 import { StateMessage } from "../../../components/ui/StateMessage";
+import { TextLink } from "../../../components/ui/TextLink";
 import { parseId, type ProductId } from "../../../domain/ids";
 import {
   STOCK_ADJUSTMENT_TYPE,
@@ -18,6 +19,7 @@ import { readChoice, readPage } from "../../../lib/searchParams";
 import type { SortDirection } from "../../../lib/sort";
 import type { MovementRow } from "../../../services/inventoryService";
 import { useServices } from "../../../services/servicesContext";
+import { orderPath } from "../orders/orderPaths";
 import { ListSkeleton } from "../records/ListSkeleton";
 import { errorMessage } from "../records/errorMessage";
 import { useListAddress } from "../records/useListAddress";
@@ -71,12 +73,6 @@ function signedQuantity(row: MovementRow): string {
   return `${leaves ? "−" : "+"}${row.quantity}`;
 }
 
-function originOf(row: MovementRow): string {
-  return row.origin.kind === "ORDER"
-    ? `Pedido ${row.origin.number}`
-    : row.origin.name;
-}
-
 const COLUMNS: readonly Column<MovementRow>[] = [
   {
     id: "at",
@@ -120,8 +116,22 @@ const COLUMNS: readonly Column<MovementRow>[] = [
     align: "end",
     cell: (row) => row.availableAfter,
   },
-  { id: "origin", header: "Origem", cell: originOf },
+  {
+    id: "origin",
+    header: "Origem",
+    cell: (row) =>
+      row.origin.kind === "ORDER" ? (
+        <OrderLink number={row.origin.number} />
+      ) : (
+        row.origin.name
+      ),
+  },
 ];
+
+/** To the order that reserved or released the units (T11). */
+function OrderLink({ number }: { number: number }) {
+  return <TextLink to={orderPath(number)}>Pedido {number}</TextLink>;
+}
 
 function MovementCard({ row }: { row: MovementRow }) {
   return (
@@ -141,7 +151,8 @@ function MovementCard({ row }: { row: MovementRow }) {
         )}
       </p>
       <p className="text-sm text-fg-muted wrap-anywhere">
-        {formatDateTime(row.at)} · {originOf(row)} · saldo depois:{" "}
+        {formatDateTime(row.at)}
+        {row.origin.kind === "USER" && ` · ${row.origin.name}`} · saldo depois:{" "}
         {row.availableAfter}
       </p>
     </div>
@@ -225,7 +236,8 @@ export function MovementsTab() {
               </ButtonLink>
             }
           >
-            Cada ajuste de estoque aparece aqui, com quem o fez e o motivo.
+            Cada ajuste aparece aqui, com quem o fez e o motivo, e também o que
+            os pedidos reservam e devolvem.
           </StateMessage>
         )}
 
@@ -250,6 +262,13 @@ export function MovementsTab() {
                 getRowKey={(row) => row.id}
                 getRowHref={productHref}
                 renderCard={(row) => <MovementCard row={row} />}
+                renderActions={(row) =>
+                  row.origin.kind === "ORDER" && (
+                    <span className="text-sm">
+                      <OrderLink number={row.origin.number} />
+                    </span>
+                  )
+                }
               />
             </div>
           </>

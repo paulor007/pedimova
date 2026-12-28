@@ -10,7 +10,15 @@ import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
  * with the question open or not (ADR 0016). Closing or reloading the tab is
  * out of its reach.
  */
-export function UnsavedChangesDialog({ dirty }: { dirty: boolean }) {
+export function UnsavedChangesDialog({
+  dirty,
+  title = "Sair sem salvar as alterações?",
+  description = "O que você mudou neste formulário ainda não foi salvo e será perdido.",
+}: {
+  dirty: boolean;
+  title?: string;
+  description?: string;
+}) {
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       dirty &&
@@ -31,8 +39,8 @@ export function UnsavedChangesDialog({ dirty }: { dirty: boolean }) {
   return (
     <ConfirmDialog
       open={blocker.state === "blocked" && dirty}
-      title="Sair sem salvar as alterações?"
-      description="O que você mudou neste formulário ainda não foi salvo e será perdido."
+      title={title}
+      description={description}
       confirmLabel="Sair sem salvar"
       cancelLabel="Continuar editando"
       onConfirm={() => blocker.proceed?.()}

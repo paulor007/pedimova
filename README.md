@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está concluída, na versão 0.2.0: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. A E3 — Estoque está concluída, na versão 0.3.0: um segundo serviço, com banco próprio, recebe os produtos por eventos, mostra os saldos, faz ajustes com motivo e guarda cada movimentação. As demais áreas ainda mostram dados ilustrativos.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está concluída, na versão 0.2.0: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. A E3 — Estoque está concluída, na versão 0.3.0: um segundo serviço, com banco próprio, recebe os produtos por eventos, mostra os saldos, faz ajustes com motivo e guarda cada movimentação. A E4 — Pedidos e reserva está concluída, na versão 0.4.0: um terceiro serviço cria os pedidos, o estoque separa todos os itens ou nenhum, por eventos, e a tela mostra o pedido mudar de situação sozinho. O Painel e os Pagamentos ainda são ilustrativos.
 
 ## O que é
 
@@ -59,7 +59,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E1 — Cadastros         | Cadastrar, editar, desativar e excluir produtos e clientes          | Concluída    |
 | E2 — Acesso e perfis   | Entrar com os quatro perfis e ver só o permitido                    | Concluída    |
 | E3 — Estoque           | Ajustar o estoque e ver as movimentações                            | Concluída    |
-| E4 — Pedidos e reserva | Criar pedidos que reservam estoque ou são cancelados por falta dele | Planejada    |
+| E4 — Pedidos e reserva | Criar pedidos que reservam estoque ou são cancelados por falta dele | Concluída    |
 | E5 — Pagamentos        | Pagar com PIX ou cartão; expirar, recusar, cancelar com estorno     | Planejada    |
 | E6 — Entrega e e-mails | Separar, enviar e entregar; o cliente recebe os e-mails             | Planejada    |
 | E7 — Painel            | Indicadores do dia e métricas técnicas                              | Planejada    |
@@ -69,7 +69,9 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 
 **Mudança de ordem:** a E2 começou antes do fim da E1. As duas estão completas. Da E2 fazem parte a E2.1 (Keycloak com os quatro perfis), a E2.2 (o token conferido também no gateway, no registro [0019](docs/adr/0019-token-conferido-no-gateway.md)), a E2.3 (permissões conferidas no serviço, com 401 e 403), a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado) e a E2.5 (a senha só pela página de entrada, o [roteiro de verificação](#roteiro-de-verificação-da-e2) e a versão 0.2.0). O motivo da mudança está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)). A R2 põe as ações secundárias de um cadastro num menu ao lado da situação. A R3 permite ao Administrador excluir de vez um cadastro que nunca foi usado (registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md)). A E1.8 põe o gateway na frente do serviço e a plataforma inteira num comando (registro [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md)), e a E1.9 fecha a entrega com o [roteiro de verificação](#roteiro-de-verificação-da-e1).
 
-Da E3 fazem parte a E3.1 (o serviço de estoque, com banco próprio, no registro [0020](docs/adr/0020-servico-de-estoque.md)), a E3.2 e a E3.3 (o RabbitMQ, os eventos gravados junto com cada mudança e o consumidor que aplica cada um uma vez, no registro [0021](docs/adr/0021-eventos-entre-os-servicos.md)), a E3.4 (saldos, ajustes e movimentações), a E3.5 (as telas de estoque) e a E3.6 (o [roteiro de verificação](#roteiro-de-verificação-da-e3) e a versão 0.3.0). Segue a E4.
+Da E3 fazem parte a E3.1 (o serviço de estoque, com banco próprio, no registro [0020](docs/adr/0020-servico-de-estoque.md)), a E3.2 e a E3.3 (o RabbitMQ, os eventos gravados junto com cada mudança e o consumidor que aplica cada um uma vez, no registro [0021](docs/adr/0021-eventos-entre-os-servicos.md)), a E3.4 (saldos, ajustes e movimentações), a E3.5 (as telas de estoque) e a E3.6 (o [roteiro de verificação](#roteiro-de-verificação-da-e3) e a versão 0.3.0).
+
+Da E4 fazem parte a E4.1 a E4.3 (o serviço de pedidos, a chamada ao serviço de cadastros com tempo limite, tentativas e circuito, e a criação que vale uma vez só, no registro [0022](docs/adr/0022-servico-de-pedidos.md)), a E4.4 e a E4.5 (a reserva por eventos, as situações, o histórico e o cancelamento, no registro [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md)), a E4.6 (o rastreamento com OpenTelemetry e Jaeger, no registro [0024](docs/adr/0024-rastreamento-com-opentelemetry-e-jaeger.md)), a E4.7 (as telas de pedidos) e a E4.8 (o [roteiro de verificação](#roteiro-de-verificação-da-e4) e a versão 0.4.0). Um pedido com o estoque reservado fica em **Aguardando pagamento** até a E5, que traz as cobranças.
 
 A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -210,11 +212,11 @@ O comportamento dos componentes é testado num navegador de verdade: janelas mod
 
 **Dados de demonstração e serviços**
 
-As telas pedem dados a contratos de serviço, um por área (pedidos, clientes, produtos, estoque e pagamentos), com busca, filtros, ordenação e páginas de 20 linhas. Produtos, clientes e estoque já vêm dos serviços em Java, com PostgreSQL. As demais áreas continuam numa demonstração que gera um cenário coerente e o guarda no navegador, restaurado todo dia às 3h.
+As telas pedem dados a contratos de serviço, um por área (pedidos, clientes, produtos, estoque e pagamentos), com busca, filtros, ordenação e páginas de 20 linhas. Produtos, clientes, estoque e pedidos já vêm dos serviços em Java, com PostgreSQL. Os pagamentos continuam numa demonstração que gera um cenário coerente e o guarda no navegador, restaurado todo dia às 3h.
 
 A cada entrega, a área ganha uma implementação que chama a API Java, e as telas passam a usá-la sem precisar mudar enquanto o contrato for preservado. As regras de negócio ficam no backend; a demonstração continua para os testes e para o uso sem o backend, só para leitura: ela recusa gravações com uma mensagem, sem simular que gravou.
 
-Os tipos que o frontend usa para falar com a API são gerados da descrição OpenAPI de cada serviço, guardada em [`contracts`](contracts/README.md), e a CI falha quando o código, a descrição e os tipos divergem. O que a API ainda não tem, como os pedidos de um cliente (E4), não aparece nas telas, em vez de aparecer com um número inventado.
+Os tipos que o frontend usa para falar com a API são gerados da descrição OpenAPI de cada serviço, guardada em [`contracts`](contracts/README.md), e a CI falha quando o código, a descrição e os tipos divergem. O que a API ainda não tem, como a cobrança de um pedido (E5), não aparece nas telas, em vez de aparecer com um número inventado.
 
 **Estoque**
 
@@ -223,6 +225,14 @@ A tela de estoque tem duas abas. **Saldos** mostra o físico, o reservado, o dis
 A janela de ajuste recebe o tipo (entrada, saída por perda ou correção de contagem), a quantidade e o motivo, que é obrigatório, e mostra o disponível que vai ficar. Ela se abre também a partir de um produto, em **Registrar entrada de estoque**. Se a resposta se perde no caminho, confirmar de novo não ajusta duas vezes.
 
 A lista de produtos mostra o disponível, lido à parte: com o estoque parado, a coluna diz "indisponível agora", e o resto da lista continua.
+
+**Pedidos**
+
+A lista tem busca pelo número, filtros por várias situações, por período e por cliente, e ordem por data ou por total. Tudo fica no endereço: o link leva à mesma lista.
+
+O novo pedido busca o cliente e os produtos ativos, mostra o preço, o disponível e o total, e avisa quando a quantidade passa do disponível, sem impedir: quem decide é o estoque, quando o pedido chega. Com o estoque parado, ainda dá para confirmar. No celular, são três passos, com o total sempre à vista. Se a resposta se perde no caminho, confirmar de novo não cria outro pedido.
+
+O detalhe muda sozinho enquanto o pedido está em processamento, sem recarregar a página, e para de consultar com a aba escondida. A linha do tempo mostra cada situação, com a hora, quem a causou e o motivo. O cancelamento pede um motivo e, se o pedido mudou nesse meio-tempo, pede para conferir antes. O Administrador tem ali o link para o rastro do pedido no Jaeger. O cadastro do cliente mostra os últimos pedidos dele, e as movimentações do estoque levam ao pedido que as causou.
 
 **Organização do domínio**
 
@@ -316,7 +326,7 @@ npm run dev
 
 A aplicação fica em `http://localhost:5173`. O Vite repassa `/api` para `http://127.0.0.1:8080`; outro gateway pode ser indicado em `PEDIMOVA_API_TARGET` ao iniciar o Vite. Uma build que fale com a API em outro endereço usa `VITE_API_URL` (veja `.env.example`); se for outra origem, o gateway precisa antes passar a aceitá-la, porque hoje não aceita nenhuma. Para mexer nos serviços, veja [Gateway e serviços](#gateway-e-serviços-backend).
 
-Sem a API, as telas de produtos, de clientes e de estoque mostram que não conseguiram carregar e oferecem tentar de novo; as demais áreas continuam funcionando com a demonstração. Sem o Keycloak, a página de acesso avisa que o serviço de acesso não respondeu, e não há outra forma de entrar.
+Sem a API, as telas de produtos, de clientes, de estoque e de pedidos mostram que não conseguiram carregar e oferecem tentar de novo. Sem o Keycloak, a página de acesso avisa que o serviço de acesso não respondeu, e não há outra forma de entrar.
 
 Para os testes de componentes, instale também o navegador que eles usam: `npx playwright install chromium`.
 
@@ -391,6 +401,41 @@ Com a plataforma de pé e um produto novo, cadastrado pelo **Administrador** com
 
 10. Veja as filas com `docker compose exec rabbitmq rabbitmqctl -p pedimova list_queues name messages`: `inventory.products` e `inventory.products.dlq` estão vazias. Uma mensagem que o estoque não consegue ler vai para a segunda.
 11. Para reenviar ao estoque todos os produtos, sem efeito repetido, rode `docker compose exec masterdata-db psql -U masterdata -c "UPDATE outbox_event SET published_at = NULL"`: os saldos continuam iguais.
+
+### Roteiro de verificação da E4
+
+Com a plataforma de pé, um cliente ativo e um produto ativo com 5 unidades no estoque.
+
+**Do pedido à reserva**
+
+1. Como **Atendente**, abra **Pedidos** e use **Novo pedido**. Confirme sem preencher: a tela diz o que falta. Busque o cliente pelo nome e o produto pelo SKU, e peça 3 unidades: o subtotal e o total acompanham.
+2. Escolha a forma de pagamento e use **Confirmar pedido**. O detalhe abre, e a situação passa sozinha de **Pendente** a **Aguardando pagamento**. A linha do tempo mostra as duas, com o seu nome na primeira e **Estoque (automático)** na segunda.
+3. Em **Estoque**, o produto tem 5 no físico, 3 reservadas e 2 disponíveis. Em **Movimentações**, a reserva leva ao pedido.
+4. Faça outro pedido, com 4 unidades: a tela avisa que só há 2 e deixa confirmar. Ele é cancelado sozinho, por **Estoque insuficiente**, e nada é separado.
+
+**O cancelamento**
+
+5. No primeiro pedido, use **Cancelar pedido**. Confirme sem o motivo: a janela pede um. Com ele, o pedido fica **Cancelado**, e as 3 unidades voltam ao disponível.
+6. Abra um pedido em **Aguardando pagamento** em duas abas. Na primeira, cancele. Na segunda, sem esperar a atualização, cancele também: ela diz que a situação mudou e mostra a atual.
+
+**A lista e o cliente**
+
+7. Em **Pedidos**, marque **Aguardando pagamento** e **Cancelado**, escolha um período e um cliente: a lista acompanha, e o endereço guarda os filtros. Abra um pedido e volte: eles continuam lá.
+8. No cadastro do cliente, o **Histórico de pedidos** mostra os últimos, com o link para todos. Nos três pontos, **Excluir definitivamente** não aparece mais.
+
+**Cada perfil**
+
+9. Entre como **Estoquista** e como **Financeiro**: os dois veem os pedidos, sem **Novo pedido** e sem **Cancelar pedido**. O endereço `/app/pedidos/novo` responde com a tela de acesso negado.
+
+**Com uma parte parada**
+
+10. Rode `docker compose stop inventory-service` e crie um pedido: ele é aceito e fica **Pendente**. Rode `docker compose up -d --wait inventory-service`: ele segue sozinho, sem ninguém recarregar a página.
+11. Rode `docker compose stop masterdata-service` com um novo pedido já preenchido e confirme: nada é criado, e a tela diz por quê. Rode `docker compose up -d --wait masterdata-service` e confirme de novo, uns dez segundos depois: sai um pedido só.
+
+**O rastro**
+
+12. Como **Administrador**, use **Abrir no Jaeger** no detalhe de um pedido recente: um rastro só passa pelo gateway, pelos pedidos, pelos cadastros e pelo estoque. O Jaeger guarda os rastros na memória e começa vazio a cada vez que sobe.
+13. Veja as filas com `docker compose exec rabbitmq rabbitmqctl -p pedimova list_queues name messages`: todas estão vazias, também as que terminam em `.dlq`.
 
 ### Scripts disponíveis
 
@@ -524,7 +569,7 @@ Os demais campos:
 
 Os espaços no começo e no fim dos textos são descartados, e um complemento em branco é gravado como ausente. Os erros dos campos do endereço apontam para o campo dentro dele, como `#/address/postalCode`.
 
-A lista mostra o tipo, o nome, o documento, o e-mail, o telefone e a situação. A quantidade de pedidos e o histórico de pedidos vêm do serviço de pedidos, numa entrega seguinte.
+A lista mostra o tipo, o nome, o documento, o e-mail, o telefone e a situação. Os últimos pedidos aparecem no cadastro do cliente e vêm do serviço de pedidos.
 
 As rotas do estoque, no `inventory-service`:
 
@@ -568,7 +613,7 @@ O acesso segue os registros [0014](docs/adr/0014-acesso-com-keycloak.md) e [0019
 | Estoquista    | Ver                                                 | Sem acesso                                          | Ver e ajustar                     | Ver                                    |
 | Financeiro    | Ver                                                 | Ver                                                 | Só o disponível, em Produtos      | Ver                                    |
 
-As telas e a API aplicam essa mesma matriz. As demais áreas (Painel, Pedidos e Pagamentos) ainda usam dados de demonstração: a matriz delas, em `frontend/src/domain/permissions.ts`, vale só nas telas até cada área ter o seu serviço. O Estoquista não vê Pagamentos.
+As telas e a API aplicam essa mesma matriz. O Painel e os Pagamentos ainda não têm serviço: a matriz deles, em `frontend/src/domain/permissions.ts`, vale só nas telas até lá. O Estoquista não vê Pagamentos.
 
 #### Sessão e tokens
 

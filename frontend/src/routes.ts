@@ -26,6 +26,9 @@ import {
 } from "./pages/app/customers/CustomerPage";
 import { CustomersPage } from "./pages/app/customers/CustomersPage";
 import { InventoryPage } from "./pages/app/inventory/InventoryPage";
+import { NewOrderPage } from "./pages/app/orders/NewOrderPage";
+import { OrderPage } from "./pages/app/orders/OrderPage";
+import { OrdersPage } from "./pages/app/orders/OrdersPage";
 import { NewProductPage, ProductPage } from "./pages/app/products/ProductPage";
 import { ProductsPage } from "./pages/app/products/ProductsPage";
 import { UpcomingModulePage } from "./pages/app/UpcomingModulePage";
@@ -131,8 +134,18 @@ export const routes: RouteObject[] = [
           },
           {
             path: "pedidos",
-            Component: UpcomingModulePage,
+            Component: OrdersPage,
             ...moduleScreen("orders"),
+          },
+          {
+            path: "pedidos/novo",
+            Component: NewOrderPage,
+            ...recordScreen("orders", "Novo pedido", "orders:create"),
+          },
+          {
+            path: "pedidos/:numero",
+            Component: OrderPage,
+            ...recordScreen("orders", "Pedido"),
           },
           {
             path: "clientes",

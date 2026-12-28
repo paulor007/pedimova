@@ -409,7 +409,7 @@ describe("an answer that is not the success", () => {
     const answer = { status: 503, body, etag: null };
 
     expect(
-      failureOf(answer, { ...MESSAGES, useNotRegistered: "Nada foi feito." }),
+      failureOf(answer, { ...MESSAGES, nothingRecorded: "Nada foi feito." }),
     ).toMatchObject({ kind: "UNAVAILABLE", message: "Nada foi feito." });
     expect(failureOf(answer, MESSAGES)).toMatchObject({
       kind: "UNAVAILABLE",
@@ -475,7 +475,7 @@ describe("a call", () => {
 
     await expect(
       call(api.client, { method: "POST", path: "/a", body: {} }, 201, MESSAGES),
-    ).resolves.toEqual({ body: { id: "1" }, etag: null });
+    ).resolves.toEqual({ status: 201, body: { id: "1" }, etag: null });
   });
 
   it("rejects another status, even a success, with a ServiceError", async () => {

@@ -44,7 +44,7 @@ const MOVEMENTS: CallMessages = {
 const ADJUST: CallMessages = {
   unavailable:
     "Não foi possível confirmar o ajuste agora. Tente de novo: ele não será registrado duas vezes.",
-  useNotRegistered:
+  nothingRecorded:
     "O cadastro de produtos não respondeu, e nada foi registrado. Tente de novo em instantes.",
   outdated:
     "Não há tantas unidades disponíveis. O saldo pode ter mudado: confira antes de continuar.",

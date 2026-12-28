@@ -181,8 +181,12 @@ export type CallMessages = Readonly<{
   unconfirmed?: string;
   /** When the key of the request already made something else */
   alreadyRecorded?: string;
-  /** When the masterdata service did not register the use of the product */
-  useNotRegistered?: string;
+  /** When the masterdata service did not answer, and so nothing was made */
+  nothingRecorded?: string;
+  /** When the customer of an order does not exist, or is inactive */
+  customerUnavailable?: string;
+  /** When some product of an order does not exist, or is inactive */
+  productsUnavailable?: string;
 }>;
 
 const INVALID = "Confira os campos destacados.";
@@ -202,8 +206,19 @@ const UNCONFIRMED =
 const RECORD_IN_USE = "urn:pedimova:problem:record-in-use";
 /** The type of a key that belongs to a request with other values. */
 const IDEMPOTENCY_KEY_REUSED = "urn:pedimova:problem:idempotency-key-reused";
-/** The type of a movement refused for its product not being marked as used. */
-const USE_NOT_REGISTERED = "urn:pedimova:problem:use-not-registered";
+/**
+ * The types of a movement, or an order, that was not made because the
+ * masterdata service did not mark its records as used (RN17).
+ */
+const NOTHING_RECORDED: readonly unknown[] = [
+  "urn:pedimova:problem:use-not-registered",
+  "urn:pedimova:problem:masterdata-unavailable",
+];
+/** The types of an order whose customer, or products, cannot be used. */
+const CUSTOMER_UNAVAILABLE = "urn:pedimova:problem:customer-unavailable";
+const PRODUCTS_UNAVAILABLE = "urn:pedimova:problem:products-unavailable";
+/** The rule of the fields of those two, which the API names by their type. */
+export const UNAVAILABLE_RECORD = "Unavailable";
 
 /**
  * Turns an answer that is not the success of the call into a ServiceError
@@ -214,6 +229,8 @@ const USE_NOT_REGISTERED = "urn:pedimova:problem:use-not-registered";
  * - 412 (another version), 428 (no version) and any other 409 (two changes
  *   at the same moment): OUTDATED;
  * - 422 with the type of a key already used: ALREADY_RECORDED;
+ * - 422 for a customer or products an order cannot have: INVALID, with
+ *   customerId or, for each product, items.<id> as the field;
  * - any other 422 (a deletion confirmed with something else): UNCONFIRMED;
  * - 404: NOT_FOUND;
  * - 401 (no valid token): SESSION_ENDED; 403 (a profile without the
@@ -259,6 +276,17 @@ export function failureOf(
           { cause },
         );
       }
+      if (type === CUSTOMER_UNAVAILABLE || type === PRODUCTS_UNAVAILABLE) {
+        return new ServiceError(
+          "INVALID",
+          (type === CUSTOMER_UNAVAILABLE
+            ? messages.customerUnavailable
+            : messages.productsUnavailable) ??
+            messages.invalid ??
+            INVALID,
+          { fields: unavailableRecords(answer.body), cause },
+        );
+      }
       return new ServiceError(
         "UNCONFIRMED",
         messages.unconfirmed ?? UNCONFIRMED,
@@ -275,7 +303,7 @@ export function failureOf(
     default:
       return new ServiceError(
         "UNAVAILABLE",
-        (type === USE_NOT_REGISTERED && messages.useNotRegistered) ||
+        (NOTHING_RECORDED.includes(type) && messages.nothingRecorded) ||
           messages.unavailable,
         { cause },
       );
@@ -306,16 +334,25 @@ export function fieldsOf(body: unknown): FieldProblem[] {
     }));
 }
 
+/** What an order cannot have: the products of the problem, or its customer. */
+function unavailableRecords(body: unknown): FieldProblem[] {
+  const products = (body as { productIds?: unknown } | null)?.productIds;
+  const fields = Array.isArray(products)
+    ? products.map((id) => `items.${id}`)
+    : ["customerId"];
+  return fields.map((field) => ({ field, rule: UNAVAILABLE_RECORD }));
+}
+
 /**
- * Sends a call and answers its body when the status is the success; any
- * other answer, or none, rejects with a ServiceError.
+ * Sends a call and answers its body when the status is the success, or one
+ * of them; any other answer, or none, rejects with a ServiceError.
  */
 export async function call<Body>(
   client: HttpClient,
   request: HttpRequest,
-  success: number,
+  success: number | readonly number[],
   messages: CallMessages,
-): Promise<Readonly<{ body: Body; etag: string | null }>> {
+): Promise<Readonly<{ status: number; body: Body; etag: string | null }>> {
   let answer: HttpAnswer;
   try {
     answer = await client(request);
@@ -327,10 +364,20 @@ export async function call<Body>(
     }
     throw error;
   }
-  if (answer.status !== success) {
+  const { status, body, etag } = answer;
+  if (![success].flat().includes(status)) {
     throw failureOf(answer, messages);
   }
-  return { body: answer.body as Body, etag: answer.etag };
+  return { status, body: body as Body, etag };
+}
+
+/** The version in the ETag of a record, which the API may write as weak. */
+export function versionOf(etag: string | null): number {
+  const version = /^(?:W\/)?"(\d+)"$/.exec(etag ?? "")?.[1];
+  if (version === undefined) {
+    throw new Error(`An answer without the version of the record: ${etag}`);
+  }
+  return Number(version);
 }
 
 /** If-Match for a change over this version: the ETag the API gave it. */
