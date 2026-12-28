@@ -12,7 +12,7 @@ import { format, resolveConfig } from "prettier";
 /** The parts of JSON Schema that the description uses. */
 export interface JsonSchema {
   readonly type?: string | readonly string[];
-  readonly enum?: readonly (string | number)[];
+  readonly enum?: readonly (string | number | null)[];
   readonly $ref?: string;
   readonly items?: JsonSchema;
   readonly properties?: Readonly<Record<string, JsonSchema>>;
@@ -141,8 +141,12 @@ function typeExpression(schema: JsonSchema): string {
 }
 
 function singleType(schema: JsonSchema): string {
-  if (schema.enum) {
-    return schema.enum.map((value) => JSON.stringify(value)).join(" | ");
+  // An enumeration that may be null lists it too, and null is a type of its own.
+  if (schema.enum && schema.type !== "null") {
+    return schema.enum
+      .filter((value) => value !== null)
+      .map((value) => JSON.stringify(value))
+      .join(" | ");
   }
   switch (schema.type) {
     case "string":
