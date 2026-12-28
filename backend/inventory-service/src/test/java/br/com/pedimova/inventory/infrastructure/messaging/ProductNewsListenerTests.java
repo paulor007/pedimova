@@ -29,6 +29,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -52,6 +53,9 @@ class ProductNewsListenerTests {
 
 	@Autowired
 	private JdbcClient jdbc;
+
+	@Autowired
+	private TransactionTemplate transaction;
 
 	@MockitoSpyBean
 	private ProductNewsService productNews;
@@ -136,6 +140,32 @@ class ProductNewsListenerTests {
 		eventually(() -> assertThat(nameOf(product)).isEqualTo("Persistente"));
 		assertThat(tries).hasValue(6);
 		assertThat(output).contains("goes back to its queue");
+		assertThat(this.operator.receive(DEAD)).isNull();
+	}
+
+	// The database stops in the middle of the work: the rollback fails as well, and
+	// its failure is the one that arrives.
+	@Test
+	void triesAgainAfterLosingTheDatabaseHalfway(CapturedOutput output) {
+		UUID product = UUID.randomUUID();
+		send("product.created", event("product.created", product, "Antes", 0));
+		eventually(() -> assertThat(nameOf(product)).isEqualTo("Antes"));
+
+		this.transaction.executeWithoutResult((status) -> {
+			this.jdbc.sql("SELECT 1 FROM stock_item WHERE product_id = ? FOR UPDATE")
+				.param(product)
+				.query(Integer.class)
+				.single();
+			send("product.updated", event("product.updated", product, "Depois", 1));
+			eventually(() -> assertThat(this.jdbc
+				.sql("SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
+				.query(Integer.class)
+				.single()).isEqualTo(1));
+		});
+
+		eventually(() -> assertThat(nameOf(product)).isEqualTo("Depois"));
+		assertThat(output).contains("Application exception overridden by rollback exception")
+			.doesNotContain("goes to the dead letter queue");
 		assertThat(this.operator.receive(DEAD)).isNull();
 	}
 

@@ -59,10 +59,16 @@ class FailedMessages {
 	}
 
 	// A connection lost in the commit comes without a translation of Spring: class
-	// 08 of the SQLSTATE codes, or 57P when the database is being shut down.
+	// 08 of the SQLSTATE codes, or 57P when the database is being shut down. One lost
+	// halfway fails the rollback too, and that failure hides the first: it is from the
+	// connection pool, which closed the connection, and has no code at all. What the
+	// database itself refuses always has one.
 	private static boolean isLostConnection(Throwable cause) {
-		return cause instanceof SQLException failure && failure.getSQLState() != null
-				&& (failure.getSQLState().startsWith("08") || failure.getSQLState().startsWith("57P"));
+		if (!(cause instanceof SQLException failure)) {
+			return false;
+		}
+		String state = failure.getSQLState();
+		return state == null || state.startsWith("08") || state.startsWith("57P");
 	}
 
 	private static String idOf(Message message) {
