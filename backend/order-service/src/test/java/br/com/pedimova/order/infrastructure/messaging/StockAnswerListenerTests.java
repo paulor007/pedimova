@@ -117,6 +117,25 @@ class StockAnswerListenerTests {
 		eventually(() -> assertThat(statusOf(order)).isEqualTo("CANCELLED"));
 	}
 
+	// One order goes by the services in one trace: what the answer changes here is in
+	// the trace the answer came with.
+	@Test
+	void goesOnInTheTraceOfTheAnswer() {
+		UUID order = pending();
+		String trace = "4bf92f3577b34da6a3ce929d0e0e4736";
+
+		this.inventory.send("pedimova.events", "stock.rejected",
+				MessageBuilder.withBody(event("stock.rejected", order).getBytes(StandardCharsets.UTF_8))
+					.setContentType("application/json")
+					.setHeader("traceparent", "00-" + trace + "-00f067aa0ba902b7-01")
+					.build());
+
+		eventually(
+				() -> assertThat(this.jdbc.sql("SELECT trace_parent FROM outbox_event WHERE type = 'order.cancelled'")
+					.query(String.class)
+					.optional()).hasValueSatisfying((parent) -> assertThat(parent).startsWith("00-" + trace + "-")));
+	}
+
 	// One bad message does not stop the ones behind it, and is not lost. The last
 	// one is about an order that does not exist.
 	@ParameterizedTest

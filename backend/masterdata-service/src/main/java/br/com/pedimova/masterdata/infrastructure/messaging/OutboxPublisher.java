@@ -62,7 +62,7 @@ class OutboxPublisher {
 	// the service skips them.
 	private Batch publishBatch() {
 		List<OutboxEvent> events = this.jdbcClient.sql("""
-				SELECT id, type, occurred_at, product::text AS product
+				SELECT id, type, occurred_at, product::text AS product, trace_parent
 				FROM outbox_event
 				WHERE published_at IS NULL
 				ORDER BY position

@@ -1,6 +1,7 @@
 package br.com.pedimova.masterdata.infrastructure.messaging;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -9,6 +10,9 @@ import java.util.concurrent.TimeUnit;
 
 import br.com.pedimova.masterdata.PostgresTestConfiguration;
 import br.com.pedimova.masterdata.RabbitTestConfiguration;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.context.Scope;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,6 +64,9 @@ class OutboxPublisherTests {
 	@Autowired
 	private JsonMapper jsonMapper;
 
+	@Autowired
+	private OpenTelemetry openTelemetry;
+
 	private CachingConnectionFactory connectionOfTheInventory;
 
 	private RabbitTemplate inventory;
@@ -77,6 +84,7 @@ class OutboxPublisherTests {
 
 	@AfterEach
 	void clean() {
+		this.jdbc.sql("DELETE FROM product").update();
 		this.jdbc.sql("DELETE FROM outbox_event").update();
 		this.connectionOfTheInventory.destroy();
 	}
@@ -123,6 +131,23 @@ class OutboxPublisherTests {
 		assertThat(received()).extracting((message) -> UUID.fromString(message.getMessageProperties().getMessageId()))
 			.containsExactlyElementsOf(events);
 		assertThat(stillWaiting()).isZero();
+	}
+
+	// By then the request may have ended, and the thread is another.
+	@Test
+	void sendsAnEventInTheTraceOfTheChangeItTells() {
+		Span request = this.openTelemetry.getTracer("test").spanBuilder("request").startSpan();
+		try (Scope scope = request.makeCurrent()) {
+			this.transactionTemplate.executeWithoutResult((status) -> change());
+		}
+		request.end();
+
+		this.outboxPublisher.publishWaiting();
+
+		Message message = received().getFirst();
+		assertThat(message.getMessageProperties().<String>getHeader("traceparent"))
+			.startsWith("00-" + request.getSpanContext().getTraceId() + "-");
+		assertThat(new String(message.getBody(), StandardCharsets.UTF_8)).doesNotContain("trace");
 	}
 
 	// RabbitMQ stops in the middle of the day: the events wait, the log says so
@@ -195,6 +220,15 @@ class OutboxPublisherTests {
 				INSERT INTO outbox_event (type, product) VALUES (:type, jsonb_build_object('name', :name::text))
 				RETURNING id
 				""").param("type", type).param("name", name).query(UUID.class).single();
+	}
+
+	// Its event is written by the database.
+	private void change() {
+		this.jdbc
+			.sql("""
+					INSERT INTO product (sku, name, description, category, price_cents, minimum_stock) VALUES ('ESC-010', 'Grampeador', '', 'OFFICE', 2590, 0)
+					""")
+			.update();
 	}
 
 	private int stillWaiting() {

@@ -20,6 +20,7 @@ import br.com.pedimova.order.domain.model.OrderStatus;
 import br.com.pedimova.order.domain.service.OrderCancellationService;
 import br.com.pedimova.order.domain.service.OrderCreationService;
 import br.com.pedimova.order.domain.service.OrderService;
+import io.opentelemetry.api.trace.Span;
 import jakarta.validation.Valid;
 
 import org.springframework.data.domain.Sort;
@@ -91,6 +92,7 @@ class OrderController {
 	ResponseEntity<OrderModel> create(@RequestHeader(ApiHeaders.IDEMPOTENCY_KEY) UUID key,
 			@RequestBody @Valid OrderInput input) {
 		Order order = this.orderCreationService.create(key, input.toDraft(), CurrentAccount.get());
+		nameTheTraceAfter(order);
 		URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
 			.path("/{number}")
 			.buildAndExpand(order.getNumber())
@@ -106,7 +108,14 @@ class OrderController {
 			@RequestBody @Valid CancellationInput input) {
 		Order order = this.orderCancellationService.cancel(number, EntityTags.versionIn(ifMatch), input.reason(),
 				CurrentAccount.get());
+		nameTheTraceAfter(order);
 		return withVersion(ResponseEntity.ok(), order);
+	}
+
+	// Jaeger finds by this number the traces that changed the order, which is what
+	// the screen of the order links to. The reads of it stay out of that search.
+	private static void nameTheTraceAfter(Order order) {
+		Span.current().setAttribute("pedimova.order.number", order.getNumber());
 	}
 
 	private ResponseEntity<OrderModel> withVersion(ResponseEntity.BodyBuilder response, Order order) {

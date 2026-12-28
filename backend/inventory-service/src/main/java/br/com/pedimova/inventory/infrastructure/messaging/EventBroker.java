@@ -9,6 +9,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import io.opentelemetry.context.Scope;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.amqp.core.Message;
@@ -36,9 +37,12 @@ class EventBroker {
 
 	private final JsonMapper jsonMapper;
 
-	EventBroker(RabbitTemplate rabbitTemplate, JsonMapper jsonMapper) {
+	private final OutboxTrace outboxTrace;
+
+	EventBroker(RabbitTemplate rabbitTemplate, JsonMapper jsonMapper, OutboxTrace outboxTrace) {
 		this.rabbitTemplate = rabbitTemplate;
 		this.jsonMapper = jsonMapper;
+		this.outboxTrace = outboxTrace;
 	}
 
 	/**
@@ -60,7 +64,9 @@ class EventBroker {
 
 	private CorrelationData send(RabbitOperations channel, OutboxEvent event) {
 		CorrelationData correlation = new CorrelationData(event.id().toString());
-		channel.send(EXCHANGE, event.type(), message(event), correlation);
+		try (Scope trace = this.outboxTrace.of(event.traceParent())) {
+			channel.send(EXCHANGE, event.type(), message(event), correlation);
+		}
 		return correlation;
 	}
 
