@@ -109,6 +109,7 @@ describe("A plataforma com um comando", () => {
       "keycloak healthy",
       "masterdata-db healthy",
       "masterdata-service healthy",
+      "rabbitmq healthy",
     ]);
 
     const published = all.flatMap((c) =>
@@ -122,6 +123,7 @@ describe("A plataforma com um comando", () => {
       "inventory-db 127.0.0.1:5434",
       "keycloak 127.0.0.1:8180",
       "masterdata-db 127.0.0.1:5433",
+      "rabbitmq 127.0.0.1:5672",
     ]);
     assert.equal(await answersOn(8080), true);
     assert.equal(await answersOn(8081), false);

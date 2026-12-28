@@ -5,6 +5,7 @@
 #
 #   browser -> frontend (5173) -> gateway (8080) -> masterdata-service -> masterdata-db
 #                                                -> inventory-service  -> inventory-db
+#   masterdata-service -> rabbitmq -> inventory-service: the news of the products
 #   browser -> keycloak (8180)
 name: pedimova
 
@@ -80,6 +81,9 @@ services:
     environment:
       SERVER_ADDRESS: 0.0.0.0
       SPRING_DATASOURCE_URL: jdbc:postgresql://masterdata-db:5432/masterdata
+      # Not among the dependencies below: without RabbitMQ the service works,
+      # and the events wait in its database.
+      SPRING_RABBITMQ_HOST: rabbitmq
       # The service checks each token again, with the same keys as the gateway.
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
       # Only the gateway reaches the service here, and it writes the X-Forwarded
@@ -149,6 +153,9 @@ services:
     environment:
       SERVER_ADDRESS: 0.0.0.0
       SPRING_DATASOURCE_URL: jdbc:postgresql://inventory-db:5432/inventory
+      # Not among the dependencies below: without RabbitMQ the balances are
+      # still there, and only the news of the products are late.
+      SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
     depends_on:
       inventory-db:
@@ -191,6 +198,28 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # The events between the services (ADR 0021). The exchanges, the queues and
+  # the account of each service come from the files in rabbitmq/, read at every
+  # start; no service creates any.
+  rabbitmq:
+    image: rabbitmq:4.4.2
+    # RabbitMQ keeps its data under the name of the computer it runs on: a
+    # fixed name finds it again after the container is made anew.
+    hostname: rabbitmq
+    ports:
+      - "127.0.0.1:5672:5672"
+    volumes:
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-pedimova.conf:ro
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      # An event confirmed to its sender and not yet read is only here.
+      - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 30s
 
   # The identity provider (ADR 0014): the login page, the passwords and the
   # profiles of the accounts. The realm pedimova comes from the file in
@@ -239,3 +268,4 @@ services:
 volumes:
   masterdata-db:
   inventory-db:
+  rabbitmq:
