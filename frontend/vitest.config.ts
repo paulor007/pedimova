@@ -53,6 +53,7 @@ export default mergeConfig(
               "react",
               "react-dom/client",
               "react-router",
+              "react-router/dom",
               "react/jsx-dev-runtime",
               "vitest-browser-react",
             ],
