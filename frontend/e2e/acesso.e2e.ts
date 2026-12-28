@@ -346,12 +346,15 @@ for (const browserName of CHOSEN) {
       await page.goto(`${APP_URL}/app/produtos`);
       await listed;
 
-      // The token the screens sent: the profile of the account, for this
-      // service, and nothing the profile may not do.
+      // The token the screens sent: the profile of the account, for the
+      // services behind the gateway, and nothing the profile may not do.
       const token = sent.at(-1);
       assert.ok(token, "The screens sent no token");
       const claims = claimsOf(token);
-      assert.deepEqual(claims.aud, "pedimova-masterdata");
+      assert.deepEqual([claims.aud].flat().sort(), [
+        "pedimova-inventory",
+        "pedimova-masterdata",
+      ]);
       assert.deepEqual((claims.realm_access as { roles: string[] }).roles, [
         "STOCK_CLERK",
       ]);

@@ -104,6 +104,8 @@ describe("A plataforma com um comando", () => {
     assert.deepEqual(all.map((c) => `${c.Service} ${c.Health}`).sort(), [
       "frontend healthy",
       "gateway healthy",
+      "inventory-db healthy",
+      "inventory-service healthy",
       "keycloak healthy",
       "masterdata-db healthy",
       "masterdata-service healthy",
@@ -117,15 +119,22 @@ describe("A plataforma com um comando", () => {
     assert.deepEqual(published.sort(), [
       "frontend 127.0.0.1:5173",
       "gateway 127.0.0.1:8080",
+      "inventory-db 127.0.0.1:5434",
       "keycloak 127.0.0.1:8180",
       "masterdata-db 127.0.0.1:5433",
     ]);
     assert.equal(await answersOn(8080), true);
     assert.equal(await answersOn(8081), false);
+    assert.equal(await answersOn(8082), false);
   });
 
   it("não roda o que é nosso como administrador do contêiner", async () => {
-    for (const service of ["frontend", "gateway", "masterdata-service"]) {
+    for (const service of [
+      "frontend",
+      "gateway",
+      "masterdata-service",
+      "inventory-service",
+    ]) {
       const uid = await compose("exec", "-T", service, "id", "-u");
       assert.notEqual(uid.trim(), "0", service);
     }
@@ -151,16 +160,19 @@ describe("A plataforma com um comando", () => {
 
   it("só deixa passar uma chamada com token, e a leva ao serviço", async () => {
     for (const base of [`${APP_URL}/api`, API_URL]) {
-      const refused = await fetch(`${base}/products`);
-      assert.equal(refused.status, 401);
-      assert.match(
-        refused.headers.get("Content-Type") ?? "",
-        /^application\/problem\+json/,
-      );
+      for (const path of ["/products", "/stock/balances"]) {
+        const refused = await fetch(`${base}${path}`);
+        assert.equal(refused.status, 401);
+        assert.match(
+          refused.headers.get("Content-Type") ?? "",
+          /^application\/problem\+json/,
+        );
+      }
     }
 
     const api = apiAs("Administrador");
     assert.equal((await api.get("/products")).status(), 200);
+    assert.equal((await api.get("/stock/balances")).status(), 200);
     await api.dispose();
   });
 
