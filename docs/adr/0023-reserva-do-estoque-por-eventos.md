@@ -3,7 +3,7 @@
 - Situação: Aceita
 - Data: 2026-12-28
 - Complementa o registro [0021](0021-eventos-entre-os-servicos.md) com os eventos dos pedidos e do estoque, e o [0022](0022-servico-de-pedidos.md) com o que acontece depois da gravação.
-- Complementado pelo registro [0026](0026-pagamento-e-estorno-por-eventos.md), que traz o pagamento, o cancelamento de um pedido pago e o fim da espera em Aguardando pagamento.
+- Complementado pelo registro [0026](0026-pagamento-e-estorno-por-eventos.md), que traz o pagamento, o cancelamento de um pedido pago e o fim da espera em Aguardando pagamento, e pelo [0027](0027-entrega-do-pedido-e-baixa-do-estoque.md), que baixa as unidades de um pedido enviado.
 
 ## Contexto
 

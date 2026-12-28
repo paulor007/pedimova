@@ -61,7 +61,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E3 — Estoque           | Ajustar o estoque e ver as movimentações                            | Concluída    |
 | E4 — Pedidos e reserva | Criar pedidos que reservam estoque ou são cancelados por falta dele | Concluída    |
 | E5 — Pagamentos        | Pagar com PIX ou cartão; expirar, recusar, cancelar com estorno     | Concluída    |
-| E6 — Entrega e e-mails | Separar, enviar e entregar; o cliente recebe os e-mails             | Planejada    |
+| E6 — Entrega e e-mails | Separar, enviar e entregar; o cliente recebe os e-mails             | Em andamento |
 | E7 — Painel            | Indicadores do dia e métricas técnicas                              | Planejada    |
 | E8 — Eventos           | Ver a trilha de eventos e tratar a DLQ dentro do sistema            | Planejada    |
 | E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada    |
@@ -73,7 +73,9 @@ Da E3 fazem parte a E3.1 (o serviço de estoque, com banco próprio, no registro
 
 Da E4 fazem parte a E4.1 a E4.3 (o serviço de pedidos, a chamada ao serviço de cadastros com tempo limite, tentativas e circuito, e a criação que vale uma vez só, no registro [0022](docs/adr/0022-servico-de-pedidos.md)), a E4.4 e a E4.5 (a reserva por eventos, as situações, o histórico e o cancelamento, no registro [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md)), a E4.6 (o rastreamento com OpenTelemetry e Jaeger, no registro [0024](docs/adr/0024-rastreamento-com-opentelemetry-e-jaeger.md)), a E4.7 (as telas de pedidos) e a E4.8 (o [roteiro de verificação](#roteiro-de-verificação-da-e4) e a versão 0.4.0).
 
-Da E5 fazem parte a E5.1 a E5.5 (o serviço de pagamentos, o provedor simulado, o PIX com prazo, o cartão por token e a confirmação que vale uma vez, no registro [0025](docs/adr/0025-servico-de-pagamentos-e-provedor-simulado.md)), a E5.6 (o pedido que é pago, cancelado ou estornado por eventos, no registro [0026](docs/adr/0026-pagamento-e-estorno-por-eventos.md)), a E5.7 (as telas de pagamentos e o pagamento no pedido) e a E5.8 (o [roteiro de verificação](#roteiro-de-verificação-da-e5) e a versão 0.5.0). Um pedido pago espera em **Pago** até a E6, que traz a separação, o envio e a entrega.
+Da E5 fazem parte a E5.1 a E5.5 (o serviço de pagamentos, o provedor simulado, o PIX com prazo, o cartão por token e a confirmação que vale uma vez, no registro [0025](docs/adr/0025-servico-de-pagamentos-e-provedor-simulado.md)), a E5.6 (o pedido que é pago, cancelado ou estornado por eventos, no registro [0026](docs/adr/0026-pagamento-e-estorno-por-eventos.md)), a E5.7 (as telas de pagamentos e o pagamento no pedido) e a E5.8 (o [roteiro de verificação](#roteiro-de-verificação-da-e5) e a versão 0.5.0).
+
+Da E6 já funciona a E6.1: o pedido pago é separado, enviado e entregue, e o estoque baixa no envio (registro [0027](docs/adr/0027-entrega-do-pedido-e-baixa-do-estoque.md)).
 
 A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -95,7 +97,7 @@ Cada serviço terá suas próprias responsabilidades e seu próprio banco de dad
 
 **Comunicação entre serviços**
 
-A comunicação é baseada principalmente em eventos distribuídos pelo RabbitMQ. Hoje, o serviço de cadastros avisa cada mudança de um produto, e o de estoque mantém a sua cópia. Um pedido criado também vira evento: o estoque separa todos os itens, ou nenhum, e responde com outro. Com os itens separados, o pedido pede a cobrança, e o serviço de pagamentos avisa o que veio dela. As regras estão nos registros [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md) e [0026](docs/adr/0026-pagamento-e-estorno-por-eventos.md).
+A comunicação é baseada principalmente em eventos distribuídos pelo RabbitMQ. Hoje, o serviço de cadastros avisa cada mudança de um produto, e o de estoque mantém a sua cópia. Um pedido criado também vira evento: o estoque separa todos os itens, ou nenhum, e responde com outro. Com os itens separados, o pedido pede a cobrança, e o serviço de pagamentos avisa o que veio dela. Quando o pedido é enviado, o estoque baixa as unidades. As regras estão nos registros [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md), [0026](docs/adr/0026-pagamento-e-estorno-por-eventos.md) e [0027](docs/adr/0027-entrega-do-pedido-e-baixa-do-estoque.md).
 
 Chamadas HTTP são utilizadas quando uma resposta imediata é necessária: antes da primeira movimentação de um produto, o estoque registra o uso dele no serviço de cadastros e espera a resposta.
 
@@ -502,13 +504,14 @@ Com a plataforma de pé, um cliente ativo e um produto ativo com 10 unidades no 
 | `npm run e2e:estoque`  | Executa o teste de ponta a ponta do estoque      |
 | `npm run e2e:pedidos`  | Executa o teste de ponta a ponta dos pedidos     |
 | `npm run e2e:pagamentos` | Executa o teste de ponta a ponta dos pagamentos |
+| `npm run e2e:entregas` | Executa o teste de ponta a ponta da entrega      |
 | `npm run e2e:acesso`   | Executa o teste de ponta a ponta do acesso       |
 | `npm run e2e:inatividade` | Executa o teste de ponta a ponta da inatividade |
 | `npm run e2e:plataforma` | Executa o teste de ponta a ponta da plataforma no Docker |
 
 Para rodar os testes de componentes em outros navegadores, instale-os com `npx playwright install firefox webkit` e indique quais usar: `TEST_BROWSERS=firefox,webkit npx vitest run --project browser`.
 
-Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque, dos pedidos, dos pagamentos e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
+Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque, dos pedidos, dos pagamentos, da entrega e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
 
 ```bash
 docker compose stop
@@ -518,6 +521,7 @@ E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:plataforma
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:estoque
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:pedidos
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:pagamentos
+E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:entregas
 npm run e2e
 npm run e2e:acesso
 npm run e2e:inatividade
@@ -529,6 +533,7 @@ docker compose -p pedimova-e2e down -v
 - `e2e/estoque.e2e.ts` prova o estoque: o produto que chega sozinho e acompanha o cadastro, os ajustes com o nome de quem fez, o disponível que não fica abaixo de zero nem com saídas simultâneas, o pedido repetido que vale uma vez, a matriz de perfis, o produto com movimentação que não pode ser excluído e a rota interna que o gateway não abre. Para o serviço de cadastros, o RabbitMQ, o banco do estoque e o próprio estoque, um de cada vez, e confere que nada se perde nem é gravado pela metade. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/pedidos.e2e.ts` prova os pedidos: a criação com o preço do dia, o cliente e os produtos marcados como usados, a mesma criação pedida várias vezes juntas, a matriz de perfis, a reserva de todos os itens ou de nenhum, as últimas unidades disputadas por vários pedidos, o cancelamento que devolve as unidades uma vez e o rastro de um pedido por todos os serviços, sem dados do cliente. Para o serviço de cadastros, o de estoque, o RabbitMQ e o Jaeger, um de cada vez. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/pagamentos.e2e.ts` prova os pagamentos: o PIX pago, vencido, pago no último instante e pago tarde demais; o cartão aprovado e o recusado, sem o número em nenhum banco nem log; a mesma cobrança pedida várias vezes juntas; as confirmações repetidas; o cancelamento com e sem estorno; o provedor que não responde, por um momento e por dez minutos; e a matriz de perfis. Para o provedor, o serviço de pagamentos e o RabbitMQ, um de cada vez, e adianta os prazos no banco dos pagamentos. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
+- `e2e/entregas.e2e.ts` prova a entrega: um pedido pago separado, enviado e entregue, um passo de cada vez, as unidades que saem do estoque uma vez só, o envio e o cancelamento pedidos no mesmo instante e a matriz de perfis. Para o serviço de estoque e o RabbitMQ, um de cada vez. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/acesso.e2e.ts` prova o acesso: a página de entrada de cada perfil e a entrada nos quatro, a senha errada, o endereço direto sem sessão, a conta sem o perfil escolhido, o perfil sem permissão na tela e na API, os dados do navegador alterados, a recarga, a saída e a API com tokens reais, inválidos e de outro destino. Com `E2E_KEYCLOAK_ADMIN_PASSWORD` (a senha da conta do console do Keycloak, cujo usuário vai em `E2E_KEYCLOAK_ADMIN_USER` quando não é `admin`), prova também o bloqueio depois de senhas erradas e a sessão encerrada pelo Keycloak com as telas abertas; com `E2E_KEYCLOAK_CONTAINER` (o nome do contêiner), para e sobe o Keycloak para provar que ninguém entra sem ele. Essas três provas mudam o realm por um momento: rode-as num Keycloak descartável.
 - `e2e/inatividade.e2e.ts` prova o fim da sessão depois de 30 minutos sem interação, com o relógio do navegador adiantado pelo próprio teste: duas abas, o aviso aos 28 minutos, continuar numa aba, o fim em todas e no Keycloak, o computador que acorda além do limite, a recarga que não restaura a sessão, a chamada sem token enquanto o fim está a caminho, a tela que não abre com uma renovação terminada depois do limite, a recarga pouco antes do limite que não pede a sessão depois dele, a renovação que chega depois do fim e não reabre a conta anterior e o fim que não espera por um formulário com alterações não salvas. Ele responde às chamadas da API por conta própria e precisa só das telas e do Keycloak.
 
@@ -635,9 +640,10 @@ E as de pedidos:
 - `GET /orders`: os pedidos, em páginas de 20, com os parâmetros `search` (parte do número, com ou sem `#`), `status` (repetido, para várias situações), `customerId`, `createdFrom`, `createdBefore`, `sortColumn` (`CREATED_AT` ou `TOTAL`), `direction` e `page`;
 - `GET /orders/{number}`: um pedido, com itens e histórico. A resposta traz o `ETag` da versão; com `If-None-Match`, responde 304 enquanto nada mudou;
 - `POST /orders`: um pedido novo, com `customerId`, `items` (de 1 a 50 produtos diferentes, cada um com `productId` e `quantity`), `paymentMethod` (`PIX` ou `CARD`) e, só no cartão, `cardToken`, o token que `POST /card-tokens` devolveu. O cabeçalho `Idempotency-Key` leva um UUID criado para esse pedido. Responde 201 com o pedido **Pendente**, também quando a mesma criação se repete;
-- `POST /orders/{number}/cancellation`: o cancelamento de um pedido que ainda não foi enviado, com `reason`, de até 200 caracteres. O valor de um pedido pago é devolvido, e o estorno aparece no pedido em `refund`. O cabeçalho `If-Match` leva o `ETag` da leitura: 428 sem ele, e 412 se o pedido andou desde então.
+- `POST /orders/{number}/cancellation`: o cancelamento de um pedido que ainda não foi enviado, com `reason`, de até 200 caracteres. O valor de um pedido pago é devolvido, e o estorno aparece no pedido em `refund`. O cabeçalho `If-Match` leva o `ETag` da leitura: 428 sem ele, e 412 se o pedido andou desde então;
+- `POST /orders/{number}/picking`, `/shipment` e `/delivery`: os três passos de um pedido pago até o cliente, um de cada vez, também com o `If-Match`. O envio aceita `trackingCode`, o código de rastreio, com até 40 letras, números e hífens.
 
-Um pedido recusado não grava nada: 422 (`urn:pedimova:problem:customer-unavailable` ou `urn:pedimova:problem:products-unavailable`, com os produtos em `productIds`) quando o cadastro não existe ou está inativo, 422 (`urn:pedimova:problem:idempotency-key-reused`) quando a chave já foi de outro pedido, e 503 (`urn:pedimova:problem:masterdata-unavailable`) quando o serviço de cadastros não responde. Um cancelamento fora de hora responde 409 (`urn:pedimova:problem:transition-not-allowed`), e o de um perfil que não pode cancelar naquela situação, 403 (`urn:pedimova:problem:cancellation-not-allowed`). As regras estão nos registros [0022](docs/adr/0022-servico-de-pedidos.md), [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md) e [0026](docs/adr/0026-pagamento-e-estorno-por-eventos.md).
+Um pedido recusado não grava nada: 422 (`urn:pedimova:problem:customer-unavailable` ou `urn:pedimova:problem:products-unavailable`, com os produtos em `productIds`) quando o cadastro não existe ou está inativo, 422 (`urn:pedimova:problem:idempotency-key-reused`) quando a chave já foi de outro pedido, e 503 (`urn:pedimova:problem:masterdata-unavailable`) quando o serviço de cadastros não responde. Um cancelamento, ou um passo da entrega, fora de hora responde 409 (`urn:pedimova:problem:transition-not-allowed`), e o de um perfil que não pode cancelar naquela situação, 403 (`urn:pedimova:problem:cancellation-not-allowed`). As regras estão nos registros [0022](docs/adr/0022-servico-de-pedidos.md), [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md), [0026](docs/adr/0026-pagamento-e-estorno-por-eventos.md) e [0027](docs/adr/0027-entrega-do-pedido-e-baixa-do-estoque.md).
 
 E as de pagamentos:
 
