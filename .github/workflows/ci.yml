@@ -191,6 +191,28 @@ jobs:
         run: ./mvnw -B -ntp verify
         working-directory: backend/payment-provider
 
+  # The service of the e-mails to the customers, a Maven project of its own.
+  notification:
+    name: Notification service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend/notification-service
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: backend/notification-service/pom.xml
+
+      - name: Build and tests
+        run: ./mvnw -B -ntp verify
+
   # The gateway, a Maven project of its own.
   gateway:
     name: Gateway
@@ -274,6 +296,10 @@ jobs:
 
       - name: Deliveries
         run: npm run e2e:entregas
+        working-directory: frontend
+
+      - name: E-mails to the customers
+        run: npm run e2e:notificacoes
         working-directory: frontend
 
       - name: Access and profiles

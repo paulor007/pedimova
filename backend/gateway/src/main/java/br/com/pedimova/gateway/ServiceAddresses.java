@@ -11,16 +11,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param inventory the service of the stock, as in http://127.0.0.1:8082
  * @param orders the service of the orders, as in http://127.0.0.1:8083
  * @param payments the service of the payments, as in http://127.0.0.1:8084
+ * @param notifications the service of the e-mails to the customers, as in
+ * http://127.0.0.1:8086
  * @param provider the simulated payment provider, as in http://127.0.0.1:8085
  */
 @ConfigurationProperties("pedimova.services")
-record ServiceAddresses(URI masterdata, URI inventory, URI orders, URI payments, URI provider) {
+record ServiceAddresses(URI masterdata, URI inventory, URI orders, URI payments, URI notifications, URI provider) {
 
 	ServiceAddresses {
 		check("masterdata", masterdata);
 		check("inventory", inventory);
 		check("orders", orders);
 		check("payments", payments);
+		check("notifications", notifications);
 		check("provider", provider);
 	}
 
