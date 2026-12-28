@@ -163,6 +163,30 @@ class OrderTableTests {
 			.hasMessageContaining("is not allowed");
 	}
 
+	// RN22 and RN25: money goes back once, all of it, and only from an order that ended.
+	@Test
+	void givesTheMoneyBackOnce() {
+		String refund = "refunded_at = now(), refund_late = false, refunded_cents = ";
+		assertRefused(() -> update(refund + 100, order("PAID")), "customer_order_refund_valid");
+		long number = order("CANCELLED");
+		assertRefused(() -> update(refund + 99, number), "customer_order_refund_valid");
+		assertRefused(() -> update("refunded_at = now()", number), "customer_order_refund_whole");
+
+		update(refund + 100, number);
+
+		assertRefused(() -> update("refunded_at = now() + interval '1 day'", number), "customer_order_protected");
+		assertRefused(() -> update("refunded_at = NULL, refund_late = NULL, refunded_cents = NULL", number),
+				"customer_order_protected");
+	}
+
+	// The token of a card is only of an order by card, and only until the charge.
+	@Test
+	void keepsATokenOnlyWhileItWaits() {
+		assertRefused(() -> update("card_token = 'card_1'", order("PENDING")), "customer_order_card_token_waits");
+		assertRefused(() -> change(this.orders.byCard("card_1"), "AWAITING_PAYMENT"),
+				"customer_order_card_token_waits");
+	}
+
 	private long order(String status) {
 		return this.orders.order(UUID.randomUUID(), "Ana", 1, 100, status, Instant.now().minusSeconds(60));
 	}

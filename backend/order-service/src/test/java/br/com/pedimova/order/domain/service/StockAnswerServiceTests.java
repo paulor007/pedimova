@@ -74,7 +74,7 @@ class StockAnswerServiceTests {
 
 		assertThat(statusOf(number)).isEqualTo("AWAITING_PAYMENT");
 		assertThat(history(number)).containsExactly("PENDING ORDERS", "AWAITING_PAYMENT INVENTORY");
-		assertThat(events()).containsExactly("order.created " + number);
+		assertThat(events()).containsExactly("order.created " + number, "payment.requested " + number);
 	}
 
 	@Test
@@ -148,7 +148,7 @@ class StockAnswerServiceTests {
 
 		if (cancellation instanceof OutdatedVersionException) {
 			assertThat(statusOf(number)).isEqualTo("AWAITING_PAYMENT");
-			assertThat(events()).containsExactly("order.created " + number);
+			assertThat(events()).containsExactly("order.created " + number, "payment.requested " + number);
 		}
 		else {
 			assertThat(cancellation).isNotInstanceOf(Throwable.class);
@@ -157,10 +157,38 @@ class StockAnswerServiceTests {
 		}
 	}
 
+	// RF19: the payments get what a charge needs, and the token does not stay behind.
+	@Test
+	void asksForThePaymentWithTheTokenOfTheCard() {
+		long number = this.orders.byCard("card_1");
+
+		this.answers.reserved(UUID.randomUUID(), idOf(number));
+
+		assertThat(this.jdbc.sql("SELECT (order_state - 'id')::text FROM outbox_event WHERE type = 'payment.requested'")
+			.query(String.class)
+			.single())
+			.isEqualTo("{\"number\": " + number
+					+ ", \"cardToken\": \"card_1\", \"totalCents\": 200, \"paymentMethod\": \"CARD\"}");
+		assertThat(this.jdbc.sql("SELECT count(card_token) FROM customer_order").query(Integer.class).single())
+			.isZero();
+	}
+
+	// Created before there were payments: nobody could charge it.
+	@Test
+	void doesNotAskForThePaymentOfACardItDoesNotHave() {
+		long number = this.orders.byCard(null);
+
+		this.answers.reserved(UUID.randomUUID(), idOf(number));
+
+		assertThat(statusOf(number)).isEqualTo("AWAITING_PAYMENT");
+		assertThat(events()).containsExactly("order.created " + number);
+	}
+
 	// What goes out of here: the products and how many, and nobody's data.
 	@Test
 	void tellsTheOthersNothingAboutTheCustomer() {
 		order("CANCELLED");
+		order("AWAITING_PAYMENT");
 
 		assertThat(this.jdbc
 			.sql("""
@@ -168,7 +196,8 @@ class StockAnswerServiceTests {
 					    LATERAL (SELECT string_agg(key, ',' ORDER BY key) AS keys FROM jsonb_object_keys(order_state) AS key)
 					""")
 			.query(String.class)
-			.list()).containsExactly("id,items,number");
+			.list()).containsExactlyInAnyOrder("id,items,number", "id,items,number,paid",
+					"cardToken,id,number,paymentMethod,totalCents");
 		assertThat(this.jdbc.sql("SELECT order_state #>> '{items}' FROM outbox_event LIMIT 1")
 			.query(String.class)
 			.single()).matches("\\[\\{\"quantity\": 2, \"productId\": \"[0-9a-f-]{36}\"}]");

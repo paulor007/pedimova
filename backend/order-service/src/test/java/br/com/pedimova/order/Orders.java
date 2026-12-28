@@ -29,15 +29,26 @@ public final class Orders {
 	/** An order of one item, in the status asked for; answers its number. */
 	public long order(UUID customerId, String customer, int quantity, long unitPriceCents, String status,
 			Instant createdAt) {
+		return order(customerId, customer, quantity, unitPriceCents, status, createdAt, "PIX", null);
+	}
+
+	/** A pending order of 200 cents to be paid with the card of the token. */
+	public long byCard(String cardToken) {
+		return order(UUID.randomUUID(), "Ana Lima", 2, 100, "PENDING", Instant.now().minusSeconds(60), "CARD",
+				cardToken);
+	}
+
+	private long order(UUID customerId, String customer, int quantity, long unitPriceCents, String status,
+			Instant createdAt, String paymentMethod, String cardToken) {
 		return this.transaction.execute((transactionStatus) -> {
 			UUID id = UUID.randomUUID();
 			this.jdbc.sql("""
 					INSERT INTO customer_order (id, customer_id, customer_name, customer_email, payment_method,
-					    item_count, total_cents, idempotency_key, created_by, created_at)
-					VALUES (?, ?, ?, 'cliente@example.com', 'PIX', ?, ?, ?, 'someone', ?)
+					    card_token, item_count, total_cents, idempotency_key, created_by, created_at)
+					VALUES (?, ?, ?, 'cliente@example.com', ?, ?, ?, ?, ?, 'someone', ?)
 					""")
-				.params(id, customerId, customer, quantity, quantity * unitPriceCents, UUID.randomUUID(),
-						createdAt.atOffset(ZoneOffset.UTC))
+				.params(id, customerId, customer, paymentMethod, cardToken, quantity, quantity * unitPriceCents,
+						UUID.randomUUID(), createdAt.atOffset(ZoneOffset.UTC))
 				.update();
 			this.jdbc.sql("""
 					INSERT INTO order_item (order_id, line, product_id, sku, product_name, quantity, unit_price_cents)

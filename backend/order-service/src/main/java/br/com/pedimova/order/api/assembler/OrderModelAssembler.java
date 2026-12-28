@@ -4,10 +4,12 @@ import br.com.pedimova.order.api.model.OrderCustomerModel;
 import br.com.pedimova.order.api.model.OrderModel;
 import br.com.pedimova.order.api.model.OrderModel.OrderChangeModel;
 import br.com.pedimova.order.api.model.OrderModel.OrderItemModel;
+import br.com.pedimova.order.api.model.OrderModel.OrderRefundModel;
 import br.com.pedimova.order.api.model.OrderSummaryModel;
 import br.com.pedimova.order.domain.model.Order;
 import br.com.pedimova.order.domain.model.OrderChange;
 import br.com.pedimova.order.domain.model.OrderItem;
+import br.com.pedimova.order.domain.model.Refund;
 
 import org.springframework.stereotype.Component;
 
@@ -26,7 +28,8 @@ public class OrderModelAssembler {
 		return new OrderModel(order.getId(), order.getNumber(), order.getCreatedAt(), order.getUpdatedAt(),
 				customerOf(order), order.getItems().stream().map(OrderModelAssembler::toModel).toList(),
 				order.getItemCount(), order.getTotalCents(), order.getPaymentMethod(), order.getStatus(),
-				order.getCancellationReason(), order.getHistory().stream().map(OrderModelAssembler::toModel).toList());
+				order.getCancellationReason(), order.getHistory().stream().map(OrderModelAssembler::toModel).toList(),
+				toModel(order.getRefund()));
 	}
 
 	private static OrderCustomerModel customerOf(Order order) {
@@ -36,6 +39,10 @@ public class OrderModelAssembler {
 	private static OrderItemModel toModel(OrderItem item) {
 		return new OrderItemModel(item.getProductId(), item.getSku(), item.getProductName(), item.getQuantity(),
 				item.getUnitPriceCents());
+	}
+
+	private static OrderRefundModel toModel(Refund refund) {
+		return (refund != null) ? new OrderRefundModel(refund.at(), refund.amountCents(), refund.late()) : null;
 	}
 
 	private static OrderChangeModel toModel(OrderChange change) {

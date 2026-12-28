@@ -15,7 +15,7 @@ import br.com.pedimova.order.domain.model.PlatformArea;
  */
 public record OrderModel(UUID id, long number, Instant createdAt, Instant updatedAt, OrderCustomerModel customer,
 		List<OrderItemModel> items, int itemCount, long totalCents, PaymentMethod paymentMethod, OrderStatus status,
-		CancellationReason cancellationReason, List<OrderChangeModel> history) {
+		CancellationReason cancellationReason, List<OrderChangeModel> history, OrderRefundModel refund) {
 
 	/** A product, as it was when the order was created (RN03). */
 	public record OrderItemModel(UUID productId, String sku, String productName, int quantity, long unitPriceCents) {
@@ -27,6 +27,10 @@ public record OrderModel(UUID id, long number, Instant createdAt, Instant update
 	 */
 	public record OrderChangeModel(OrderStatus status, Instant at, String accountName, AccessProfile accountProfile,
 			PlatformArea area, String note) {
+	}
+
+	/** What went back to the customer; late when it was paid after the end (RN22). */
+	public record OrderRefundModel(Instant at, long amountCents, boolean late) {
 	}
 
 }

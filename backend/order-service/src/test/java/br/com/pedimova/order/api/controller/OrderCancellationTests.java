@@ -1,15 +1,19 @@
 package br.com.pedimova.order.api.controller;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import br.com.pedimova.order.Orders;
 import br.com.pedimova.order.PostgresTestConfiguration;
 import br.com.pedimova.order.SecurityTestConfiguration;
+import br.com.pedimova.order.TestIdentityProvider;
+import br.com.pedimova.order.core.security.AccessProfile;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,8 +60,8 @@ class OrderCancellationTests {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "PENDING", "AWAITING_PAYMENT" })
-	void cancelsAnOrderThatIsNotPaid(String status) {
+	@ValueSource(strings = { "PENDING", "AWAITING_PAYMENT", "PAID", "PICKING" })
+	void cancelsAnOrderThatHasNotLeft(String status) {
 		long number = order(status);
 
 		MvcTestResult answer = cancel(number, etagOf(number), "  O cliente desistiu  ");
@@ -98,17 +102,48 @@ class OrderCancellationTests {
 		assertThat(statusOf(number)).isEqualTo("AWAITING_PAYMENT");
 	}
 
-	// RN15: a paid order waits for the payments, which give the money back, and one
-	// that left the warehouse is never cancelled.
+	// RF22: the payments hear that there is money to give back.
 	@ParameterizedTest
-	@ValueSource(strings = { "PAID", "PICKING", "SHIPPED", "DELIVERED", "CANCELLED" })
+	@CsvSource({ "PENDING,false", "AWAITING_PAYMENT,false", "PAID,true", "PICKING,true" })
+	void saysWhetherThereIsMoneyToGiveBack(String status, String paid) {
+		long number = order(status);
+
+		assertThat(cancel(number, etagOf(number), "Desistência")).hasStatusOk();
+
+		assertThat(this.jdbc.sql("SELECT order_state ->> 'paid' FROM outbox_event WHERE type = 'order.cancelled'")
+			.query(String.class)
+			.single()).isEqualTo(paid);
+	}
+
+	// RF02: who sells cancels before the payment, and who takes care of the money,
+	// after it.
+	@ParameterizedTest
+	@CsvSource({ "PENDING,ATTENDANT,FINANCE", "AWAITING_PAYMENT,ATTENDANT,FINANCE", "PAID,FINANCE,ATTENDANT",
+			"PICKING,FINANCE,ATTENDANT" })
+	void leavesItToTheProfileOfTheMoment(String status, String allowed, String refused) {
+		long number = order(status);
+
+		assertThat(cancel(number, etagOf(number), "Desistência", refused)).hasStatus(HttpStatus.FORBIDDEN)
+			.bodyJson()
+			.extractingPath("$.type")
+			.isEqualTo("urn:pedimova:problem:cancellation-not-allowed");
+		assertThat(statusOf(number)).isEqualTo(status);
+
+		assertThat(cancel(number, etagOf(number), "Desistência", allowed)).hasStatusOk();
+	}
+
+	// RN15: one that left the warehouse is never cancelled, whoever asks.
+	@ParameterizedTest
+	@ValueSource(strings = { "SHIPPED", "DELIVERED", "CANCELLED" })
 	void refusesAnOrderThatWentFurther(String status) {
 		long number = order(status);
 
-		assertThat(cancel(number, etagOf(number), "Desistência")).hasStatus(HttpStatus.CONFLICT)
-			.bodyJson()
-			.extractingPath("$.type")
-			.isEqualTo("urn:pedimova:problem:transition-not-allowed");
+		for (String profile : List.of("ADMIN", "ATTENDANT", "FINANCE")) {
+			assertThat(cancel(number, etagOf(number), "Desistência", profile)).hasStatus(HttpStatus.CONFLICT)
+				.bodyJson()
+				.extractingPath("$.type")
+				.isEqualTo("urn:pedimova:problem:transition-not-allowed");
+		}
 		assertThat(statusOf(number)).isEqualTo(status);
 	}
 
@@ -145,6 +180,17 @@ class OrderCancellationTests {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{ \"reason\": \"" + reason + "\" }");
 		return ((version != null) ? request.header(HttpHeaders.IF_MATCH, version) : request).exchange();
+	}
+
+	private MvcTestResult cancel(long number, String version, String reason, String profile) {
+		return this.mvc.post()
+			.uri("/orders/{number}/cancellation", number)
+			.header(HttpHeaders.AUTHORIZATION,
+					"Bearer " + TestIdentityProvider.tokenFor(AccessProfile.valueOf(profile)))
+			.header(HttpHeaders.IF_MATCH, version)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{ \"reason\": \"" + reason + "\" }")
+			.exchange();
 	}
 
 	private String etagOf(long number) {

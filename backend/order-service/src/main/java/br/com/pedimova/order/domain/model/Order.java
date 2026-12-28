@@ -3,15 +3,20 @@ package br.com.pedimova.order.domain.model;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
+import br.com.pedimova.order.core.security.AccessProfile;
+import br.com.pedimova.order.domain.exception.CancellationNotAllowedException;
 import br.com.pedimova.order.domain.exception.TransitionNotAllowedException;
 import br.com.pedimova.order.domain.model.OrderDraft.Line;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -36,6 +41,10 @@ import org.hibernate.annotations.UuidGenerator;
 @Entity(name = "CustomerOrder")
 @Table(name = "customer_order")
 public class Order {
+
+	private static final Set<AccessProfile> WHO_SELLS = EnumSet.of(AccessProfile.ADMIN, AccessProfile.ATTENDANT);
+
+	private static final Set<AccessProfile> WHO_GIVES_BACK = EnumSet.of(AccessProfile.ADMIN, AccessProfile.FINANCE);
 
 	@Id
 	@UuidGenerator(style = UuidGenerator.Style.VERSION_7)
@@ -69,6 +78,12 @@ public class Order {
 
 	@Enumerated(EnumType.STRING)
 	private CancellationReason cancellationReason;
+
+	// Of the card, for the charge; it goes away once the charge was asked for.
+	private String cardToken;
+
+	@Embedded
+	private Refund refund;
 
 	private int itemCount;
 
@@ -106,6 +121,7 @@ public class Order {
 			this.items.add(new OrderItem(records.products().get(line.productId()), line.quantity()));
 		}
 		this.paymentMethod = draft.paymentMethod();
+		this.cardToken = draft.cardToken();
 		this.itemCount = this.items.stream().mapToInt(OrderItem::getQuantity).reduce(0, Math::addExact);
 		// RN04: version 1 has no freight and no discount.
 		this.totalCents = this.items.stream().mapToLong(OrderItem::subtotalCents).reduce(0, Math::addExact);
@@ -115,16 +131,19 @@ public class Order {
 		this.history.add(OrderChange.by(account, this, null));
 	}
 
-	/** Whether this is the order the account asked for, and not another one. */
+	/**
+	 * Whether this is the order the account asked for, and not another one. The token of
+	 * a card does not count: it only says how to charge, and may be gone by now.
+	 */
 	public boolean isWhatWasAsked(OrderDraft draft, Account account) {
 		List<Line> lines = this.items.stream()
 			.map((item) -> new Line(item.getProductId(), item.getQuantity()))
 			.toList();
-		return this.createdBy.equals(account.id())
-				&& new OrderDraft(this.customerId, lines, this.paymentMethod).equals(draft);
+		return this.createdBy.equals(account.id()) && this.customerId.equals(draft.customerId())
+				&& this.paymentMethod == draft.paymentMethod() && lines.equals(draft.lines());
 	}
 
-	/** The stock holds every unit (RN07), and the customer may pay. */
+	/** The stock holds every unit (RN07), and the payments are asked for the charge. */
 	public void awaitPayment() {
 		moveTo(OrderStatus.AWAITING_PAYMENT, OrderStatus.PENDING);
 		this.history.add(OrderChange.by(PlatformArea.INVENTORY, this));
@@ -137,13 +156,50 @@ public class Order {
 		this.history.add(OrderChange.by(PlatformArea.INVENTORY, this));
 	}
 
+	/** The customer paid (RF19). */
+	public void pay() {
+		moveTo(OrderStatus.PAID, OrderStatus.AWAITING_PAYMENT);
+		this.history.add(OrderChange.by(PlatformArea.PAYMENTS, this));
+	}
+
+	/** Nobody paid, or nobody could: the order ends (RN10, RN11, RN20). */
+	public void cancelForLackOfPayment(CancellationReason reason) {
+		moveTo(OrderStatus.CANCELLED, OrderStatus.AWAITING_PAYMENT);
+		this.cancellationReason = reason;
+		this.history.add(OrderChange.by(PlatformArea.PAYMENTS, this));
+	}
+
 	/**
-	 * A person gives the order up, before it is paid. Once it is paid there is money to
-	 * give back, which comes with the payments.
+	 * What had been paid went back (RF22). It happens once in an order (RN25), and never
+	 * brings it back.
+	 */
+	public void giveBack(Refund refund) {
+		if (this.status != OrderStatus.CANCELLED) {
+			throw new IllegalStateException("Order " + this.number + " is " + this.status + " and was refunded");
+		}
+		if (this.refund == null) {
+			this.refund = refund;
+		}
+	}
+
+	/**
+	 * A person gives the order up, while it has not left (RN15). Before it is paid, that
+	 * is up to who sells; after that there is money to give back, and it is up to who
+	 * takes care of it (RF02).
 	 * @param reason what the person wrote
 	 */
 	public void cancel(Account account, String reason) {
-		moveTo(OrderStatus.CANCELLED, OrderStatus.PENDING, OrderStatus.AWAITING_PAYMENT);
+		boolean allowed = switch (this.status) {
+			case PENDING, AWAITING_PAYMENT -> WHO_SELLS.contains(account.profile());
+			case PAID, PICKING -> WHO_GIVES_BACK.contains(account.profile());
+			// Nobody does: moveTo says so.
+			case SHIPPED, DELIVERED, CANCELLED -> true;
+		};
+		if (!allowed) {
+			throw new CancellationNotAllowedException(this.number, this.status, account.profile());
+		}
+		moveTo(OrderStatus.CANCELLED, OrderStatus.PENDING, OrderStatus.AWAITING_PAYMENT, OrderStatus.PAID,
+				OrderStatus.PICKING);
 		this.cancellationReason = CancellationReason.USER_REQUEST;
 		this.history.add(OrderChange.by(account, this, reason));
 	}
@@ -154,6 +210,7 @@ public class Order {
 			throw new TransitionNotAllowedException(this.number, this.status, next);
 		}
 		this.status = next;
+		this.cardToken = null;
 	}
 
 	/** Reads the items and the history, for who uses them after the transaction. */
@@ -204,6 +261,11 @@ public class Order {
 	/** Why it was cancelled; null while it was not. */
 	public CancellationReason getCancellationReason() {
 		return this.cancellationReason;
+	}
+
+	/** What went back to the customer; null when nothing did. */
+	public Refund getRefund() {
+		return this.refund;
 	}
 
 	/** Units of every item: 12 for 10 pots and 2 bottles. */
