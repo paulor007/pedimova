@@ -1,8 +1,25 @@
 {
-  "vhosts": [{ "name": "pedimova" }],
+  "vhosts": [
+    {
+      "name": "pedimova"
+    }
+  ],
   "users": [
-    { "name": "masterdata", "password": "masterdata", "tags": [] },
-    { "name": "inventory", "password": "inventory", "tags": [] }
+    {
+      "name": "masterdata",
+      "password": "masterdata",
+      "tags": []
+    },
+    {
+      "name": "inventory",
+      "password": "inventory",
+      "tags": []
+    },
+    {
+      "name": "orders",
+      "password": "orders",
+      "tags": []
+    }
   ],
   "permissions": [
     {
@@ -16,8 +33,15 @@
       "user": "inventory",
       "vhost": "pedimova",
       "configure": "^$",
-      "write": "^$",
-      "read": "^inventory\\.products$"
+      "write": "^pedimova\\.events$",
+      "read": "^inventory\\.(products|orders)$"
+    },
+    {
+      "user": "orders",
+      "vhost": "pedimova",
+      "configure": "^$",
+      "write": "^pedimova\\.events$",
+      "read": "^orders\\.stock$"
     }
   ],
   "exchanges": [
@@ -57,6 +81,40 @@
       "durable": true,
       "auto_delete": false,
       "arguments": {}
+    },
+    {
+      "name": "inventory.orders",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "pedimova.dead",
+        "x-dead-letter-routing-key": "inventory.orders"
+      }
+    },
+    {
+      "name": "inventory.orders.dlq",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "orders.stock",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "pedimova.dead",
+        "x-dead-letter-routing-key": "orders.stock"
+      }
+    },
+    {
+      "name": "orders.stock.dlq",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
     }
   ],
   "bindings": [
@@ -74,6 +132,54 @@
       "destination": "inventory.products.dlq",
       "destination_type": "queue",
       "routing_key": "inventory.products",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "inventory.orders",
+      "destination_type": "queue",
+      "routing_key": "order.created",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "inventory.orders",
+      "destination_type": "queue",
+      "routing_key": "order.cancelled",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.dead",
+      "vhost": "pedimova",
+      "destination": "inventory.orders.dlq",
+      "destination_type": "queue",
+      "routing_key": "inventory.orders",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "orders.stock",
+      "destination_type": "queue",
+      "routing_key": "stock.reserved",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "orders.stock",
+      "destination_type": "queue",
+      "routing_key": "stock.rejected",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.dead",
+      "vhost": "pedimova",
+      "destination": "orders.stock.dlq",
+      "destination_type": "queue",
+      "routing_key": "orders.stock",
       "arguments": {}
     }
   ]

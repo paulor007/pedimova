@@ -82,6 +82,25 @@ public class StockItem {
 		this.physical += adjustment.change();
 	}
 
+	/**
+	 * Promises units to an order: they stay in the warehouse and are no longer available
+	 * (RN08).
+	 */
+	public void reserve(int quantity) {
+		if (getAvailable() < quantity) {
+			throw new IllegalStateException("There are not that many units available");
+		}
+		this.reserved += quantity;
+	}
+
+	/** Takes back a promise: the units are available again. */
+	public void release(int quantity) {
+		if (this.reserved < quantity) {
+			throw new IllegalStateException("There are not that many units reserved");
+		}
+		this.reserved -= quantity;
+	}
+
 	public UUID getProductId() {
 		return this.productId;
 	}

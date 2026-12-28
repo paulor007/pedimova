@@ -122,7 +122,10 @@
       "MovementModel" : {
         "properties" : {
           "accountName" : {
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "at" : {
             "format" : "date-time",
@@ -135,9 +138,13 @@
           "direction" : {
             "enum" : [
               "IN",
-              "OUT"
+              "OUT",
+              null
             ],
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "id" : {
             "format" : "uuid",
@@ -145,9 +152,25 @@
           },
           "kind" : {
             "enum" : [
-              "ADJUSTMENT"
+              "ADJUSTMENT",
+              "RESERVATION",
+              "RELEASE"
             ],
             "type" : "string"
+          },
+          "orderId" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "orderNumber" : {
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
           },
           "product" : {
             "$ref" : "#/components/schemas/MovementProductModel"
@@ -157,15 +180,22 @@
             "type" : "integer"
           },
           "reason" : {
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "type" : {
             "enum" : [
               "ENTRY",
               "LOSS",
-              "COUNT_CORRECTION"
+              "COUNT_CORRECTION",
+              null
             ],
-            "type" : "string"
+            "type" : [
+              "string",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -175,6 +205,8 @@
           "direction",
           "id",
           "kind",
+          "orderId",
+          "orderNumber",
           "product",
           "quantity",
           "reason",

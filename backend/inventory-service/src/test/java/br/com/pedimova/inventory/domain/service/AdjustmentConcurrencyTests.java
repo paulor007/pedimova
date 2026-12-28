@@ -62,15 +62,9 @@ class AdjustmentConcurrencyTests {
 	@MockitoBean
 	private ProductUse productUse;
 
-	// The history refuses to go, so its triggers rest for this one transaction.
 	@AfterEach
 	void clean() {
-		this.transaction.executeWithoutResult((status) -> {
-			this.jdbc.sql("SET LOCAL session_replication_role = replica").update();
-			this.jdbc.sql("DELETE FROM stock_movement").update();
-			this.jdbc.sql("DELETE FROM stock_item").update();
-			this.jdbc.sql("DELETE FROM processed_event").update();
-		});
+		new Stock(this.jdbc).removeAll(this.transaction);
 	}
 
 	@Test

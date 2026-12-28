@@ -1,5 +1,7 @@
 package br.com.pedimova.inventory.domain.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -27,5 +29,14 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID>, Jpa
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select i from StockItem i where i.productId = :productId and i.deletedAt is null")
 	Optional<StockItem> findToChange(UUID productId);
+
+	/**
+	 * The products of an order, each with its row locked as above. Always in the same
+	 * sequence: two orders with the same products then wait for one another, and never
+	 * each for the other. A deleted product may come too; it has no units.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select i from StockItem i where i.productId in :productIds order by i.productId")
+	List<StockItem> findAllToChange(Collection<UUID> productIds);
 
 }

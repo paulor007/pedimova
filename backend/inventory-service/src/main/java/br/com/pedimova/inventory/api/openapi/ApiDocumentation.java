@@ -2,6 +2,7 @@ package br.com.pedimova.inventory.api.openapi;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -77,6 +78,8 @@ class ApiDocumentation {
 					schema.setRequired(new ArrayList<>(((Schema<?>) schema).getProperties().keySet()));
 				}
 			});
+			allowNull(openApi.getComponents().getSchemas().get("MovementModel"), "type", "direction", "reason",
+					"accountName", "orderId", "orderNumber");
 		};
 	}
 
@@ -116,6 +119,19 @@ class ApiDocumentation {
 		responses.addApiResponse("503", problem("The masterdata service did not confirm the use of the product, and "
 				+ "nothing was written (type is urn:pedimova:problem:use-not-registered); or the token could not be "
 				+ "checked"));
+	}
+
+	// A field that may have nothing in it is still there, with null.
+	private static void allowNull(Schema<?> schema, String... properties) {
+		for (String property : properties) {
+			Schema<?> field = schema.getProperties().get(property);
+			Set<String> types = new LinkedHashSet<>((field.getTypes() != null) ? field.getTypes() : Set.of("string"));
+			types.add("null");
+			field.setTypes(types);
+			if (field.getEnum() != null) {
+				field.addEnumItemObject(null);
+			}
+		}
 	}
 
 	// springdoc writes */* when the controller does not name the type; the

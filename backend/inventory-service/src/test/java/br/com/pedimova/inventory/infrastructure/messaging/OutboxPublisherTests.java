@@ -1,0 +1,235 @@
+package br.com.pedimova.inventory.infrastructure.messaging;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+import br.com.pedimova.inventory.PostgresTestConfiguration;
+import br.com.pedimova.inventory.RabbitTestConfiguration;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageDeliveryMode;
+import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/*
+ * From the outbox to RabbitMQ, with the queues and the accounts of the platform. The
+ * tests read the queue as the order service does, with its account.
+ */
+@SpringBootTest
+@Import({ PostgresTestConfiguration.class, RabbitTestConfiguration.class })
+@ExtendWith(OutputCaptureExtension.class)
+class OutboxPublisherTests {
+
+	private static final String QUEUE = "orders.stock";
+
+	@Autowired
+	private OutboxPublisher outboxPublisher;
+
+	@Autowired
+	private JdbcClient jdbc;
+
+	@Autowired
+	private TransactionTemplate transactionTemplate;
+
+	@Autowired
+	private CachingConnectionFactory connectionOfTheService;
+
+	@Autowired
+	private RabbitMQContainer rabbit;
+
+	@Autowired
+	private JsonMapper jsonMapper;
+
+	private CachingConnectionFactory connectionOfTheOrders;
+
+	private RabbitTemplate orders;
+
+	@BeforeEach
+	void startWithNothingWaiting() {
+		this.connectionOfTheOrders = new CachingConnectionFactory(this.rabbit.getHost(), this.rabbit.getAmqpPort());
+		this.connectionOfTheOrders.setVirtualHost("pedimova");
+		this.connectionOfTheOrders.setUsername("orders");
+		this.connectionOfTheOrders.setPassword("orders");
+		this.orders = new RabbitTemplate(this.connectionOfTheOrders);
+		this.jdbc.sql("DELETE FROM outbox_event").update();
+		received();
+	}
+
+	@AfterEach
+	void clean() {
+		this.jdbc.sql("DELETE FROM outbox_event").update();
+		this.connectionOfTheOrders.destroy();
+	}
+
+	@Test
+	void sendsEachEventWithItsIdAndItsOrder() {
+		UUID event = waiting("stock.reserved", 1042);
+
+		this.outboxPublisher.publishWaiting();
+
+		Message message = received().getFirst();
+		assertThat(message.getMessageProperties().getMessageId()).isEqualTo(event.toString());
+		assertThat(message.getMessageProperties().getType()).isEqualTo("stock.reserved");
+		assertThat(message.getMessageProperties().getReceivedRoutingKey()).isEqualTo("stock.reserved");
+		assertThat(message.getMessageProperties().getContentType()).isEqualTo("application/json");
+		assertThat(message.getMessageProperties().getReceivedDeliveryMode()).isEqualTo(MessageDeliveryMode.PERSISTENT);
+		JsonNode body = this.jsonMapper.readTree(message.getBody());
+		assertThat(body.propertyNames()).containsExactlyInAnyOrder("id", "type", "occurredAt", "reservation");
+		assertThat(body.get("id").asString()).isEqualTo(event.toString());
+		assertThat(body.get("occurredAt").asString()).matches("\\d{4}-\\d\\d-\\d\\dT.*Z");
+		assertThat(body.get("reservation").get("orderNumber").asLong()).isEqualTo(1042);
+		assertThat(stillWaiting()).isZero();
+	}
+
+	@Test
+	void sendsEachEventOnce() {
+		waiting("stock.reserved", 1042);
+
+		this.outboxPublisher.publishWaiting();
+		this.outboxPublisher.publishWaiting();
+
+		assertThat(received()).hasSize(1);
+	}
+
+	@Test
+	void sendsInOrderHoweverManyWait() {
+		List<UUID> events = new ArrayList<>();
+		for (int number = 0; number < OutboxPublisher.BATCH * 2 + 5; number++) {
+			events.add(waiting("stock.rejected", number));
+		}
+
+		this.outboxPublisher.publishWaiting();
+
+		assertThat(received()).extracting((message) -> UUID.fromString(message.getMessageProperties().getMessageId()))
+			.containsExactlyElementsOf(events);
+		assertThat(stillWaiting()).isZero();
+	}
+
+	// RabbitMQ stops in the middle of the day: the events wait, the log says so
+	// once, and they go when it is back.
+	@Test
+	void keepsTheEventsWhileRabbitIsDown(CapturedOutput output) throws Exception {
+		waiting("stock.reserved", 1042);
+		rabbitmqctl("stop_app");
+		try {
+			this.outboxPublisher.publishWaiting();
+			this.outboxPublisher.publishWaiting();
+			assertThat(stillWaiting()).isEqualTo(1);
+			assertThat(output.getOut().split("wait in the outbox")).hasSize(2);
+		}
+		finally {
+			rabbitmqctl("start_app");
+			rabbitmqctl("await_startup");
+		}
+
+		this.outboxPublisher.publishWaiting();
+
+		assertThat(received()).hasSize(1);
+		assertThat(stillWaiting()).isZero();
+		assertThat(output).contains("are being published again");
+	}
+
+	// Without a queue to take it, RabbitMQ would accept the event and drop it.
+	@Test
+	void keepsAnEventThatNoQueueTakes() throws Exception {
+		UUID event = waiting("stock.reserved", 1042);
+		rabbitmqctl("delete_queue", "-p", "pedimova", QUEUE);
+		try {
+			this.outboxPublisher.publishWaiting();
+			assertThat(stillWaiting()).isEqualTo(1);
+		}
+		finally {
+			rabbitmqctl("import_definitions", "/etc/rabbitmq/definitions.json");
+		}
+
+		this.outboxPublisher.publishWaiting();
+
+		assertThat(received()).extracting((message) -> message.getMessageProperties().getMessageId())
+			.containsExactly(event.toString());
+	}
+
+	// Two copies of the service: what one is sending, the other leaves alone.
+	@Test
+	void leavesAloneWhatAnotherCopyOfTheServiceIsSending() throws Exception {
+		waiting("stock.reserved", 1042);
+		CountDownLatch taken = new CountDownLatch(1);
+		CountDownLatch released = new CountDownLatch(1);
+		Thread another = Thread.ofVirtual().start(() -> this.transactionTemplate.executeWithoutResult((status) -> {
+			this.jdbc.sql("SELECT id FROM outbox_event FOR UPDATE").query().listOfRows();
+			taken.countDown();
+			await(released);
+		}));
+		await(taken);
+
+		this.outboxPublisher.publishWaiting();
+
+		assertThat(received()).isEmpty();
+		released.countDown();
+		another.join();
+		this.outboxPublisher.publishWaiting();
+		assertThat(received()).hasSize(1);
+	}
+
+	private UUID waiting(String type, long orderNumber) {
+		return this.jdbc.sql("""
+				INSERT INTO outbox_event (type, reservation)
+				VALUES (:type, jsonb_build_object('orderNumber', :number::bigint))
+				RETURNING id
+				""").param("type", type).param("number", orderNumber).query(UUID.class).single();
+	}
+
+	private int stillWaiting() {
+		return this.jdbc.sql("SELECT count(*) FROM outbox_event WHERE published_at IS NULL")
+			.query(Integer.class)
+			.single();
+	}
+
+	private List<Message> received() {
+		List<Message> messages = new ArrayList<>();
+		Message message = this.orders.receive(QUEUE);
+		while (message != null) {
+			messages.add(message);
+			message = this.orders.receive(QUEUE);
+		}
+		return messages;
+	}
+
+	private void rabbitmqctl(String... command) throws IOException, InterruptedException {
+		List<String> all = new ArrayList<>(List.of("rabbitmqctl"));
+		all.addAll(List.of(command));
+		var result = this.rabbit.execInContainer(all.toArray(String[]::new));
+		assertThat(result.getExitCode()).as(result.getStderr()).isZero();
+		this.connectionOfTheService.resetConnection();
+		this.connectionOfTheOrders.resetConnection();
+	}
+
+	private static void await(CountDownLatch latch) {
+		try {
+			assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+		}
+		catch (InterruptedException ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
+}

@@ -59,8 +59,19 @@ public class StockMovement {
 
 	private UUID idempotencyKey;
 
+	private UUID orderId;
+
+	private Long orderNumber;
+
 	// JPA builds the object empty and then fills its fields from the row.
 	protected StockMovement() {
+	}
+
+	private StockMovement(StockItem item, MovementKind kind, int quantity) {
+		this.item = item;
+		this.kind = kind;
+		this.quantity = quantity;
+		this.availableAfter = item.getAvailable();
 	}
 
 	/**
@@ -68,16 +79,31 @@ public class StockMovement {
 	 * @param key the key the client made for this adjustment
 	 */
 	public StockMovement(StockItem item, Adjustment adjustment, Account account, UUID key) {
-		this.item = item;
-		this.kind = MovementKind.ADJUSTMENT;
+		this(item, MovementKind.ADJUSTMENT, adjustment.quantity());
 		this.adjustmentType = adjustment.type();
 		this.direction = adjustment.direction();
-		this.quantity = adjustment.quantity();
-		this.availableAfter = item.getAvailable();
 		this.reason = adjustment.reason();
 		this.accountId = account.id();
 		this.accountName = account.name();
 		this.idempotencyKey = key;
+	}
+
+	/** The line of the units that the product has just promised to an order. */
+	public static StockMovement reservation(StockItem item, int quantity, UUID orderId, long orderNumber) {
+		return ofOrder(item, MovementKind.RESERVATION, quantity, orderId, orderNumber);
+	}
+
+	/** The line of the units that a cancelled order has just given back. */
+	public static StockMovement release(StockItem item, int quantity, UUID orderId, long orderNumber) {
+		return ofOrder(item, MovementKind.RELEASE, quantity, orderId, orderNumber);
+	}
+
+	private static StockMovement ofOrder(StockItem item, MovementKind kind, int quantity, UUID orderId,
+			long orderNumber) {
+		StockMovement movement = new StockMovement(item, kind, quantity);
+		movement.orderId = orderId;
+		movement.orderNumber = orderNumber;
+		return movement;
 	}
 
 	/** Whether this line is what the account asked for, and not something else. */
@@ -103,10 +129,12 @@ public class StockMovement {
 		return this.kind;
 	}
 
+	/** The kind of adjustment; null when it was an order that moved the units. */
 	public AdjustmentType getAdjustmentType() {
 		return this.adjustmentType;
 	}
 
+	/** Which way an adjustment went; null for an order, whose kind already says it. */
 	public Direction getDirection() {
 		return this.direction;
 	}
@@ -119,12 +147,24 @@ public class StockMovement {
 		return this.availableAfter;
 	}
 
+	/** Why, for an adjustment; null when it was an order. */
 	public String getReason() {
 		return this.reason;
 	}
 
+	/** Who made the adjustment; null when it was an order. */
 	public String getAccountName() {
 		return this.accountName;
+	}
+
+	/** The order that moved the units; null when it was a person. */
+	public UUID getOrderId() {
+		return this.orderId;
+	}
+
+	/** The number of that order, such as 1042; null when it was a person. */
+	public Long getOrderNumber() {
+		return this.orderNumber;
 	}
 
 }

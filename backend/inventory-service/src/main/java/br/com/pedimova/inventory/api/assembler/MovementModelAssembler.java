@@ -18,7 +18,8 @@ public class MovementModelAssembler {
 		return new MovementModel(movement.getId(), movement.getOccurredAt(),
 				new MovementProductModel(item.getProductId(), item.getSku(), item.getName()), movement.getKind(),
 				movement.getAdjustmentType(), movement.getDirection(), movement.getQuantity(),
-				movement.getAvailableAfter(), movement.getReason(), movement.getAccountName());
+				movement.getAvailableAfter(), movement.getReason(), movement.getAccountName(), movement.getOrderId(),
+				movement.getOrderNumber());
 	}
 
 }
