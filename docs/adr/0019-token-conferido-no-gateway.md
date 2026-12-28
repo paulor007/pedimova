@@ -3,6 +3,7 @@
 - Situação: Aceita
 - Data: 2026-12-27
 - Complementa o registro [0014](0014-acesso-com-keycloak.md): muda a validade do token e declara a tolerância de relógio. Substitui o item 3 do [0018](0018-gateway-e-a-plataforma-com-um-comando.md), que deixava o gateway passar o token adiante sem conferir.
+- Complementado pelo registro [0020](0020-servico-de-estoque.md): o gateway aceita também a audiência `pedimova-inventory`.
 
 ## Contexto
 

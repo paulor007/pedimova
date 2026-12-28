@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está concluída, na versão 0.2.0: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. As demais áreas ainda mostram dados ilustrativos.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está concluída, na versão 0.2.0: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. A E3 — Estoque está concluída, na versão 0.3.0: um segundo serviço, com banco próprio, recebe os produtos por eventos, mostra os saldos, faz ajustes com motivo e guarda cada movimentação. As demais áreas ainda mostram dados ilustrativos.
 
 ## O que é
 
@@ -58,7 +58,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | ---------------------- | ------------------------------------------------------------------- | ------------ |
 | E1 — Cadastros         | Cadastrar, editar, desativar e excluir produtos e clientes          | Concluída    |
 | E2 — Acesso e perfis   | Entrar com os quatro perfis e ver só o permitido                    | Concluída    |
-| E3 — Estoque           | Ajustar o estoque e ver as movimentações                            | Planejada    |
+| E3 — Estoque           | Ajustar o estoque e ver as movimentações                            | Concluída    |
 | E4 — Pedidos e reserva | Criar pedidos que reservam estoque ou são cancelados por falta dele | Planejada    |
 | E5 — Pagamentos        | Pagar com PIX ou cartão; expirar, recusar, cancelar com estorno     | Planejada    |
 | E6 — Entrega e e-mails | Separar, enviar e entregar; o cliente recebe os e-mails             | Planejada    |
@@ -67,7 +67,9 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada    |
 | E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Planejada    |
 
-**Mudança de ordem:** a E2 começou antes do fim da E1. As duas estão completas. Da E2 fazem parte a E2.1 (Keycloak com os quatro perfis), a E2.2 (o token conferido também no gateway, no registro [0019](docs/adr/0019-token-conferido-no-gateway.md)), a E2.3 (permissões conferidas no serviço, com 401 e 403), a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado) e a E2.5 (a senha só pela página de entrada, o [roteiro de verificação](#roteiro-de-verificação-da-e2) e a versão 0.2.0). Segue a E3. O motivo da mudança está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)). A R2 põe as ações secundárias de um cadastro num menu ao lado da situação. A R3 permite ao Administrador excluir de vez um cadastro que nunca foi usado (registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md)). A E1.8 põe o gateway na frente do serviço e a plataforma inteira num comando (registro [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md)), e a E1.9 fecha a entrega com o [roteiro de verificação](#roteiro-de-verificação-da-e1).
+**Mudança de ordem:** a E2 começou antes do fim da E1. As duas estão completas. Da E2 fazem parte a E2.1 (Keycloak com os quatro perfis), a E2.2 (o token conferido também no gateway, no registro [0019](docs/adr/0019-token-conferido-no-gateway.md)), a E2.3 (permissões conferidas no serviço, com 401 e 403), a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado) e a E2.5 (a senha só pela página de entrada, o [roteiro de verificação](#roteiro-de-verificação-da-e2) e a versão 0.2.0). O motivo da mudança está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)). A R2 põe as ações secundárias de um cadastro num menu ao lado da situação. A R3 permite ao Administrador excluir de vez um cadastro que nunca foi usado (registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md)). A E1.8 põe o gateway na frente do serviço e a plataforma inteira num comando (registro [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md)), e a E1.9 fecha a entrega com o [roteiro de verificação](#roteiro-de-verificação-da-e1).
+
+Da E3 fazem parte a E3.1 (o serviço de estoque, com banco próprio, no registro [0020](docs/adr/0020-servico-de-estoque.md)), a E3.2 e a E3.3 (o RabbitMQ, os eventos gravados junto com cada mudança e o consumidor que aplica cada um uma vez, no registro [0021](docs/adr/0021-eventos-entre-os-servicos.md)), a E3.4 (saldos, ajustes e movimentações), a E3.5 (as telas de estoque) e a E3.6 (o [roteiro de verificação](#roteiro-de-verificação-da-e3) e a versão 0.3.0). Segue a E4.
 
 A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -85,13 +87,13 @@ A arquitetura prevê cinco serviços:
 - Notificações
 - Cadastros
 
-Cada serviço terá suas próprias responsabilidades e seu próprio banco de dados.
+Cada serviço terá suas próprias responsabilidades e seu próprio banco de dados. Cadastros e Estoque já funcionam assim.
 
 **Comunicação entre serviços**
 
-A comunicação será baseada principalmente em eventos distribuídos pelo RabbitMQ.
+A comunicação é baseada principalmente em eventos distribuídos pelo RabbitMQ. Hoje, o serviço de cadastros avisa cada mudança de um produto, e o de estoque mantém a sua cópia.
 
-Chamadas HTTP serão utilizadas quando uma resposta imediata for necessária, como nas validações de clientes e produtos.
+Chamadas HTTP são utilizadas quando uma resposta imediata é necessária: antes da primeira movimentação de um produto, o estoque registra o uso dele no serviço de cadastros e espera a resposta.
 
 **Entrada e segurança**
 
@@ -101,15 +103,18 @@ A plataforma prevê:
 - Autenticação e autorização com Keycloak.
 - Controle de acesso baseado nos quatro perfis de usuário.
 
-**Padrões e mecanismos planejados**
+**Padrões e mecanismos em uso**
 
-- Saga coreografada com ações de compensação.
 - Transactional Outbox.
 - Consumidores idempotentes.
 - Chaves de idempotência.
 - Controle de versão otimista.
-- Circuit Breaker, timeout e novas tentativas.
 - Dead Letter Queue (DLQ).
+
+**Padrões e mecanismos planejados**
+
+- Saga coreografada com ações de compensação.
+- Circuit Breaker, timeout e novas tentativas nas chamadas entre serviços.
 - Processamento agendado.
 - Rastreamento distribuído.
 
@@ -141,7 +146,7 @@ Esses indicadores representam o escopo planejado e não funcionalidades já conc
 | Banco de dados      | PostgreSQL 18, Flyway, Testcontainers nos testes                                                 | Em uso (E1)        |
 | Execução            | Docker Compose, com nginx nas telas                                                              | Em uso (E1)        |
 | Segurança           | Keycloak 26, OAuth 2.0 e OIDC com PKCE, Spring Security (JWT), oidc-client-ts                    | Em uso (E2)        |
-| Mensageria          | RabbitMQ                                                                                         | A partir da E3     |
+| Mensageria          | RabbitMQ 4.4, Spring AMQP                                                                        | Em uso (E3)        |
 | Resiliência         | Resilience4j                                                                                     | Planejada          |
 | Observabilidade     | OpenTelemetry, Jaeger, Prometheus, Grafana                                                       | A partir da E4     |
 
@@ -194,7 +199,7 @@ O link copiado leva só o identificador do cadastro: quem o abre precisa entrar,
 
 **Exclusão definitiva**
 
-O Administrador pode excluir de vez um produto ou um cliente que nunca foi usado, como um cadastro feito por engano. A janela pede o SKU, o CPF ou o CNPJ do cadastro, e o botão só acende quando o texto confere. O que já foi citado por um pedido, mesmo cancelado, ou por uma movimentação de estoque nunca é excluído: a opção não aparece, e a seção Situação explica por quê. A exclusão não tem volta e fica registrada no banco, sem o nome nem o documento do cliente. Hoje nenhum cadastro real conta como usado, porque o estoque e os pedidos ainda não têm serviço: eles vão marcar o uso antes de gravar. As regras, as respostas da API e os limites estão no registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md).
+O Administrador pode excluir de vez um produto ou um cliente que nunca foi usado, como um cadastro feito por engano. A janela pede o SKU, o CPF ou o CNPJ do cadastro, e o botão só acende quando o texto confere. O que já foi citado por um pedido, mesmo cancelado, ou por uma movimentação de estoque nunca é excluído: a opção não aparece, e a seção Situação explica por quê. A exclusão não tem volta e fica registrada no banco, sem o nome nem o documento do cliente. Um produto passa a contar como usado antes da sua primeira movimentação de estoque. Os clientes vão contar com os pedidos, na E4. As regras, as respostas da API e os limites estão no registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md).
 
 **Testes automatizados**
 
@@ -204,11 +209,19 @@ O comportamento dos componentes é testado num navegador de verdade: janelas mod
 
 **Dados de demonstração e serviços**
 
-As telas pedem dados a contratos de serviço, um por área (pedidos, clientes, produtos, estoque e pagamentos), com busca, filtros, ordenação e páginas de 20 linhas. Produtos e clientes já vêm do serviço de cadastros, em Java, com PostgreSQL. As demais áreas continuam numa demonstração que gera um cenário coerente e o guarda no navegador, restaurado todo dia às 3h.
+As telas pedem dados a contratos de serviço, um por área (pedidos, clientes, produtos, estoque e pagamentos), com busca, filtros, ordenação e páginas de 20 linhas. Produtos, clientes e estoque já vêm dos serviços em Java, com PostgreSQL. As demais áreas continuam numa demonstração que gera um cenário coerente e o guarda no navegador, restaurado todo dia às 3h.
 
 A cada entrega, a área ganha uma implementação que chama a API Java, e as telas passam a usá-la sem precisar mudar enquanto o contrato for preservado. As regras de negócio ficam no backend; a demonstração continua para os testes e para o uso sem o backend, só para leitura: ela recusa gravações com uma mensagem, sem simular que gravou.
 
-Os tipos que o frontend usa para falar com a API são gerados da descrição OpenAPI do serviço, guardada em [`contracts`](contracts/README.md), e a CI falha quando o código, a descrição e os tipos divergem. O que a API ainda não tem, como o estoque disponível de um produto (E3) e os pedidos de um cliente (E4), não aparece nas telas, em vez de aparecer com um número inventado.
+Os tipos que o frontend usa para falar com a API são gerados da descrição OpenAPI de cada serviço, guardada em [`contracts`](contracts/README.md), e a CI falha quando o código, a descrição e os tipos divergem. O que a API ainda não tem, como os pedidos de um cliente (E4), não aparece nas telas, em vez de aparecer com um número inventado.
+
+**Estoque**
+
+A tela de estoque tem duas abas. **Saldos** mostra o físico, o reservado, o disponível, o mínimo e o alerta de cada produto, com busca e o filtro **Abaixo do mínimo**. **Movimentações** mostra cada mudança: quando, quanto, o saldo que ficou, o motivo e quem fez.
+
+A janela de ajuste recebe o tipo (entrada, saída por perda ou correção de contagem), a quantidade e o motivo, que é obrigatório, e mostra o disponível que vai ficar. Ela se abre também a partir de um produto, em **Registrar entrada de estoque**. Se a resposta se perde no caminho, confirmar de novo não ajusta duas vezes.
+
+A lista de produtos mostra o disponível, lido à parte: com o estoque parado, a coluna diz "indisponível agora", e o resto da lista continua.
 
 **Organização do domínio**
 
@@ -263,9 +276,12 @@ Abra `http://localhost:5173`, com `localhost`: é o único endereço que o Keycl
 | Parte                 | Endereço                | O que faz                                                    |
 | --------------------- | ----------------------- | ------------------------------------------------------------ |
 | Telas                 | `http://localhost:5173` | Serve as telas e repassa `/api` ao gateway                   |
-| Gateway               | `http://localhost:8080` | A porta única da API, em `/api/products` e `/api/customers`  |
+| Gateway               | `http://localhost:8080` | A porta única da API, em `/api/products`, `/api/customers` e `/api/stock` |
 | Serviço de cadastros  | sem porta publicada     | Produtos e clientes; só o gateway chega a ele                |
+| Serviço de estoque    | sem porta publicada     | Saldos, ajustes e movimentações; só o gateway chega a ele    |
 | PostgreSQL            | `127.0.0.1:5433`        | O banco do serviço de cadastros                              |
+| PostgreSQL            | `127.0.0.1:5434`        | O banco do serviço de estoque                                |
+| RabbitMQ              | `127.0.0.1:5672`        | Os eventos entre os serviços                                 |
 | Keycloak              | `http://localhost:8180` | A página de entrada, as contas e os perfis                   |
 
 Todas as portas atendem só neste computador. Outros comandos úteis:
@@ -276,9 +292,9 @@ docker compose logs -f    # o que cada parte está dizendo
 docker compose down       # para tudo e guarda os dados
 ```
 
-`docker compose down -v` também apaga o banco, com todos os cadastros.
+`docker compose down -v` também apaga os bancos, com todos os cadastros e o estoque.
 
-Depois de baixar uma versão nova, recrie os contêineres com `docker compose up -d --build --wait --force-recreate`. O banco guarda os cadastros; o Keycloak, que lê o realm só ao ser criado, passa a usar o arquivo novo.
+Depois de baixar uma versão nova, recrie os contêineres com `docker compose up -d --build --wait --force-recreate`. Os bancos guardam os dados; o Keycloak, que lê o realm só ao ser criado, passa a usar o arquivo novo. Vindo da versão 0.2.0, o estoque começa com todos os produtos já cadastrados, com saldo zero.
 
 #### Para desenvolver
 
@@ -294,9 +310,9 @@ npm ci
 npm run dev
 ```
 
-A aplicação fica em `http://localhost:5173`. O Vite repassa `/api` para `http://127.0.0.1:8080`; outro gateway pode ser indicado em `PEDIMOVA_API_TARGET` ao iniciar o Vite. Uma build que fale com a API em outro endereço usa `VITE_API_URL` (veja `.env.example`); se for outra origem, o gateway precisa antes passar a aceitá-la, porque hoje não aceita nenhuma. Para mexer nos serviços, veja [Gateway e serviço de cadastros](#gateway-e-serviço-de-cadastros-backend).
+A aplicação fica em `http://localhost:5173`. O Vite repassa `/api` para `http://127.0.0.1:8080`; outro gateway pode ser indicado em `PEDIMOVA_API_TARGET` ao iniciar o Vite. Uma build que fale com a API em outro endereço usa `VITE_API_URL` (veja `.env.example`); se for outra origem, o gateway precisa antes passar a aceitá-la, porque hoje não aceita nenhuma. Para mexer nos serviços, veja [Gateway e serviços](#gateway-e-serviços-backend).
 
-Sem a API, as telas de produtos e de clientes mostram que não conseguiram carregar e oferecem tentar de novo; as demais áreas continuam funcionando com a demonstração. Sem o Keycloak, a página de acesso avisa que o serviço de acesso não respondeu, e não há outra forma de entrar.
+Sem a API, as telas de produtos, de clientes e de estoque mostram que não conseguiram carregar e oferecem tentar de novo; as demais áreas continuam funcionando com a demonstração. Sem o Keycloak, a página de acesso avisa que o serviço de acesso não respondeu, e não há outra forma de entrar.
 
 Para os testes de componentes, instale também o navegador que eles usam: `npx playwright install chromium`.
 
@@ -306,7 +322,7 @@ O catálogo de componentes, disponível apenas em desenvolvimento, fica em `http
 
 Da pasta do projeto, com só o Docker instalado:
 
-1. Rode `docker compose up -d --build --wait`. O comando termina sem erro, e `docker compose ps` mostra as cinco partes como `healthy`.
+1. Rode `docker compose up -d --build --wait`. O comando termina sem erro, e `docker compose ps` mostra todas as partes como `healthy`.
 2. Abra `http://localhost:5173`, use **Acessar Plataforma**, escolha **Administrador** e entre com a conta desse perfil.
 3. Em **Produtos**, use **Novo produto** e salve sem preencher: cada campo obrigatório mostra o que falta. Preencha, salve e recarregue a página: o produto continua lá.
 4. Cadastre outro produto com o mesmo SKU: o campo SKU diz que ele já existe.
@@ -345,6 +361,33 @@ Com a plataforma de pé. No PowerShell do Windows, use `curl.exe` no lugar de `c
 11. Tente entrar sem a página, direto no Keycloak, com `curl -i -d grant_type=password -d client_id=admin-cli -d username=estoquista -d password=qualquer http://localhost:8180/realms/pedimova/protocol/openid-connect/token`: 401, com `invalid_client`. Com a senha certa, a resposta é a mesma.
 12. Pare o Keycloak, com `docker compose stop keycloak`, e tente entrar: a página diz que o serviço de acesso não respondeu. Uma aba em que você já tinha entrado volta à página de acesso em até 2 minutos, com "Sua sessão expirou. Entre de novo.". Suba-o de novo com `docker compose up -d --wait keycloak`.
 
+### Roteiro de verificação da E3
+
+Com a plataforma de pé e um produto novo, cadastrado pelo **Administrador** com estoque mínimo 5.
+
+**Do produto ao estoque**
+
+1. Abra **Estoque** e busque o produto pelo SKU: ele já está lá, com saldo zero e **Sem estoque**, sem ninguém o ter cadastrado de novo. Mude o nome dele em **Produtos** e volte: o nome novo chega em um instante.
+2. No cadastro do produto, use **Registrar entrada de estoque**. Confirme sem o motivo: a janela pede um. Dê entrada de 3 unidades: o disponível passa a 3, e o alerta, a **Abaixo do mínimo**. Marque o filtro **Abaixo do mínimo**: o produto aparece.
+3. Use **Ajustar**, escolha **Saída por perda** e peça 4: a janela diz que só há 3. Tire 1.
+4. No relógio ao lado do botão, abra o histórico: as duas movimentações estão lá, com o saldo que cada uma deixou, o motivo e o seu nome.
+5. Volte ao cadastro do produto. Nos três pontos, **Excluir definitivamente** não aparece mais, e a seção Situação explica por quê: ele já tem movimentação.
+
+**Cada perfil**
+
+6. Entre como **Estoquista**: ajusta o estoque como o Administrador. Como **Atendente**: vê saldos e movimentações, sem o botão **Ajustar**. Como **Financeiro**: Estoque não aparece no menu, mas a lista de produtos mostra o disponível.
+
+**Com uma parte parada**
+
+7. Rode `docker compose stop inventory-service` e abra **Produtos**: a coluna **Disponível** diz "indisponível agora", e o resto da lista funciona. Rode `docker compose up -d --wait inventory-service`.
+8. Rode `docker compose stop rabbitmq` e cadastre um produto: ele é salvo. Em **Estoque**, ele ainda não existe. Rode `docker compose up -d --wait rabbitmq`: ele aparece sozinho, em até um minuto.
+9. Rode `docker compose stop masterdata-service` e, em **Estoque**, dê entrada nesse produto: o ajuste é recusado, e nada é gravado, porque o uso dele não pôde ser registrado. Um produto que já tinha movimentação aceita o ajuste. Rode `docker compose up -d --wait masterdata-service` e confirme de novo.
+
+**As filas**
+
+10. Veja as filas com `docker compose exec rabbitmq rabbitmqctl -p pedimova list_queues name messages`: `inventory.products` e `inventory.products.dlq` estão vazias. Uma mensagem que o estoque não consegue ler vai para a segunda.
+11. Para reenviar ao estoque todos os produtos, sem efeito repetido, rode `docker compose exec masterdata-db psql -U masterdata -c "UPDATE outbox_event SET published_at = NULL"`: os saldos continuam iguais.
+
 ### Scripts disponíveis
 
 | Comando                | Finalidade                                       |
@@ -360,19 +403,21 @@ Com a plataforma de pé. No PowerShell do Windows, use `curl.exe` no lugar de `c
 | `npm run api:types`    | Gera os tipos da API a partir de `contracts`     |
 | `npm run api:types:check` | Confere se os tipos da API estão em dia       |
 | `npm run e2e`          | Executa o teste de ponta a ponta dos cadastros   |
+| `npm run e2e:estoque`  | Executa o teste de ponta a ponta do estoque      |
 | `npm run e2e:acesso`   | Executa o teste de ponta a ponta do acesso       |
 | `npm run e2e:inatividade` | Executa o teste de ponta a ponta da inatividade |
 | `npm run e2e:plataforma` | Executa o teste de ponta a ponta da plataforma no Docker |
 
 Para rodar os testes de componentes em outros navegadores, instale-os com `npx playwright install firefox webkit` e indique quais usar: `TEST_BROWSERS=firefox,webkit npx vitest run --project browser`.
 
-Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
+Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
 
 ```bash
 docker compose stop
 docker compose -p pedimova-e2e up -d --build --wait
 cd frontend
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:plataforma
+E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:estoque
 npm run e2e
 npm run e2e:acesso
 npm run e2e:inatividade
@@ -381,36 +426,44 @@ docker compose -p pedimova-e2e down -v
 
 - `e2e/plataforma.e2e.ts` prova o que o comando único sobe: cada parte pronta, só as portas previstas e só neste computador, o caminho das telas ao serviço, o que o gateway não abre, o serviço que para e volta, e nenhum dado pessoal no log de nenhum contêiner. Ele só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/masterdata.e2e.ts` usa as telas de produtos e de clientes, do cadastro à volta para a lista com os filtros, à pergunta antes de sair sem salvar, ao menu de ações e à exclusão definitiva. Com `E2E_DB_CONTAINER`, o nome do contêiner do PostgreSQL, prova também que um cadastro já usado não sai e que a exclusão fica registrada. O que se copia vai à área de transferência do Chromium e, no Firefox e no WebKit, a uma de teste. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam.
+- `e2e/estoque.e2e.ts` prova o estoque: o produto que chega sozinho e acompanha o cadastro, os ajustes com o nome de quem fez, o disponível que não fica abaixo de zero nem com saídas simultâneas, o pedido repetido que vale uma vez, a matriz de perfis, o produto com movimentação que não pode ser excluído e a rota interna que o gateway não abre. Para o serviço de cadastros, o RabbitMQ, o banco do estoque e o próprio estoque, um de cada vez, e confere que nada se perde nem é gravado pela metade. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/acesso.e2e.ts` prova o acesso: a página de entrada de cada perfil e a entrada nos quatro, a senha errada, o endereço direto sem sessão, a conta sem o perfil escolhido, o perfil sem permissão na tela e na API, os dados do navegador alterados, a recarga, a saída e a API com tokens reais, inválidos e de outro destino. Com `E2E_KEYCLOAK_ADMIN_PASSWORD` (a senha da conta do console do Keycloak, cujo usuário vai em `E2E_KEYCLOAK_ADMIN_USER` quando não é `admin`), prova também o bloqueio depois de senhas erradas e a sessão encerrada pelo Keycloak com as telas abertas; com `E2E_KEYCLOAK_CONTAINER` (o nome do contêiner), para e sobe o Keycloak para provar que ninguém entra sem ele. Essas três provas mudam o realm por um momento: rode-as num Keycloak descartável.
 - `e2e/inatividade.e2e.ts` prova o fim da sessão depois de 30 minutos sem interação, com o relógio do navegador adiantado pelo próprio teste: duas abas, o aviso aos 28 minutos, continuar numa aba, o fim em todas e no Keycloak, o computador que acorda além do limite, a recarga que não restaura a sessão, a chamada sem token enquanto o fim está a caminho, a tela que não abre com uma renovação terminada depois do limite, a recarga pouco antes do limite que não pede a sessão depois dele, a renovação que chega depois do fim e não reabre a conta anterior e o fim que não espera por um formulário com alterações não salvas. Ele responde às chamadas da API por conta própria e precisa só das telas e do Keycloak.
 
 `E2E_APP_URL` e `E2E_API_URL` indicam outros endereços das telas e da API (por padrão, `http://localhost:5173` e `http://127.0.0.1:8080/api`), `E2E_AUTH_URL` indica outro Keycloak (por padrão, `http://localhost:8180/realms/pedimova`), `E2E_BROWSERS` escolhe os navegadores (por padrão, os três) e `E2E_SCREENSHOTS`, uma pasta, guarda uma captura de cada passo.
 
-### Gateway e serviço de cadastros (backend)
+### Gateway e serviços (backend)
 
-O gateway (`backend/gateway`) recebe as chamadas em `/api` e as passa ao serviço de cadastros (`backend/masterdata-service`). Só passam chamadas com um token válido, que segue até o serviço como veio, e só pelas rotas listadas nele: uma rota nova da API precisa entrar em `ApiRoutes`, e um serviço novo, também na lista de audiências do `application.properties`. Quando o serviço não responde, o gateway diz o que houve: 503 sem conexão, 504 depois de 10 segundos. As decisões estão nos registros [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md) e [0019](docs/adr/0019-token-conferido-no-gateway.md).
+O gateway (`backend/gateway`) recebe as chamadas em `/api` e as passa ao serviço de cadastros (`backend/masterdata-service`) ou ao de estoque (`backend/inventory-service`). Só passam chamadas com um token válido, que segue até o serviço como veio, e só pelas rotas listadas nele: uma rota nova da API precisa entrar em `ApiRoutes`, e um serviço novo, também na lista de audiências do `application.properties`. Quando o serviço não responde, o gateway diz o que houve: 503 sem conexão, 504 depois de 10 segundos. As decisões estão nos registros [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md) e [0019](docs/adr/0019-token-conferido-no-gateway.md).
 
-Para rodar os dois direto no computador é preciso o Java 25 (por exemplo, Eclipse Temurin) e o Docker. O Maven não precisa ser instalado: cada projeto traz o Maven Wrapper (`mvnw`).
+Para rodar os três direto no computador é preciso o Java 25 (por exemplo, Eclipse Temurin) e o Docker. O Maven não precisa ser instalado: cada projeto traz o Maven Wrapper (`mvnw`).
 
-A partir da raiz do repositório, suba o banco e o Keycloak, e depois o serviço:
+A partir da raiz do repositório, suba os bancos, o RabbitMQ e o Keycloak, e depois o serviço de cadastros:
 
 ```bash
-docker compose stop frontend gateway masterdata-service
-docker compose up -d --wait masterdata-db keycloak
+docker compose stop frontend gateway masterdata-service inventory-service
+docker compose up -d --wait masterdata-db inventory-db rabbitmq keycloak
 cd backend/masterdata-service
 ./mvnw spring-boot:run
 ```
 
-Em outro terminal, o gateway:
+Em outro terminal, o serviço de estoque:
+
+```bash
+cd backend/inventory-service
+./mvnw spring-boot:run
+```
+
+E, em mais um, o gateway:
 
 ```bash
 cd backend/gateway
 ./mvnw spring-boot:run
 ```
 
-O banco fica em `127.0.0.1:5433`, e o serviço cria as tabelas ao subir. Os dados continuam no volume do Docker quando o contêiner para.
+O banco dos cadastros fica em `127.0.0.1:5433`, e o do estoque, em `127.0.0.1:5434`; cada serviço cria as próprias tabelas ao subir. Os dados continuam no volume do Docker quando o contêiner para.
 
-O serviço responde em `http://localhost:8081/actuator/health` com HTTP 200:
+O serviço de cadastros responde em `http://localhost:8081/actuator/health`, e o de estoque, em `http://localhost:8082/actuator/health`, com HTTP 200:
 
 ```json
 {
@@ -419,7 +472,7 @@ O serviço responde em `http://localhost:8081/actuator/health` com HTTP 200:
 }
 ```
 
-Para compilar e rodar os testes de cada um: `./mvnw verify`. No serviço de cadastros, o Docker precisa estar em execução: os testes sobem um PostgreSQL próprio, num contêiner descartável, sem tocar no banco do Compose.
+Para compilar e rodar os testes de cada um: `./mvnw verify`. Nos serviços de cadastros e de estoque, o Docker precisa estar em execução: os testes sobem um PostgreSQL e um RabbitMQ próprios, em contêineres descartáveis, sem tocar nos do Compose.
 
 No PowerShell, utilize `.\mvnw.cmd` no lugar de `./mvnw`. No Prompt de Comando, utilize `mvnw.cmd`.
 
@@ -466,9 +519,18 @@ Os espaços no começo e no fim dos textos são descartados, e um complemento em
 
 A lista mostra o tipo, o nome, o documento, o e-mail, o telefone e a situação. A quantidade de pedidos e o histórico de pedidos vêm do serviço de pedidos, numa entrega seguinte.
 
-Toda rota de produtos e de clientes exige um token de acesso do Keycloak no cabeçalho `Authorization: Bearer`, e cada perfil só chama o que a matriz de permissões permite (veja [Acesso e segurança](#acesso-e-segurança)).
+As rotas do estoque, no `inventory-service`:
 
-Com o serviço rodando direto no computador, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`. A mesma descrição, com os tipos de conteúdo, as respostas de erro de cada rota, os cabeçalhos de versão e as regras do CPF e do CNPJ, fica em [`contracts/masterdata-service.openapi.json`](contracts/README.md), que um teste mantém igual ao código.
+- `GET /stock/balances`: os saldos, em páginas de 20, com os parâmetros `search` (parte do nome ou do SKU), `belowMinimum`, `productId` (repetido, até 20, para pedir produtos certos), `sortColumn` (`SKU` ou `AVAILABLE`), `direction` e `page`. Cada saldo traz `physical`, `reserved`, `available`, `minimum` e `alert`;
+- `GET /stock/balances/{productId}`: o saldo de um produto, ou 404 quando o estoque não o conhece;
+- `GET /stock/movements`: as movimentações, da mais nova para a mais antiga, com os parâmetros `productId`, `direction` e `page`;
+- `POST /stock/adjustments`: um ajuste, com `productId`, `type` (`ENTRY`, `LOSS` ou `COUNT_CORRECTION`), `direction` (`IN` ou `OUT`), `quantity`, de 1 a 1.000.000, e `reason`, com até 200 caracteres. O cabeçalho `Idempotency-Key` leva um UUID criado para esse ajuste. Responde 201 com a movimentação, também quando o mesmo pedido se repete.
+
+Um ajuste recusado não grava nada: 409 (`urn:pedimova:problem:insufficient-stock`) quando deixaria o disponível abaixo de zero, 503 (`urn:pedimova:problem:use-not-registered`) quando o uso do produto não pôde ser registrado no serviço de cadastros, e 422 (`urn:pedimova:problem:idempotency-key-reused`) quando a chave já foi de outro ajuste. As regras estão no registro [0020](docs/adr/0020-servico-de-estoque.md), e os eventos que levam os produtos ao estoque, no [0021](docs/adr/0021-eventos-entre-os-servicos.md).
+
+Toda rota de produtos, de clientes e de estoque exige um token de acesso do Keycloak no cabeçalho `Authorization: Bearer`, e cada perfil só chama o que a matriz de permissões permite (veja [Acesso e segurança](#acesso-e-segurança)).
+
+Com o serviço de cadastros rodando direto no computador, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`; as do estoque ficam na porta 8082. As mesmas descrições, com os tipos de conteúdo, as respostas de erro e os cabeçalhos de cada rota, ficam em [`contracts`](contracts/README.md), e um teste de cada serviço as mantém iguais ao código.
 
 ### Acesso e segurança
 
@@ -477,19 +539,20 @@ O acesso segue os registros [0014](docs/adr/0014-acesso-com-keycloak.md) e [0019
 - **Entrada.** O Keycloak confere usuário e senha e guarda as senhas com hash. A entrada usa o fluxo de código de autorização com PKCE S256, e cada entrada pela página de acesso pede a senha. Não há outro caminho: o realm recusa usuário e senha enviados direto. Usuário inexistente, senha errada e conta bloqueada recebem a mesma mensagem. Depois de 5 senhas erradas, a conta fica bloqueada por 1 minuto, com espera crescente até 15 minutos.
 - **Sessão.** O token de acesso vale 2 minutos e é renovado em segundo plano enquanto a pessoa usa a plataforma. Depois de 30 minutos sem interação, em qualquer aba, a sessão termina nas telas e no Keycloak, com um aviso 2 minutos antes. Sair encerra a sessão no Keycloak e nas outras abas do navegador. Os prazos e os limites estão em [Sessão e tokens](#sessão-e-tokens).
 - **Perfis.** O perfil vem dos papéis da conta no Keycloak, nunca da escolha na página de acesso nem do navegador. Cada conta tem exatamente um perfil: uma conta com mais de um não entra nas telas, e a API não lhe concede nada.
-- **API.** O gateway confere a assinatura, o emissor, a audiência (`pedimova-masterdata`) e a validade de cada token, e o serviço confere tudo de novo e aplica a matriz de permissões. Sem token, ou com um token inválido, a resposta é 401, e a chamada nem chega ao serviço; um perfil sem permissão recebe 403 do serviço; quando as chaves do Keycloak não podem ser lidas para conferir o token, 503. As respostas seguem a RFC 9457, e nem elas nem o log repetem o token.
+- **API.** O gateway confere a assinatura, o emissor, a audiência e a validade de cada token, e o serviço confere tudo de novo e aplica a matriz de permissões. Sem token, ou com um token inválido, a resposta é 401, e a chamada nem chega ao serviço; um perfil sem permissão recebe 403 do serviço; quando as chaves do Keycloak não podem ser lidas para conferir o token, 503. As respostas seguem a RFC 9457, e nem elas nem o log repetem o token.
+- **Entre serviços.** O estoque chama o serviço de cadastros com uma identidade própria no Keycloak, que só serve para registrar o uso de um produto. O gateway não abre essa rota, e nenhum perfil, nem o Administrador, pode chamá-la.
 - **Navegador.** Nenhuma senha passa pelo React. Os tokens ficam só na memória da página, e o frontend não cria cookies. Do acesso, o `localStorage` guarda apenas o momento da última interação (`pedimova.ultimaInteracao`), que as abas compartilham, sem token nem dado da pessoa.
 - **Origens.** Nem o gateway nem o serviço liberam CORS por padrão, porque as telas os chamam pela mesma origem. O Keycloak só aceita os endereços de retorno exatos do frontend.
 - **Sem o Keycloak.** Ninguém entra, e não existe acesso alternativo. Uma aba já aberta continua só por alguns minutos.
 
-| Perfil        | Produtos                                            | Clientes                                            |
-| ------------- | --------------------------------------------------- | --------------------------------------------------- |
-| Administrador | Ver, cadastrar, editar, ativar, desativar e excluir | Ver, cadastrar, editar, ativar, desativar e excluir |
-| Atendente     | Ver                                                 | Ver, cadastrar e editar                             |
-| Estoquista    | Ver                                                 | Sem acesso                                          |
-| Financeiro    | Ver                                                 | Ver                                                 |
+| Perfil        | Produtos                                            | Clientes                                            | Estoque                           |
+| ------------- | --------------------------------------------------- | --------------------------------------------------- | --------------------------------- |
+| Administrador | Ver, cadastrar, editar, ativar, desativar e excluir | Ver, cadastrar, editar, ativar, desativar e excluir | Ver e ajustar                     |
+| Atendente     | Ver                                                 | Ver, cadastrar e editar                             | Ver                               |
+| Estoquista    | Ver                                                 | Sem acesso                                          | Ver e ajustar                     |
+| Financeiro    | Ver                                                 | Ver                                                 | Só o disponível, em Produtos      |
 
-As telas e a API aplicam essa mesma matriz. As demais áreas (Painel, Pedidos, Estoque e Pagamentos) ainda usam dados de demonstração: a matriz delas, em `frontend/src/domain/permissions.ts`, vale só nas telas até cada área ter o seu serviço. O Estoquista não vê Pagamentos, e o Financeiro não vê Estoque.
+As telas e a API aplicam essa mesma matriz. As demais áreas (Painel, Pedidos e Pagamentos) ainda usam dados de demonstração: a matriz delas, em `frontend/src/domain/permissions.ts`, vale só nas telas até cada área ter o seu serviço. O Estoquista não vê Pagamentos.
 
 #### Sessão e tokens
 
@@ -536,7 +599,7 @@ Quando a plataforma for publicada, haverá dois ambientes separados:
 - **Demonstração pública.** Cada visitante recebe dados próprios e temporários, isolados dos de outros visitantes, apagados depois de um prazo. As contas de cada perfil não têm senha conhecida, e nenhum dado real entra nesse ambiente.
 - **Ambiente real.** As contas são pessoais, criadas por quem administra o ambiente, fora do repositório, com senha forte e, de preferência, um segundo fator. O realm sai do arquivo de demonstração, as senhas e os segredos ficam num cofre, e tudo passa por HTTPS: o perfil `production` do serviço recusa emissor e origens sem HTTPS e envia o HSTS, e o Keycloak sobe em modo de produção, com banco próprio e nome de host fixo.
 
-O código do serviço é organizado em camadas: `api` (entrada HTTP), `domain` (regras e acesso ao banco) e `core` (configuração e apoio técnico), mais `infrastructure` quando houver um adaptador técnico. Um teste de arquitetura confere as regras entre elas a cada build.
+O código do serviço é organizado em camadas: `api` (entrada HTTP), `domain` (regras e acesso ao banco) e `core` (configuração e apoio técnico), mais `infrastructure` (os adaptadores do RabbitMQ e das chamadas a outros serviços). Um teste de arquitetura confere as regras entre elas a cada build.
 
 O código Java segue o Spring Java Format: `./mvnw spring-javaformat:apply` formata os arquivos, e o build recusa código fora do formato.
 
