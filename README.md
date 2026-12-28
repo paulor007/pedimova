@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está concluída, na versão 0.2.0: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. A E3 — Estoque está concluída, na versão 0.3.0: um segundo serviço, com banco próprio, recebe os produtos por eventos, mostra os saldos, faz ajustes com motivo e guarda cada movimentação. A E4 — Pedidos e reserva está concluída, na versão 0.4.0: um terceiro serviço cria os pedidos, o estoque separa todos os itens ou nenhum, por eventos, e a tela mostra o pedido mudar de situação sozinho. A E5 — Pagamentos está concluída, na versão 0.5.0: um serviço de pagamentos cobra cada pedido por PIX ou cartão num provedor simulado, cancela o que não é pago, e devolve o valor de um pedido pago que é cancelado. O Painel ainda é ilustrativo.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está concluída, na versão 0.2.0: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. A E3 — Estoque está concluída, na versão 0.3.0: um segundo serviço, com banco próprio, recebe os produtos por eventos, mostra os saldos, faz ajustes com motivo e guarda cada movimentação. A E4 — Pedidos e reserva está concluída, na versão 0.4.0: um terceiro serviço cria os pedidos, o estoque separa todos os itens ou nenhum, por eventos, e a tela mostra o pedido mudar de situação sozinho. A E5 — Pagamentos está concluída, na versão 0.5.0: um serviço de pagamentos cobra cada pedido por PIX ou cartão num provedor simulado, cancela o que não é pago, e devolve o valor de um pedido pago que é cancelado. A E6 — Entrega e e-mails está concluída, na versão 0.6.0: a equipe separa, envia e entrega o pedido, o estoque baixa no envio, e um serviço de notificações avisa o cliente por e-mail em cada etapa, com novas tentativas quando o servidor de e-mail falha. O Painel ainda é ilustrativo.
 
 ## O que é
 
@@ -29,7 +29,7 @@ O objetivo é centralizar a operação de uma distribuidora de pequeno ou médio
 
 A plataforma terá quatro perfis de acesso: **Administrador, Atendente, Estoquista e Financeiro**, cada um com permissões específicas.
 
-Na primeira versão, o provedor de pagamentos é simulado: nenhuma cobrança é de verdade, e só cartões de teste são aceitos. As notificações e o painel chegam nas próximas entregas.
+Na primeira versão, o provedor de pagamentos é simulado: nenhuma cobrança é de verdade, e só cartões de teste são aceitos. Os e-mails também não saem da máquina: ficam numa caixa de teste. O painel chega na próxima entrega.
 
 ---
 
@@ -61,7 +61,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E3 — Estoque           | Ajustar o estoque e ver as movimentações                            | Concluída    |
 | E4 — Pedidos e reserva | Criar pedidos que reservam estoque ou são cancelados por falta dele | Concluída    |
 | E5 — Pagamentos        | Pagar com PIX ou cartão; expirar, recusar, cancelar com estorno     | Concluída    |
-| E6 — Entrega e e-mails | Separar, enviar e entregar; o cliente recebe os e-mails             | Em andamento |
+| E6 — Entrega e e-mails | Separar, enviar e entregar; o cliente recebe os e-mails             | Concluída    |
 | E7 — Painel            | Indicadores do dia e métricas técnicas                              | Planejada    |
 | E8 — Eventos           | Ver a trilha de eventos e tratar a DLQ dentro do sistema            | Planejada    |
 | E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada    |
@@ -75,7 +75,7 @@ Da E4 fazem parte a E4.1 a E4.3 (o serviço de pedidos, a chamada ao serviço de
 
 Da E5 fazem parte a E5.1 a E5.5 (o serviço de pagamentos, o provedor simulado, o PIX com prazo, o cartão por token e a confirmação que vale uma vez, no registro [0025](docs/adr/0025-servico-de-pagamentos-e-provedor-simulado.md)), a E5.6 (o pedido que é pago, cancelado ou estornado por eventos, no registro [0026](docs/adr/0026-pagamento-e-estorno-por-eventos.md)), a E5.7 (as telas de pagamentos e o pagamento no pedido) e a E5.8 (o [roteiro de verificação](#roteiro-de-verificação-da-e5) e a versão 0.5.0).
 
-Da E6 já funciona a E6.1: o pedido pago é separado, enviado e entregue, e o estoque baixa no envio (registro [0027](docs/adr/0027-entrega-do-pedido-e-baixa-do-estoque.md)).
+Da E6 fazem parte a E6.1 (a separação, o envio e a entrega, com a baixa do estoque, no registro [0027](docs/adr/0027-entrega-do-pedido-e-baixa-do-estoque.md)), a E6.2 (o serviço de notificações e a caixa de teste dos e-mails, no registro [0028](docs/adr/0028-servico-de-notificacoes-e-emails-de-teste.md)), a E6.3 (as novas tentativas espaçadas e a fila do que não saiu, no registro [0029](docs/adr/0029-novas-tentativas-espacadas-de-email.md)), a E6.4 (as notificações no detalhe do pedido) e a E6.5 (o [roteiro de verificação](#roteiro-de-verificação-da-e6) e a versão 0.6.0).
 
 A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -85,7 +85,7 @@ Cada entrega só termina quando roda de ponta a ponta com um comando, tem testes
 
 **Serviços de negócio**
 
-A arquitetura prevê cinco serviços:
+A arquitetura tem cinco serviços:
 
 - Pedidos
 - Estoque
@@ -93,11 +93,11 @@ A arquitetura prevê cinco serviços:
 - Notificações
 - Cadastros
 
-Cada serviço terá suas próprias responsabilidades e seu próprio banco de dados. Cadastros, Estoque, Pedidos e Pagamentos já funcionam assim.
+Cada serviço tem suas próprias responsabilidades e seu próprio banco de dados.
 
 **Comunicação entre serviços**
 
-A comunicação é baseada principalmente em eventos distribuídos pelo RabbitMQ. Hoje, o serviço de cadastros avisa cada mudança de um produto, e o de estoque mantém a sua cópia. Um pedido criado também vira evento: o estoque separa todos os itens, ou nenhum, e responde com outro. Com os itens separados, o pedido pede a cobrança, e o serviço de pagamentos avisa o que veio dela. Quando o pedido é enviado, o estoque baixa as unidades. As regras estão nos registros [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md), [0026](docs/adr/0026-pagamento-e-estorno-por-eventos.md) e [0027](docs/adr/0027-entrega-do-pedido-e-baixa-do-estoque.md).
+A comunicação é baseada principalmente em eventos distribuídos pelo RabbitMQ. Hoje, o serviço de cadastros avisa cada mudança de um produto, e o de estoque mantém a sua cópia. Um pedido criado também vira evento: o estoque separa todos os itens, ou nenhum, e responde com outro. Com os itens separados, o pedido pede a cobrança, e o serviço de pagamentos avisa o que veio dela. Quando o pedido é enviado, o estoque baixa as unidades. E, quando ele é pago, enviado, entregue ou cancelado, o serviço de notificações escreve ao cliente. As regras estão nos registros [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md), [0026](docs/adr/0026-pagamento-e-estorno-por-eventos.md), [0027](docs/adr/0027-entrega-do-pedido-e-baixa-do-estoque.md) e [0028](docs/adr/0028-servico-de-notificacoes-e-emails-de-teste.md).
 
 Chamadas HTTP são utilizadas quando uma resposta imediata é necessária: antes da primeira movimentação de um produto, o estoque registra o uso dele no serviço de cadastros e espera a resposta.
 
@@ -116,6 +116,7 @@ A plataforma prevê:
 - Chaves de idempotência.
 - Controle de versão otimista.
 - Dead Letter Queue (DLQ).
+- Novas tentativas espaçadas em filas de espera, nos e-mails.
 - Saga coreografada com ações de compensação.
 - Circuit Breaker, timeout e novas tentativas nas chamadas entre serviços.
 - Rastreamento distribuído.
@@ -152,6 +153,7 @@ Esses indicadores representam o escopo planejado e não funcionalidades já conc
 | Segurança           | Keycloak 26, OAuth 2.0 e OIDC com PKCE, Spring Security (JWT), oidc-client-ts                    | Em uso (E2)        |
 | Mensageria          | RabbitMQ 4.4, Spring AMQP                                                                        | Em uso (E3)        |
 | Resiliência         | Resilience4j                                                                                     | Em uso (E4)        |
+| E-mail              | Spring Mail, com Mailpit como caixa de teste                                                     | Em uso (E6)        |
 | Rastreamento        | OpenTelemetry, Jaeger                                                                            | Em uso (E4)        |
 | Métricas            | Prometheus, Grafana                                                                              | A partir da E7     |
 
@@ -214,11 +216,11 @@ O comportamento dos componentes é testado num navegador de verdade: janelas mod
 
 **Dados de demonstração e serviços**
 
-As telas pedem dados a contratos de serviço, um por área (pedidos, clientes, produtos, estoque e pagamentos), com busca, filtros, ordenação e páginas de 20 linhas. As cinco vêm dos serviços em Java, com PostgreSQL. Uma demonstração, usada nos testes e no uso sem o backend, gera um cenário coerente e o guarda no navegador, restaurado todo dia às 3h.
+As telas pedem dados a contratos de serviço, um por área (pedidos, clientes, produtos, estoque, pagamentos e notificações), com busca, filtros, ordenação e páginas de 20 linhas nas listas. Todas vêm dos serviços em Java, com PostgreSQL. Uma demonstração, usada nos testes e no uso sem o backend, gera um cenário coerente e o guarda no navegador, restaurado todo dia às 3h.
 
 Cada área ganhou, na sua entrega, uma implementação que chama a API Java, sem mudar o contrato que as telas usam. As regras de negócio ficam no backend; a demonstração é só para leitura: ela recusa gravações com uma mensagem, sem simular que gravou.
 
-Os tipos que o frontend usa para falar com a API são gerados da descrição OpenAPI de cada serviço, guardada em [`contracts`](contracts/README.md), e a CI falha quando o código, a descrição e os tipos divergem. O que a API ainda não tem, como os e-mails de um pedido (E6), não aparece nas telas, em vez de aparecer com um número inventado.
+Os tipos que o frontend usa para falar com a API são gerados da descrição OpenAPI de cada serviço, guardada em [`contracts`](contracts/README.md), e a CI falha quando o código, a descrição e os tipos divergem. O que a API ainda não tem não aparece nas telas, em vez de aparecer com um número inventado.
 
 **Estoque**
 
@@ -243,6 +245,12 @@ Um pedido é pago por PIX ou por cartão. No PIX, o detalhe do pedido mostra o c
 O pagamento muda na tela sozinho, junto com o pedido. O Administrador tem ali o botão **Pagar no simulador**, que faz o papel do cliente numa demonstração. Cancelar um pedido pago avisa que o valor será devolvido, e a linha do tempo mostra o estorno quando ele acontece.
 
 A lista de pagamentos tem filtros por situação, forma e período. O detalhe mostra a cobrança, cada tentativa no provedor com o tempo de resposta, cada confirmação recebida, inclusive as repetidas, e o estorno. Nenhuma das duas telas altera um pagamento.
+
+**Entrega e notificações**
+
+Num pedido pago, o Administrador e o Estoquista têm um botão para o passo do momento: **Iniciar separação**, **Marcar como enviado**, com o código de rastreio, que é opcional, e **Confirmar entrega**. Se o pedido mudou nesse meio-tempo, a tela pede para conferir antes.
+
+O cartão **Notificações** mostra cada e-mail ao cliente: se foi enviado e quando, se está em nova tentativa e a hora da próxima, ou se não saiu depois de todas. Ele se atualiza sozinho enquanto um e-mail está a caminho e não mostra o endereço. Com o serviço de notificações parado, o resto do pedido continua funcionando.
 
 **Organização do domínio**
 
@@ -297,17 +305,20 @@ Abra `http://localhost:5173`, com `localhost`: é o único endereço que o Keycl
 | Parte                 | Endereço                | O que faz                                                    |
 | --------------------- | ----------------------- | ------------------------------------------------------------ |
 | Telas                 | `http://localhost:5173` | Serve as telas e repassa `/api` ao gateway                   |
-| Gateway               | `http://localhost:8080` | A porta única da API, em `/api/products`, `/api/customers`, `/api/stock`, `/api/orders` e `/api/payments` |
+| Gateway               | `http://localhost:8080` | A porta única da API, em `/api/products`, `/api/customers`, `/api/stock`, `/api/orders`, `/api/payments` e `/api/notifications` |
 | Serviço de cadastros  | sem porta publicada     | Produtos e clientes; só o gateway chega a ele                |
 | Serviço de estoque    | sem porta publicada     | Saldos, ajustes e movimentações; só o gateway chega a ele    |
 | Serviço de pedidos    | sem porta publicada     | Os pedidos; só o gateway chega a ele                         |
 | Serviço de pagamentos | sem porta publicada     | As cobranças; só o gateway e o provedor chegam a ele         |
+| Serviço de notificações | sem porta publicada   | Os e-mails aos clientes; só o gateway chega a ele            |
 | Provedor simulado     | `http://localhost:8085` | Faz o papel da empresa que cobra; não é da Pedimova          |
+| Mailpit               | `http://localhost:8025` | A caixa de teste: mostra os e-mails e não entrega nenhum     |
 | PostgreSQL            | `127.0.0.1:5433`        | O banco do serviço de cadastros                              |
 | PostgreSQL            | `127.0.0.1:5434`        | O banco do serviço de estoque                                |
 | PostgreSQL            | `127.0.0.1:5435`        | O banco do serviço de pedidos                                |
 | PostgreSQL            | `127.0.0.1:5436`        | O banco do serviço de pagamentos                             |
 | PostgreSQL            | `127.0.0.1:5437`        | O banco do provedor simulado                                 |
+| PostgreSQL            | `127.0.0.1:5438`        | O banco do serviço de notificações                           |
 | RabbitMQ              | `127.0.0.1:5672`        | Os eventos entre os serviços                                 |
 | Keycloak              | `http://localhost:8180` | A página de entrada, as contas e os perfis                   |
 | Jaeger                | `http://localhost:16686` | O rastro de cada chamada e de cada mensagem pelos serviços  |
@@ -320,9 +331,9 @@ docker compose logs -f    # o que cada parte está dizendo
 docker compose down       # para tudo e guarda os dados
 ```
 
-`docker compose down -v` também apaga os bancos, com todos os cadastros, o estoque, os pedidos e os pagamentos.
+`docker compose down -v` também apaga os bancos, com todos os cadastros, o estoque, os pedidos, os pagamentos e o registro das notificações.
 
-Depois de baixar uma versão nova, recrie os contêineres com `docker compose up -d --build --wait --force-recreate`. Os bancos guardam os dados; o Keycloak, que lê o realm só ao ser criado, passa a usar o arquivo novo. Vindo da versão 0.2.0, o estoque começa com todos os produtos já cadastrados, com saldo zero. Vindo da 0.4.0, os pedidos por PIX em **Aguardando pagamento** ganham uma cobrança e são cancelados se não forem pagos em 15 minutos; os de cartão ficam como estão, até alguém os cancelar.
+Depois de baixar uma versão nova, recrie os contêineres com `docker compose up -d --build --wait --force-recreate`. Os bancos guardam os dados; o Keycloak, que lê o realm só ao ser criado, passa a usar o arquivo novo. Vindo da versão 0.2.0, o estoque começa com todos os produtos já cadastrados, com saldo zero. Vindo da 0.4.0, os pedidos por PIX em **Aguardando pagamento** ganham uma cobrança e são cancelados se não forem pagos em 15 minutos; os de cartão ficam como estão, até alguém os cancelar. Vindo da 0.5.0, o que aconteceu antes não gera e-mail: os avisos valem do próximo passo de cada pedido em diante.
 
 #### Para desenvolver
 
@@ -486,6 +497,40 @@ Com a plataforma de pé, um cliente ativo e um produto ativo com 10 unidades no 
 
 13. Entre como **Estoquista**: Pagamentos não aparece no menu, e o endereço `/app/pagamentos` responde com a tela de acesso negado. O **Financeiro** e o **Atendente** consultam os pagamentos, sem **Pagar no simulador**.
 
+### Roteiro de verificação da E6
+
+Com a plataforma de pé, um cliente ativo e um produto ativo com 10 unidades no estoque. Abra também a caixa de teste, em `http://localhost:8025`: os e-mails chegam ali, e nenhum sai da sua máquina.
+
+**Da compra à entrega**
+
+1. Como **Administrador**, crie um pedido de 2 unidades com o cartão `4111 1111 1111 1111`. Ele passa a **Pago**, e o cartão **Notificações** mostra **Pedido confirmado**, como **Enviado**. O e-mail está na caixa de teste, com o nome do cliente, o número do pedido e o valor.
+2. Entre como **Estoquista** e abra o pedido. Use **Iniciar separação**. Em **Estoque**, o produto ainda tem 10 unidades, com 2 reservadas.
+3. Use **Marcar como enviado** e informe um código de rastreio, como `AA123456789BR`. O código aparece no pedido e no e-mail. Em **Estoque**, o físico passa a 8, sem reserva, e **Movimentações** mostra a **Baixa** com o número do pedido.
+4. Use **Confirmar entrega**. O pedido termina em **Entregue**, com três e-mails enviados e quem fez cada passo na linha do tempo.
+
+**Um cancelamento**
+
+5. Como **Administrador**, crie outro pedido com o mesmo cartão e cancele-o com um motivo. O e-mail diz que o valor será devolvido por inteiro e não traz o motivo escrito.
+6. Num pedido já enviado, **Cancelar pedido** não aparece.
+
+**Duas pessoas ao mesmo tempo**
+
+7. Abra um pedido **Em separação** em duas abas. Numa, cancele. Na outra, sem esperar, marque como enviado: ela diz que a situação mudou e mostra a atual.
+
+**Sem o servidor de e-mail**
+
+8. Rode `docker compose stop mailpit` e crie um pedido com o cartão. Ele é pago normalmente, e o e-mail aparece **Em nova tentativa**, com a hora da próxima. Separe e envie: nada espera pelo e-mail.
+9. Rode `docker compose up -d --wait mailpit`: os e-mails são enviados sozinhos na tentativa seguinte, e a tela diz em qual delas. A caixa de teste guarda as mensagens na memória: as de antes não voltam.
+10. Para ver uma desistência, deixe o Mailpit parado por uns oito minutos depois de um pagamento. O e-mail passa a **Não enviado**, depois de 5 tentativas, e o pedido segue. A mensagem está guardada: `docker compose exec rabbitmq rabbitmqctl -p pedimova list_queues name messages` mostra 1 em `notifications.orders.dlq`.
+
+**Sem o serviço de notificações**
+
+11. Rode `docker compose stop notification-service`. O pedido abre, e só o cartão **Notificações** diz que não pôde ser carregado. Mude a situação de um pedido e rode `docker compose up -d --wait notification-service`: o e-mail sai em seguida.
+
+**Cada perfil**
+
+12. Os quatro perfis veem as notificações de um pedido. O **Atendente** e o **Financeiro** não têm os botões da separação, do envio e da entrega.
+
 ### Scripts disponíveis
 
 | Comando                | Finalidade                                       |
@@ -505,13 +550,14 @@ Com a plataforma de pé, um cliente ativo e um produto ativo com 10 unidades no 
 | `npm run e2e:pedidos`  | Executa o teste de ponta a ponta dos pedidos     |
 | `npm run e2e:pagamentos` | Executa o teste de ponta a ponta dos pagamentos |
 | `npm run e2e:entregas` | Executa o teste de ponta a ponta da entrega      |
+| `npm run e2e:notificacoes` | Executa o teste de ponta a ponta dos e-mails   |
 | `npm run e2e:acesso`   | Executa o teste de ponta a ponta do acesso       |
 | `npm run e2e:inatividade` | Executa o teste de ponta a ponta da inatividade |
 | `npm run e2e:plataforma` | Executa o teste de ponta a ponta da plataforma no Docker |
 
 Para rodar os testes de componentes em outros navegadores, instale-os com `npx playwright install firefox webkit` e indique quais usar: `TEST_BROWSERS=firefox,webkit npx vitest run --project browser`.
 
-Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque, dos pedidos, dos pagamentos, da entrega e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
+Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque, dos pedidos, dos pagamentos, da entrega, dos e-mails e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
 
 ```bash
 docker compose stop
@@ -522,6 +568,7 @@ E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:estoque
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:pedidos
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:pagamentos
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:entregas
+E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:notificacoes
 npm run e2e
 npm run e2e:acesso
 npm run e2e:inatividade
@@ -534,27 +581,28 @@ docker compose -p pedimova-e2e down -v
 - `e2e/pedidos.e2e.ts` prova os pedidos: a criação com o preço do dia, o cliente e os produtos marcados como usados, a mesma criação pedida várias vezes juntas, a matriz de perfis, a reserva de todos os itens ou de nenhum, as últimas unidades disputadas por vários pedidos, o cancelamento que devolve as unidades uma vez e o rastro de um pedido por todos os serviços, sem dados do cliente. Para o serviço de cadastros, o de estoque, o RabbitMQ e o Jaeger, um de cada vez. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/pagamentos.e2e.ts` prova os pagamentos: o PIX pago, vencido, pago no último instante e pago tarde demais; o cartão aprovado e o recusado, sem o número em nenhum banco nem log; a mesma cobrança pedida várias vezes juntas; as confirmações repetidas; o cancelamento com e sem estorno; o provedor que não responde, por um momento e por dez minutos; e a matriz de perfis. Para o provedor, o serviço de pagamentos e o RabbitMQ, um de cada vez, e adianta os prazos no banco dos pagamentos. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/entregas.e2e.ts` prova a entrega: um pedido pago separado, enviado e entregue, um passo de cada vez, as unidades que saem do estoque uma vez só, o envio e o cancelamento pedidos no mesmo instante e a matriz de perfis. Para o serviço de estoque e o RabbitMQ, um de cada vez. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
+- `e2e/notificacoes.e2e.ts` prova os e-mails: um em cada etapa, para o endereço do cliente e uma vez só, o que o cancelamento diz do dinheiro, o registro no pedido, que os quatro perfis leem, e nenhum dado do cliente nos logs nem no banco das notificações. Para o servidor de e-mail, o serviço de notificações e o RabbitMQ, um de cada vez, e adianta a contagem das tentativas no banco para ver a última. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/acesso.e2e.ts` prova o acesso: a página de entrada de cada perfil e a entrada nos quatro, a senha errada, o endereço direto sem sessão, a conta sem o perfil escolhido, o perfil sem permissão na tela e na API, os dados do navegador alterados, a recarga, a saída e a API com tokens reais, inválidos e de outro destino. Com `E2E_KEYCLOAK_ADMIN_PASSWORD` (a senha da conta do console do Keycloak, cujo usuário vai em `E2E_KEYCLOAK_ADMIN_USER` quando não é `admin`), prova também o bloqueio depois de senhas erradas e a sessão encerrada pelo Keycloak com as telas abertas; com `E2E_KEYCLOAK_CONTAINER` (o nome do contêiner), para e sobe o Keycloak para provar que ninguém entra sem ele. Essas três provas mudam o realm por um momento: rode-as num Keycloak descartável.
 - `e2e/inatividade.e2e.ts` prova o fim da sessão depois de 30 minutos sem interação, com o relógio do navegador adiantado pelo próprio teste: duas abas, o aviso aos 28 minutos, continuar numa aba, o fim em todas e no Keycloak, o computador que acorda além do limite, a recarga que não restaura a sessão, a chamada sem token enquanto o fim está a caminho, a tela que não abre com uma renovação terminada depois do limite, a recarga pouco antes do limite que não pede a sessão depois dele, a renovação que chega depois do fim e não reabre a conta anterior e o fim que não espera por um formulário com alterações não salvas. Ele responde às chamadas da API por conta própria e precisa só das telas e do Keycloak.
 
-`E2E_APP_URL` e `E2E_API_URL` indicam outros endereços das telas e da API (por padrão, `http://localhost:5173` e `http://127.0.0.1:8080/api`), `E2E_AUTH_URL` indica outro Keycloak (por padrão, `http://localhost:8180/realms/pedimova`), `E2E_PROVIDER_URL`, outro provedor simulado (por padrão, `http://127.0.0.1:8085`), `E2E_TRACES_URL`, outro Jaeger (por padrão, `http://localhost:16686`), `E2E_BROWSERS` escolhe os navegadores (por padrão, os três) e `E2E_SCREENSHOTS`, uma pasta, guarda uma captura de cada passo.
+`E2E_APP_URL` e `E2E_API_URL` indicam outros endereços das telas e da API (por padrão, `http://localhost:5173` e `http://127.0.0.1:8080/api`), `E2E_AUTH_URL` indica outro Keycloak (por padrão, `http://localhost:8180/realms/pedimova`), `E2E_PROVIDER_URL`, outro provedor simulado (por padrão, `http://127.0.0.1:8085`), `E2E_MAIL_URL`, outra caixa de teste (por padrão, `http://localhost:8025`), `E2E_TRACES_URL`, outro Jaeger (por padrão, `http://localhost:16686`), `E2E_BROWSERS` escolhe os navegadores (por padrão, os três) e `E2E_SCREENSHOTS`, uma pasta, guarda uma captura de cada passo.
 
 ### Gateway e serviços (backend)
 
-O gateway (`backend/gateway`) recebe as chamadas em `/api` e as passa ao serviço de cadastros (`backend/masterdata-service`), ao de estoque (`backend/inventory-service`), ao de pedidos (`backend/order-service`) ou ao de pagamentos (`backend/payment-service`). A troca de um cartão por um token vai direto ao provedor simulado (`backend/payment-provider`), que faz o papel de uma empresa de fora. Só passam chamadas com um token válido, que segue até o serviço como veio, e só pelas rotas listadas nele: uma rota nova da API precisa entrar em `ApiRoutes`, e um serviço novo, também na lista de audiências do `application.properties`. Quando o serviço não responde, o gateway diz o que houve: 503 sem conexão, 504 depois de 10 segundos. As decisões estão nos registros [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md) e [0019](docs/adr/0019-token-conferido-no-gateway.md).
+O gateway (`backend/gateway`) recebe as chamadas em `/api` e as passa ao serviço de cadastros (`backend/masterdata-service`), ao de estoque (`backend/inventory-service`), ao de pedidos (`backend/order-service`), ao de pagamentos (`backend/payment-service`) ou ao de notificações (`backend/notification-service`). A troca de um cartão por um token vai direto ao provedor simulado (`backend/payment-provider`), que faz o papel de uma empresa de fora. Só passam chamadas com um token válido, que segue até o serviço como veio, e só pelas rotas listadas nele: uma rota nova da API precisa entrar em `ApiRoutes`, e um serviço novo, também na lista de audiências do `application.properties`. Quando o serviço não responde, o gateway diz o que houve: 503 sem conexão, 504 depois de 10 segundos. As decisões estão nos registros [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md) e [0019](docs/adr/0019-token-conferido-no-gateway.md).
 
 Para rodar todos direto no computador é preciso o Java 25 (por exemplo, Eclipse Temurin) e o Docker. O Maven não precisa ser instalado: cada projeto traz o Maven Wrapper (`mvnw`).
 
-A partir da raiz do repositório, suba os bancos, o RabbitMQ, o Keycloak e o Jaeger, e depois o serviço de cadastros:
+A partir da raiz do repositório, suba os bancos, o RabbitMQ, o Keycloak, o Jaeger e o Mailpit, e depois o serviço de cadastros:
 
 ```bash
-docker compose stop frontend gateway masterdata-service inventory-service order-service payment-service payment-provider
-docker compose up -d --wait masterdata-db inventory-db order-db payment-db payment-provider-db rabbitmq keycloak jaeger
+docker compose stop frontend gateway masterdata-service inventory-service order-service payment-service payment-provider notification-service
+docker compose up -d --wait masterdata-db inventory-db order-db payment-db payment-provider-db notification-db rabbitmq keycloak jaeger mailpit
 cd backend/masterdata-service
 ./mvnw spring-boot:run
 ```
 
-Em outro terminal, o serviço de estoque, e em outros, da mesma forma, o de pedidos, em `backend/order-service`, o de pagamentos, em `backend/payment-service`, e o provedor simulado, em `backend/payment-provider`:
+Em outro terminal, o serviço de estoque, e em outros, da mesma forma, o de pedidos, em `backend/order-service`, o de pagamentos, em `backend/payment-service`, o provedor simulado, em `backend/payment-provider`, e o de notificações, em `backend/notification-service`:
 
 ```bash
 cd backend/inventory-service
@@ -568,9 +616,9 @@ cd backend/gateway
 ./mvnw spring-boot:run
 ```
 
-O banco dos cadastros fica em `127.0.0.1:5433`, o do estoque, em `127.0.0.1:5434`, o dos pedidos, em `127.0.0.1:5435`, o dos pagamentos, em `127.0.0.1:5436`, e o do provedor simulado, em `127.0.0.1:5437`; cada serviço cria as próprias tabelas ao subir. Os dados continuam no volume do Docker quando o contêiner para.
+O banco dos cadastros fica em `127.0.0.1:5433`, o do estoque, em `127.0.0.1:5434`, o dos pedidos, em `127.0.0.1:5435`, o dos pagamentos, em `127.0.0.1:5436`, o do provedor simulado, em `127.0.0.1:5437`, e o das notificações, em `127.0.0.1:5438`; cada serviço cria as próprias tabelas ao subir. Os dados continuam no volume do Docker quando o contêiner para.
 
-O serviço de cadastros responde em `http://localhost:8081/actuator/health`, o de estoque, na porta 8082, o de pedidos, na 8083, o de pagamentos, na 8084, e o provedor simulado, na 8085, com HTTP 200:
+O serviço de cadastros responde em `http://localhost:8081/actuator/health`, o de estoque, na porta 8082, o de pedidos, na 8083, o de pagamentos, na 8084, o provedor simulado, na 8085, e o de notificações, na 8086, com HTTP 200:
 
 ```json
 {
@@ -654,9 +702,13 @@ E as de pagamentos:
 
 Só `POST /card-tokens` é do provedor simulado: troca `number`, `expiry` (`MM/AA`) e `holder` por um token de uso único. Aceita apenas os cartões de teste e responde 422 (`urn:pedimova:problem:card-not-accepted`) aos demais. As regras estão no registro [0025](docs/adr/0025-servico-de-pagamentos-e-provedor-simulado.md).
 
-Toda rota de produtos, de clientes, de estoque, de pedidos e de pagamentos exige um token de acesso do Keycloak no cabeçalho `Authorization: Bearer`, e cada perfil só chama o que a matriz de permissões permite (veja [Acesso e segurança](#acesso-e-segurança)).
+E a de notificações:
 
-Com o serviço de cadastros rodando direto no computador, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`; as do estoque ficam na porta 8082, as dos pedidos, na 8083, e as dos pagamentos, na 8084. As mesmas descrições, com os tipos de conteúdo, as respostas de erro e os cabeçalhos de cada rota, ficam em [`contracts`](contracts/README.md), e um teste de cada serviço as mantém iguais ao código.
+- `GET /notifications/orders/{orderNumber}`: os e-mails ao cliente de um pedido, do primeiro ao último, cada um com o tipo (`kind`), a situação (`SENT`, `RETRYING` ou `FAILED`), quantas tentativas houve (`attempts`) e a hora da próxima (`nextTryAt`), sem o endereço. Um pedido sem e-mails responde uma lista vazia. As regras estão nos registros [0028](docs/adr/0028-servico-de-notificacoes-e-emails-de-teste.md) e [0029](docs/adr/0029-novas-tentativas-espacadas-de-email.md).
+
+Toda rota de produtos, de clientes, de estoque, de pedidos, de pagamentos e de notificações exige um token de acesso do Keycloak no cabeçalho `Authorization: Bearer`, e cada perfil só chama o que a matriz de permissões permite (veja [Acesso e segurança](#acesso-e-segurança)).
+
+Com o serviço de cadastros rodando direto no computador, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`; as do estoque ficam na porta 8082, as dos pedidos, na 8083, as dos pagamentos, na 8084, e as das notificações, na 8086. As mesmas descrições, com os tipos de conteúdo, as respostas de erro e os cabeçalhos de cada rota, ficam em [`contracts`](contracts/README.md), e um teste de cada serviço as mantém iguais ao código.
 
 ### Acesso e segurança
 
@@ -671,14 +723,14 @@ O acesso segue os registros [0014](docs/adr/0014-acesso-com-keycloak.md) e [0019
 - **Origens.** Nem o gateway nem o serviço liberam CORS por padrão, porque as telas os chamam pela mesma origem. O Keycloak só aceita os endereços de retorno exatos do frontend.
 - **Sem o Keycloak.** Ninguém entra, e não existe acesso alternativo. Uma aba já aberta continua só por alguns minutos.
 
-| Perfil        | Produtos                                            | Clientes                                            | Estoque                      | Pedidos                                      | Pagamentos                      |
-| ------------- | --------------------------------------------------- | --------------------------------------------------- | ---------------------------- | -------------------------------------------- | ------------------------------- |
-| Administrador | Ver, cadastrar, editar, ativar, desativar e excluir | Ver, cadastrar, editar, ativar, desativar e excluir | Ver e ajustar                | Ver, criar e cancelar, também depois de pago | Ver e pagar um PIX no simulador |
-| Atendente     | Ver                                                 | Ver, cadastrar e editar                             | Ver                          | Ver, criar e cancelar antes de pago          | Ver                             |
-| Estoquista    | Ver                                                 | Sem acesso                                          | Ver e ajustar                | Ver                                          | Sem acesso                      |
-| Financeiro    | Ver                                                 | Ver                                                 | Só o disponível, em Produtos | Ver e cancelar depois de pago                | Ver                             |
+| Perfil        | Produtos                                            | Clientes                                            | Estoque                      | Pedidos                                                                 | Pagamentos                      |
+| ------------- | --------------------------------------------------- | --------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------- | ------------------------------- |
+| Administrador | Ver, cadastrar, editar, ativar, desativar e excluir | Ver, cadastrar, editar, ativar, desativar e excluir | Ver e ajustar                | Ver, criar, separar, enviar, entregar e cancelar, também depois de pago | Ver e pagar um PIX no simulador |
+| Atendente     | Ver                                                 | Ver, cadastrar e editar                             | Ver                          | Ver, criar e cancelar antes de pago                                     | Ver                             |
+| Estoquista    | Ver                                                 | Sem acesso                                          | Ver e ajustar                | Ver, separar, enviar e entregar                                         | Sem acesso                      |
+| Financeiro    | Ver                                                 | Ver                                                 | Só o disponível, em Produtos | Ver e cancelar depois de pago                                           | Ver                             |
 
-As telas e a API aplicam essa mesma matriz. O Painel ainda não tem serviço: a matriz dele, em `frontend/src/domain/permissions.ts`, vale só nas telas até lá.
+Quem vê um pedido vê também as notificações dele. As telas e a API aplicam essa mesma matriz. O Painel ainda não tem serviço: a matriz dele, em `frontend/src/domain/permissions.ts`, vale só nas telas até lá.
 
 #### Sessão e tokens
 
