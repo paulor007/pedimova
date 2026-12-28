@@ -48,6 +48,10 @@ class ApiRoutesTests {
 
 	private static final RecordingService orders = RecordingService.start();
 
+	private static final RecordingService payments = RecordingService.start();
+
+	private static final RecordingService provider = RecordingService.start();
+
 	private final HttpClient client = HttpClient.newHttpClient();
 
 	@LocalServerPort
@@ -61,6 +65,8 @@ class ApiRoutesTests {
 		registry.add("pedimova.services.masterdata", masterdata::address);
 		registry.add("pedimova.services.inventory", inventory::address);
 		registry.add("pedimova.services.orders", orders::address);
+		registry.add("pedimova.services.payments", payments::address);
+		registry.add("pedimova.services.provider", provider::address);
 		TestIdentityProvider.register(registry);
 	}
 
@@ -69,6 +75,8 @@ class ApiRoutesTests {
 		masterdata.close();
 		inventory.close();
 		orders.close();
+		payments.close();
+		provider.close();
 	}
 
 	@BeforeEach
@@ -76,6 +84,8 @@ class ApiRoutesTests {
 		masterdata.answers(Answer.of(200, Map.of("Content-Type", "application/json"), "{}"));
 		inventory.answers(Answer.of(200, Map.of("Content-Type", "application/json"), "{}"));
 		orders.answers(Answer.of(200, Map.of("Content-Type", "application/json"), "{}"));
+		payments.answers(Answer.of(200, Map.of("Content-Type", "application/json"), "{}"));
+		provider.answers(Answer.of(201, Map.of("Content-Type", "application/json"), "{}"));
 	}
 
 	@ParameterizedTest
@@ -106,6 +116,34 @@ class ApiRoutesTests {
 		assertThat(orders.received()).singleElement().extracting(Received::address).isEqualTo(route);
 		assertThat(masterdata.received()).isEmpty();
 		assertThat(inventory.received()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "/payments", "/payments?status=APPROVED&method=PIX", "/payments/" + ID,
+			"/payments/orders/1042" })
+	void passesThePaymentsOnToTheirOwnService(String route) throws Exception {
+		assertThat(send(request("/api" + route)).statusCode()).isEqualTo(200);
+
+		assertThat(payments.received()).singleElement().extracting(Received::address).isEqualTo(route);
+		assertThat(orders.received()).isEmpty();
+		assertThat(provider.received()).isEmpty();
+	}
+
+	// The card goes only to the provider, which gets nothing that opens Pedimova.
+	@Test
+	void takesACardToTheProviderWithoutTheTokenOfThePerson(CapturedOutput output) throws Exception {
+		HttpResponse<String> answer = send(request("/api/card-tokens").header("Content-Type", "application/json")
+			.POST(BodyPublishers.ofString("{\"number\":\"4111111111111111\"}"))
+			.build());
+
+		assertThat(answer.statusCode()).isEqualTo(201);
+		assertThat(provider.received()).singleElement().satisfies((received) -> {
+			assertThat(received.address()).isEqualTo("/card-tokens");
+			assertThat(received.body()).isEqualTo("{\"number\":\"4111111111111111\"}");
+			assertThat(received.headers()).doesNotContainKey("Authorization");
+		});
+		assertThat(payments.received()).isEmpty();
+		assertThat(output).doesNotContain("4111111111111111");
 	}
 
 	// The key that keeps an order, or an adjustment, from happening twice has to
@@ -214,7 +252,9 @@ class ApiRoutesTests {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "/api", "/api/", "/api/actuator/health", "/api/v3/api-docs", "/api/swagger-ui.html",
-			"/api/payments", "/api/ordersx", "/orders", "/api/productsx", "/api/stockx", "/stock/balances",
+			"/api/paymentsx", "/api/card-tokens", "/api/card-tokens/1", "/api/charges/" + ID,
+			"/api/simulation/charges/" + ID + "/payment", "/api/webhooks/provider", "/webhooks/provider",
+			"/api/ordersx", "/orders", "/api/productsx", "/api/stockx", "/stock/balances",
 			"/api/internal/products/" + ID + "/use", "/api/internal/order-records",
 			"/api/orders/../internal/order-records", "/products", "/customers/" + ID, "/actuator/env",
 			"/api/products/../actuator/health", "/api/products/../../actuator/health",
@@ -227,11 +267,13 @@ class ApiRoutesTests {
 		assertThat(masterdata.received()).isEmpty();
 		assertThat(inventory.received()).isEmpty();
 		assertThat(orders.received()).isEmpty();
+		assertThat(payments.received()).isEmpty();
+		assertThat(provider.received()).isEmpty();
 	}
 
 	@Test
 	void describesARouteThatDoesNotExistAsAProblem() throws Exception {
-		HttpResponse<String> answer = send(request("/api/payments"));
+		HttpResponse<String> answer = send(request("/api/shipments"));
 
 		assertThat(answer.statusCode()).isEqualTo(404);
 		assertThat(answer.headers().firstValue("Content-Type")).contains("application/problem+json");

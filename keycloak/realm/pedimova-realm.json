@@ -59,7 +59,7 @@
       },
       {
         "name": "ATTENDANT",
-        "description": "Atendente: gerencia clientes, cria pedidos e vê produtos"
+        "description": "Atendente: gerencia clientes, cria pedidos e vê produtos e pagamentos"
       },
       {
         "name": "STOCK_CLERK",
@@ -67,7 +67,7 @@
       },
       {
         "name": "FINANCE",
-        "description": "Financeiro: vê produtos, clientes e pedidos, sem alterar"
+        "description": "Financeiro: vê produtos, clientes, pedidos e pagamentos e cancela pedidos pagos"
       },
       {
         "name": "RECORD_USE",
@@ -233,6 +233,18 @@
           "consentRequired": false,
           "config": {
             "included.custom.audience": "pedimova-orders",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience: payment service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "pedimova-payments",
             "access.token.claim": "true",
             "id.token.claim": "false",
             "introspection.token.claim": "true"

@@ -2,6 +2,7 @@ package br.com.pedimova.gateway;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.PathContainer.PathSegment;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.servlet.function.RequestPredicate;
@@ -9,6 +10,7 @@ import org.springframework.web.servlet.function.RequestPredicates;
 import org.springframework.web.servlet.function.RouterFunction;
 import org.springframework.web.servlet.function.ServerResponse;
 
+import static org.springframework.cloud.gateway.server.mvc.filter.BeforeFilterFunctions.removeRequestHeader;
 import static org.springframework.cloud.gateway.server.mvc.filter.BeforeFilterFunctions.stripPrefix;
 import static org.springframework.cloud.gateway.server.mvc.filter.BeforeFilterFunctions.uri;
 import static org.springframework.cloud.gateway.server.mvc.handler.GatewayRouterFunctions.route;
@@ -56,6 +58,33 @@ class ApiRoutes {
 			.before(stripPrefix(1))
 			.onError(ResourceAccessException.class,
 					(failure, request) -> ServiceFailure.of((ResourceAccessException) failure).answer("orders"))
+			.build();
+	}
+
+	@Bean
+	RouterFunction<ServerResponse> paymentRoutes(ServiceAddresses services) {
+		return route("payments").route(RequestPredicates.path("/api/payments/**").and(withoutDotSegments()), http())
+			.before(uri(services.payments()))
+			.before(stripPrefix(1))
+			.onError(ResourceAccessException.class,
+					(failure, request) -> ServiceFailure.of((ResourceAccessException) failure).answer("payments"))
+			.build();
+	}
+
+	/**
+	 * The exchange of a card for a token (ADR 0025). With a real provider the page would
+	 * call its address; the simulated one has none that a browser knows. The token of the
+	 * person is of Pedimova and does not go on to it.
+	 */
+	@Bean
+	RouterFunction<ServerResponse> cardRoutes(ServiceAddresses services) {
+		return route("card-tokens").route(RequestPredicates.POST("/api/card-tokens"), http())
+			.before(uri(services.provider()))
+			.before(stripPrefix(1))
+			.before(removeRequestHeader(HttpHeaders.AUTHORIZATION))
+			.onError(ResourceAccessException.class,
+					(failure, request) -> ServiceFailure.of((ResourceAccessException) failure)
+						.answer("payment provider"))
 			.build();
 	}
 

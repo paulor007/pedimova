@@ -19,6 +19,11 @@
       "name": "orders",
       "password": "orders",
       "tags": []
+    },
+    {
+      "name": "payments",
+      "password": "payments",
+      "tags": []
     }
   ],
   "permissions": [
@@ -41,7 +46,14 @@
       "vhost": "pedimova",
       "configure": "^$",
       "write": "^pedimova\\.events$",
-      "read": "^orders\\.stock$"
+      "read": "^orders\\.(stock|payments)$"
+    },
+    {
+      "user": "payments",
+      "vhost": "pedimova",
+      "configure": "^$",
+      "write": "^pedimova\\.events$",
+      "read": "^payments\\.orders$"
     }
   ],
   "exchanges": [
@@ -115,6 +127,40 @@
       "durable": true,
       "auto_delete": false,
       "arguments": {}
+    },
+    {
+      "name": "payments.orders",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "pedimova.dead",
+        "x-dead-letter-routing-key": "payments.orders"
+      }
+    },
+    {
+      "name": "payments.orders.dlq",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "orders.payments",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "pedimova.dead",
+        "x-dead-letter-routing-key": "orders.payments"
+      }
+    },
+    {
+      "name": "orders.payments.dlq",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
     }
   ],
   "bindings": [
@@ -180,6 +226,70 @@
       "destination": "orders.stock.dlq",
       "destination_type": "queue",
       "routing_key": "orders.stock",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "payments.orders",
+      "destination_type": "queue",
+      "routing_key": "payment.requested",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "payments.orders",
+      "destination_type": "queue",
+      "routing_key": "order.cancelled",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.dead",
+      "vhost": "pedimova",
+      "destination": "payments.orders.dlq",
+      "destination_type": "queue",
+      "routing_key": "payments.orders",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "orders.payments",
+      "destination_type": "queue",
+      "routing_key": "payment.approved",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "orders.payments",
+      "destination_type": "queue",
+      "routing_key": "payment.declined",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "orders.payments",
+      "destination_type": "queue",
+      "routing_key": "payment.expired",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "orders.payments",
+      "destination_type": "queue",
+      "routing_key": "refund.completed",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.dead",
+      "vhost": "pedimova",
+      "destination": "orders.payments.dlq",
+      "destination_type": "queue",
+      "routing_key": "orders.payments",
       "arguments": {}
     }
   ]
