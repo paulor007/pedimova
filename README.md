@@ -486,20 +486,20 @@ docker compose -p pedimova-e2e down -v
 
 ### Gateway e serviços (backend)
 
-O gateway (`backend/gateway`) recebe as chamadas em `/api` e as passa ao serviço de cadastros (`backend/masterdata-service`), ao de estoque (`backend/inventory-service`) ou ao de pedidos (`backend/order-service`). Só passam chamadas com um token válido, que segue até o serviço como veio, e só pelas rotas listadas nele: uma rota nova da API precisa entrar em `ApiRoutes`, e um serviço novo, também na lista de audiências do `application.properties`. Quando o serviço não responde, o gateway diz o que houve: 503 sem conexão, 504 depois de 10 segundos. As decisões estão nos registros [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md) e [0019](docs/adr/0019-token-conferido-no-gateway.md).
+O gateway (`backend/gateway`) recebe as chamadas em `/api` e as passa ao serviço de cadastros (`backend/masterdata-service`), ao de estoque (`backend/inventory-service`), ao de pedidos (`backend/order-service`) ou ao de pagamentos (`backend/payment-service`). A troca de um cartão por um token vai direto ao provedor simulado (`backend/payment-provider`), que faz o papel de uma empresa de fora. Só passam chamadas com um token válido, que segue até o serviço como veio, e só pelas rotas listadas nele: uma rota nova da API precisa entrar em `ApiRoutes`, e um serviço novo, também na lista de audiências do `application.properties`. Quando o serviço não responde, o gateway diz o que houve: 503 sem conexão, 504 depois de 10 segundos. As decisões estão nos registros [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md) e [0019](docs/adr/0019-token-conferido-no-gateway.md).
 
 Para rodar todos direto no computador é preciso o Java 25 (por exemplo, Eclipse Temurin) e o Docker. O Maven não precisa ser instalado: cada projeto traz o Maven Wrapper (`mvnw`).
 
 A partir da raiz do repositório, suba os bancos, o RabbitMQ, o Keycloak e o Jaeger, e depois o serviço de cadastros:
 
 ```bash
-docker compose stop frontend gateway masterdata-service inventory-service order-service
-docker compose up -d --wait masterdata-db inventory-db order-db rabbitmq keycloak jaeger
+docker compose stop frontend gateway masterdata-service inventory-service order-service payment-service payment-provider
+docker compose up -d --wait masterdata-db inventory-db order-db payment-db payment-provider-db rabbitmq keycloak jaeger
 cd backend/masterdata-service
 ./mvnw spring-boot:run
 ```
 
-Em outro terminal, o serviço de estoque, e em mais um, da mesma forma, o de pedidos, em `backend/order-service`:
+Em outro terminal, o serviço de estoque, e em outros, da mesma forma, o de pedidos, em `backend/order-service`, o de pagamentos, em `backend/payment-service`, e o provedor simulado, em `backend/payment-provider`:
 
 ```bash
 cd backend/inventory-service
@@ -513,9 +513,9 @@ cd backend/gateway
 ./mvnw spring-boot:run
 ```
 
-O banco dos cadastros fica em `127.0.0.1:5433`, o do estoque, em `127.0.0.1:5434`, e o dos pedidos, em `127.0.0.1:5435`; cada serviço cria as próprias tabelas ao subir. Os dados continuam no volume do Docker quando o contêiner para.
+O banco dos cadastros fica em `127.0.0.1:5433`, o do estoque, em `127.0.0.1:5434`, o dos pedidos, em `127.0.0.1:5435`, o dos pagamentos, em `127.0.0.1:5436`, e o do provedor simulado, em `127.0.0.1:5437`; cada serviço cria as próprias tabelas ao subir. Os dados continuam no volume do Docker quando o contêiner para.
 
-O serviço de cadastros responde em `http://localhost:8081/actuator/health`, o de estoque, na porta 8082, e o de pedidos, na 8083, com HTTP 200:
+O serviço de cadastros responde em `http://localhost:8081/actuator/health`, o de estoque, na porta 8082, o de pedidos, na 8083, o de pagamentos, na 8084, e o provedor simulado, na 8085, com HTTP 200:
 
 ```json
 {
@@ -524,7 +524,7 @@ O serviço de cadastros responde em `http://localhost:8081/actuator/health`, o d
 }
 ```
 
-Para compilar e rodar os testes de cada um: `./mvnw verify`. Nos três serviços, o Docker precisa estar em execução: os testes sobem um PostgreSQL e um RabbitMQ próprios, em contêineres descartáveis, sem tocar nos do Compose.
+Para compilar e rodar os testes de cada um: `./mvnw verify`. Nos serviços, o Docker precisa estar em execução: os testes sobem um PostgreSQL e um RabbitMQ próprios, em contêineres descartáveis, sem tocar nos do Compose.
 
 No PowerShell, utilize `.\mvnw.cmd` no lugar de `./mvnw`. No Prompt de Comando, utilize `mvnw.cmd`.
 
@@ -589,9 +589,18 @@ E as de pedidos:
 
 Um pedido recusado não grava nada: 422 (`urn:pedimova:problem:customer-unavailable` ou `urn:pedimova:problem:products-unavailable`, com os produtos em `productIds`) quando o cadastro não existe ou está inativo, 422 (`urn:pedimova:problem:idempotency-key-reused`) quando a chave já foi de outro pedido, e 503 (`urn:pedimova:problem:masterdata-unavailable`) quando o serviço de cadastros não responde. Um cancelamento fora de hora responde 409 (`urn:pedimova:problem:transition-not-allowed`). As regras estão nos registros [0022](docs/adr/0022-servico-de-pedidos.md) e [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md).
 
-Toda rota de produtos, de clientes, de estoque e de pedidos exige um token de acesso do Keycloak no cabeçalho `Authorization: Bearer`, e cada perfil só chama o que a matriz de permissões permite (veja [Acesso e segurança](#acesso-e-segurança)).
+E as de pagamentos:
 
-Com o serviço de cadastros rodando direto no computador, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`; as do estoque ficam na porta 8082, e as dos pedidos, na 8083. As mesmas descrições, com os tipos de conteúdo, as respostas de erro e os cabeçalhos de cada rota, ficam em [`contracts`](contracts/README.md), e um teste de cada serviço as mantém iguais ao código.
+- `GET /payments`: os pagamentos, em páginas de 20, com os parâmetros `status` (repetido, para várias situações), `method` (`PIX` ou `CARD`), `createdFrom`, `createdBefore`, `sortColumn` (`CREATED_AT` ou `AMOUNT`), `direction` e `page`;
+- `GET /payments/{id}`: um pagamento, com a cobrança, as tentativas, as confirmações do provedor e o estorno;
+- `GET /payments/orders/{orderNumber}`: o pagamento de um pedido, ou 404 enquanto ele não tem um;
+- `POST /payments/{id}/simulated-payment`: paga um PIX no provedor simulado, no lugar do cliente. Responde 202, porque a confirmação vem depois, 409 (`urn:pedimova:problem:not-waiting-for-payment`) quando não há o que pagar e 503 (`urn:pedimova:problem:provider-unavailable`) quando o provedor não responde.
+
+Só `POST /card-tokens` é do provedor simulado: troca `number`, `expiry` (`MM/AA`) e `holder` por um token de uso único. Aceita apenas os cartões de teste e responde 422 (`urn:pedimova:problem:card-not-accepted`) aos demais. As regras estão no registro [0025](docs/adr/0025-servico-de-pagamentos-e-provedor-simulado.md).
+
+Toda rota de produtos, de clientes, de estoque, de pedidos e de pagamentos exige um token de acesso do Keycloak no cabeçalho `Authorization: Bearer`, e cada perfil só chama o que a matriz de permissões permite (veja [Acesso e segurança](#acesso-e-segurança)).
+
+Com o serviço de cadastros rodando direto no computador, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`; as do estoque ficam na porta 8082, as dos pedidos, na 8083, e as dos pagamentos, na 8084. As mesmas descrições, com os tipos de conteúdo, as respostas de erro e os cabeçalhos de cada rota, ficam em [`contracts`](contracts/README.md), e um teste de cada serviço as mantém iguais ao código.
 
 ### Acesso e segurança
 
