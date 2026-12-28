@@ -78,6 +78,7 @@ class PaymentAnswerServiceTests {
 
 		assertThat(statusOf(number)).isEqualTo("PAID");
 		assertThat(lastOf(number)).isEqualTo("PAID PAYMENTS");
+		assertThat(events()).last().isEqualTo("order.paid");
 		assertThat(events()).doesNotContain("order.cancelled");
 	}
 

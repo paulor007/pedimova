@@ -96,9 +96,10 @@ class OrderDeliveryTests {
 			.hasEntrySatisfying("accountName", (name) -> assertThat(name).isNotNull());
 	}
 
-	// RN08: the stock hears that the units left, once and only then.
+	// RN08 and RF24: the stock hears that the units left, once and only then, and the
+	// customer hears of both moments.
 	@Test
-	void tellsTheStockWhenTheOrderLeaves() {
+	void tellsTheOthersWhenTheOrderLeavesAndArrives() {
 		long number = order("PAID");
 		this.jdbc.sql("DELETE FROM outbox_event").update();
 
@@ -107,7 +108,21 @@ class OrderDeliveryTests {
 		ship(number, etagOf(number), null);
 		step("delivery", number, etagOf(number));
 
-		assertThat(news()).containsExactly("order.shipped " + number + " 2");
+		assertThat(news()).containsExactly("order.shipped " + number + " 2", "order.delivered " + number + " 2");
+	}
+
+	// RF24: what the e-mail of the customer says, as the order has it.
+	@Test
+	void tellsTheCustomerTheTrackingCode() {
+		long number = order("PICKING");
+
+		ship(number, etagOf(number), "AA123456789BR");
+
+		assertThat(this.jdbc.sql("""
+				SELECT concat_ws(' ', order_state ->> 'trackingCode', order_state ->> 'totalCents',
+					order_state #>> '{customer,name}')
+				FROM outbox_event WHERE type = 'order.shipped'
+				""").query(String.class).single()).isEqualTo("AA123456789BR 200 Ana Lima");
 	}
 
 	@ParameterizedTest

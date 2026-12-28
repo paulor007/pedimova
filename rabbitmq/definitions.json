@@ -24,6 +24,11 @@
       "name": "payments",
       "password": "payments",
       "tags": []
+    },
+    {
+      "name": "notifications",
+      "password": "notifications",
+      "tags": []
     }
   ],
   "permissions": [
@@ -54,6 +59,13 @@
       "configure": "^$",
       "write": "^pedimova\\.events$",
       "read": "^payments\\.orders$"
+    },
+    {
+      "user": "notifications",
+      "vhost": "pedimova",
+      "configure": "^$",
+      "write": "^pedimova\\.retry$",
+      "read": "^notifications\\.orders$"
     }
   ],
   "exchanges": [
@@ -73,6 +85,15 @@
       "durable": true,
       "auto_delete": false,
       "internal": true,
+      "arguments": {}
+    },
+    {
+      "name": "pedimova.retry",
+      "vhost": "pedimova",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
       "arguments": {}
     }
   ],
@@ -161,6 +182,63 @@
       "durable": true,
       "auto_delete": false,
       "arguments": {}
+    },
+    {
+      "name": "notifications.orders",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "pedimova.dead",
+        "x-dead-letter-routing-key": "notifications.orders"
+      }
+    },
+    {
+      "name": "notifications.orders.dlq",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "notifications.orders.retry-1",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "pedimova.retry",
+        "x-dead-letter-routing-key": "notifications.orders"
+      }
+    },
+    {
+      "name": "notifications.orders.retry-2",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "pedimova.retry",
+        "x-dead-letter-routing-key": "notifications.orders"
+      }
+    },
+    {
+      "name": "notifications.orders.retry-3",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "pedimova.retry",
+        "x-dead-letter-routing-key": "notifications.orders"
+      }
+    },
+    {
+      "name": "notifications.orders.retry-4",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "pedimova.retry",
+        "x-dead-letter-routing-key": "notifications.orders"
+      }
     }
   ],
   "bindings": [
@@ -298,6 +376,86 @@
       "destination": "orders.payments.dlq",
       "destination_type": "queue",
       "routing_key": "orders.payments",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "notifications.orders",
+      "destination_type": "queue",
+      "routing_key": "order.paid",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "notifications.orders",
+      "destination_type": "queue",
+      "routing_key": "order.shipped",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "notifications.orders",
+      "destination_type": "queue",
+      "routing_key": "order.delivered",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "notifications.orders",
+      "destination_type": "queue",
+      "routing_key": "order.cancelled",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.dead",
+      "vhost": "pedimova",
+      "destination": "notifications.orders.dlq",
+      "destination_type": "queue",
+      "routing_key": "notifications.orders",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.retry",
+      "vhost": "pedimova",
+      "destination": "notifications.orders",
+      "destination_type": "queue",
+      "routing_key": "notifications.orders",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.retry",
+      "vhost": "pedimova",
+      "destination": "notifications.orders.retry-1",
+      "destination_type": "queue",
+      "routing_key": "notifications.orders.retry-1",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.retry",
+      "vhost": "pedimova",
+      "destination": "notifications.orders.retry-2",
+      "destination_type": "queue",
+      "routing_key": "notifications.orders.retry-2",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.retry",
+      "vhost": "pedimova",
+      "destination": "notifications.orders.retry-3",
+      "destination_type": "queue",
+      "routing_key": "notifications.orders.retry-3",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.retry",
+      "vhost": "pedimova",
+      "destination": "notifications.orders.retry-4",
+      "destination_type": "queue",
+      "routing_key": "notifications.orders.retry-4",
       "arguments": {}
     }
   ]

@@ -115,6 +115,18 @@ class OrderCancellationTests {
 			.single()).isEqualTo(paid);
 	}
 
+	// The words of whoever cancelled it are for the company, and go nowhere.
+	@Test
+	void neverSendsTheWordsOfWhoeverCancelled() {
+		long number = order("PAID");
+
+		assertThat(cancel(number, etagOf(number), "Cliente difícil")).hasStatusOk();
+
+		assertThat(this.jdbc.sql("SELECT order_state::text FROM outbox_event WHERE type = 'order.cancelled'")
+			.query(String.class)
+			.single()).contains("USER_REQUEST").doesNotContain("Cliente difícil");
+	}
+
 	// RF02: who sells cancels before the payment, and who takes care of the money,
 	// after it.
 	@ParameterizedTest
