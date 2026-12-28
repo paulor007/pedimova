@@ -15,20 +15,20 @@ function setup() {
     seed: DEMO_SEED,
     report: () => undefined,
   });
-  return demoServices(store, { latencyMs: 0, isDown: () => false }).customers;
+  return demoServices(store, { latencyMs: 0, isDown: () => false });
 }
 
 const names = (rows: readonly CustomerSummary[]) => rows.map((r) => r.name);
 
 /** The id of the one customer whose name has this part, through the contract. */
 async function idOf(part: string): Promise<CustomerId> {
-  const [customer] = (await setup().list({ search: part })).items;
+  const [customer] = (await setup().customers.list({ search: part })).items;
   return customer.id;
 }
 
 describe("the customer list (RF04)", () => {
   it("lists every customer by name", async () => {
-    const page = await setup().list({});
+    const page = await setup().customers.list({});
 
     expect(names(page.items)).toEqual([
       "Ana Beatriz Souza",
@@ -40,7 +40,7 @@ describe("the customer list (RF04)", () => {
   });
 
   it("shows of each customer what the list needs (T07)", async () => {
-    const [row] = (await setup().list({ search: "Serra" })).items;
+    const [row] = (await setup().customers.list({ search: "Serra" })).items;
 
     expect(row).toEqual({
       id: expect.any(String),
@@ -80,11 +80,13 @@ describe("the customer list (RF04)", () => {
       ],
     ],
   ])("filters by %s", async (_, query, expected) => {
-    expect(names((await setup().list(query)).items)).toEqual(expected);
+    expect(names((await setup().customers.list(query)).items)).toEqual(
+      expected,
+    );
   });
 
   it("sorts by number of orders, with ties in order of name", async () => {
-    const page = await setup().list({
+    const page = await setup().customers.list({
       sortColumn: "orderCount",
       direction: "asc",
     });
@@ -99,51 +101,30 @@ describe("the customer list (RF04)", () => {
   });
 });
 
-describe("the detail of a customer (RF05)", () => {
-  it("brings the orders, newest first, and what was bought", async () => {
-    const detail = await setup().get(await idOf("Serra"));
+describe("the detail of a customer", () => {
+  it("brings the customer, and the orders are asked of the orders (RF05)", async () => {
+    const id = await idOf("Papelaria");
+    const detail = await setup().customers.get(id);
+    const orders = await setup().orders.list({ customerId: id });
 
-    expect(detail?.customer.name).toBe("Empório Serra Azul Ltda");
-    expect(detail?.orders?.map((o) => o.number)).toEqual([1042, 1038]);
-    // #1042 (R$ 1.463,50, paid) and #1038 (R$ 424,80, delivered)
-    expect(detail?.totalBoughtCents).toBe(188830);
-  });
-
-  it("leaves out of the total what was cancelled or is still unpaid", async () => {
-    const detail = await setup().get(await idOf("Papelaria"));
-
-    // #1043 awaits payment; #1040 was paid, then cancelled and refunded.
-    expect(detail?.orders?.map((o) => [o.number, o.status])).toEqual([
+    expect(detail?.customer.name).toBe("Papelaria Ponto Final Ltda");
+    expect(orders.items.map((o) => [o.number, o.status])).toEqual([
       [1043, "AWAITING_PAYMENT"],
       [1040, "CANCELLED"],
     ]);
-    expect(detail?.totalBoughtCents).toBe(0);
-  });
-
-  // One line per customer: every situation that counts as bought appears.
-  it.each([
-    ["Ana Beatriz Souza", 22250], // #1041, in picking
-    ["Cantina Bela Vista Ltda", 37470], // #1039, shipped
-    ["Empório Serra Azul Ltda", 188830], // #1042 paid, #1038 delivered
-    ["Lucas Pereira Alves", 0], // #1036, cancelled when the PIX expired
-    ["Papelaria Ponto Final Ltda", 0], // #1043 unpaid, #1040 refunded
-  ])("adds up what %s bought", async (name, total) => {
-    const detail = await setup().get(await idOf(name));
-
-    expect(detail?.totalBoughtCents).toBe(total);
   });
 
   it("answers null for an id no customer has", async () => {
     const unknown = "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f" as CustomerId;
 
-    expect(await setup().get(unknown)).toBeNull();
+    expect(await setup().customers.get(unknown)).toBeNull();
   });
 });
 
 // ADR 0002: the demonstration only reads; saving a customer needs the API.
 describe("a write in the demonstration", () => {
   it("is refused, and changes no customer", async () => {
-    const customers = setup();
+    const { customers } = setup();
     const id = await idOf("Serra");
     const before = await customers.get(id);
     const draft = { ...before!.customer, name: "Outro nome" };

@@ -288,7 +288,7 @@ const ORDER_ACTIONS = Object.keys(ACTION_PERMISSIONS) as OrderAction[];
 
 /** Why the profile cannot take the action now, or null when it can. */
 export function checkAction(
-  order: Order,
+  order: Pick<Order, "status">,
   action: OrderAction,
   profile: UserProfile,
 ): ActionRefusal | null {
@@ -301,7 +301,7 @@ export function checkAction(
 
 /** Actions the profile may take on the order now: the buttons of T06. */
 export function allowedActions(
-  order: Order,
+  order: Pick<Order, "status">,
   profile: UserProfile,
 ): OrderAction[] {
   return ORDER_ACTIONS.filter(

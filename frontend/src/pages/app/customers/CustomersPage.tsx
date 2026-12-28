@@ -80,8 +80,8 @@ const SORT_OPTIONS = [
 function columnsFor(
   rows: readonly CustomerSummary[],
 ): readonly Column<CustomerSummary>[] {
-  // The orders of a customer come with the order service (E4): without
-  // them, the column stays out instead of showing a count nobody made.
+  // The API of customers does not count their orders, which are of another
+  // service: the column stays out instead of showing a count nobody made.
   const knowsOrders = rows.some((row) => row.orderCount !== null);
   return [
     {

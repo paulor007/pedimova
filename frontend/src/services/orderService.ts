@@ -1,10 +1,15 @@
 import type { IsoDateTime } from "../domain/common";
-import type { CustomerId, OrderId } from "../domain/ids";
+import type { CustomerId, OrderId, ProductId } from "../domain/ids";
 import type { Notification } from "../domain/notification";
-import type { Order } from "../domain/order";
+import type {
+  CancellationReason,
+  OrderItem,
+  OrderTimelineEntry,
+} from "../domain/order";
 import type { OrderStatus } from "../domain/orderStatus";
 import type { Payment, PaymentMethod } from "../domain/payment";
 import type { Page } from "../lib/pagination";
+import { orderInputRules } from "./orderApi";
 import type { CallOptions, CreatedPeriod, ListQuery } from "./serviceCall";
 
 export const ORDER_SORT_COLUMNS = ["createdAt", "total"] as const;
@@ -38,19 +43,60 @@ export type OrderSummary = Readonly<{
   status: OrderStatus;
 }>;
 
+/** An order as T06 shows it: its line in the list, and what is inside. */
+export type OrderRecord = OrderSummary &
+  Readonly<{
+    items: readonly OrderItem[];
+    timeline: readonly OrderTimelineEntry[];
+    /** Null while the order is not cancelled */
+    cancellationReason: CancellationReason | null;
+    updatedAt: IsoDateTime;
+    /** What a change of the order is made over (RN23) */
+    version: number;
+  }>;
+
 /** Everything about one order (RF14). */
 export type OrderDetail = Readonly<{
-  order: Order;
+  order: OrderRecord;
   /** None until the stock reserves the items and the charge is requested */
   payment: Payment | null;
   /** E-mails to the customer, in the order they were sent (RF25) */
   notifications: readonly Notification[];
 }>;
 
+/** What the person fills in to create an order (RF12). */
+export type OrderDraft = Readonly<{
+  /**
+   * A UUID made for this order, and kept while the person tries again: an
+   * order that was created, but whose answer never came, is not created a
+   * second time (RN12).
+   */
+  key: string;
+  customerId: CustomerId;
+  items: readonly Readonly<{ productId: ProductId; quantity: number }>[];
+  paymentMethod: PaymentMethod;
+}>;
+
+/** The limits of an order and of its cancellation, as the API checks them. */
+export const ORDER_RULES = orderInputRules.OrderInput;
+export const ORDER_ITEM_RULES = orderInputRules.OrderItemInput;
+export const CANCELLATION_RULES = orderInputRules.CancellationInput;
+
+export type OrderReadOptions = CallOptions &
+  Readonly<{
+    /**
+     * What the screen already has of this order: the same object comes back
+     * when nothing changed since, and only a change is sent again.
+     */
+    known?: OrderDetail;
+  }>;
+
 /**
- * Orders as the screens see them. Today the demonstration answers from the
- * data kept in the browser; the backend will answer through this same
- * contract, so the screens will not change.
+ * Orders as the screens see them. A creation rejects with INVALID when the
+ * customer (customerId) or a product (items.<id>) no longer can be used, with
+ * ALREADY_RECORDED when its key made another order, and with UNAVAILABLE when
+ * nobody knows, or when nothing was made. A cancellation rejects with OUTDATED
+ * when the order went on since it was read, or cannot be cancelled any more.
  */
 export type OrderService = Readonly<{
   list: (
@@ -58,5 +104,16 @@ export type OrderService = Readonly<{
     options?: CallOptions,
   ) => Promise<Page<OrderSummary>>;
   /** The order with that number, or null when there is none */
-  get: (number: number, options?: CallOptions) => Promise<OrderDetail | null>;
+  get: (
+    number: number,
+    options?: OrderReadOptions,
+  ) => Promise<OrderDetail | null>;
+  /** Creates the order, Pending until the stock answers, and answers it */
+  create: (draft: OrderDraft, options?: CallOptions) => Promise<OrderDetail>;
+  /** Cancels the order over the version it was read in (RF16) */
+  cancel: (
+    order: Pick<OrderRecord, "number" | "version">,
+    reason: string,
+    options?: CallOptions,
+  ) => Promise<OrderDetail>;
 }>;

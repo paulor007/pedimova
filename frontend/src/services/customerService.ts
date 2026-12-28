@@ -2,12 +2,11 @@ import type { Customer, CustomerKind } from "../domain/customer";
 import type { CustomerId } from "../domain/ids";
 import type { Page } from "../lib/pagination";
 import { masterdataInputRules } from "./masterdataApi";
-import type { OrderSummary } from "./orderService";
 import type { CallOptions, ListQuery } from "./serviceCall";
 
 /**
  * The demonstration sorts by both; the API of customers sorts by name only,
- * since the orders come with the order service (E4).
+ * since the orders are of another service.
  */
 export const CUSTOMER_SORT_COLUMNS = ["name", "orderCount"] as const;
 
@@ -31,21 +30,13 @@ export type CustomerSummary = Readonly<{
   email: string;
   phone: string;
   active: boolean;
-  /** Orders of the customer, or null where the orders are not known (E4) */
+  /** Orders of the customer, or null where they are not known: the API of
+   * customers does not have them */
   orderCount: number | null;
 }>;
 
-/** A customer with the history of their orders (RF05, T08). */
-export type CustomerDetail = Readonly<{
-  customer: Customer;
-  /**
-   * Newest first, or null where the orders are not known: the API of
-   * customers has no orders, which come with the order service (E4).
-   */
-  orders: readonly OrderSummary[] | null;
-  /** What the paid orders add up to, or null with the orders */
-  totalBoughtCents: number | null;
-}>;
+/** A customer, as T08 shows it; its orders are asked of the orders (RF05). */
+export type CustomerDetail = Readonly<{ customer: Customer }>;
 
 /**
  * The limits of each field of a customer and of its address, as the API

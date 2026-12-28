@@ -3,14 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import type { Customer } from "../../../domain/customer";
-import type { CustomerId, OrderId } from "../../../domain/ids";
+import type { CustomerId } from "../../../domain/ids";
 import type { UserProfile } from "../../../domain/userProfile";
 import type {
   CustomerDetail,
   CustomerDraft,
   CustomerService,
 } from "../../../services/customerService";
+import type { OrderService } from "../../../services/orderService";
 import { ServiceError } from "../../../services/serviceCall";
+import { orderOf, ordersApi } from "../orders/fakeOrders";
 import { deferred, renderScreen } from "../records/screenHarness";
 import { CustomerPage, NewCustomerPage } from "./CustomerPage";
 
@@ -49,9 +51,8 @@ const SERRA_AZUL: Customer = {
   email: "compras@serraazul.exemplo.com.br",
 };
 
-/** What the API of customers answers: no orders, which come in E4. */
 function detailOf(customer: Customer): CustomerDetail {
-  return { customer, orders: null, totalBoughtCents: null };
+  return { customer };
 }
 
 /**
@@ -160,11 +161,12 @@ async function openCustomer(
   customers: CustomerService,
   path: InitialEntry,
   profile: UserProfile = "ATTENDANT",
+  orders: OrderService = ordersApi().service,
 ) {
   return renderScreen({
     path,
     profile,
-    services: { customers },
+    services: { customers, orders },
     routes: [
       { path: "clientes", element: <h1>Lista de clientes</h1> },
       { path: "clientes/novo", Component: NewCustomerPage },
@@ -388,43 +390,56 @@ describe("a customer already saved (T08)", () => {
     );
   });
 
-  it("leaves out the order history, which the API does not have yet", async () => {
-    await openCustomer(customersApi().service, `/app/clientes/${ANA_ID}`);
+  // RF05: the last ones here, and all of them in the list of orders.
+  it("shows the last orders of the customer, with the way to each and to all", async () => {
+    const { service } = ordersApi(
+      [1, 2, 3, 4, 5, 6].map((n) => orderOf(1040 + n)),
+    );
+    const { router } = await openCustomer(
+      customersApi().service,
+      `/app/clientes/${ANA_ID}`,
+      "ATTENDANT",
+      service,
+    );
 
-    await expect.element(field("Nome")).toHaveValue("Ana Souza");
-    expect(page.getByText("Histórico de pedidos").elements()).toEqual([]);
-  });
-
-  it("shows the order history and the total bought when the service has them", async () => {
-    const api = customersApi();
-    api.service.get.mockResolvedValueOnce({
-      customer: ANA,
-      orders: [
-        {
-          id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f0901" as OrderId,
-          number: 1042,
-          createdAt: "2026-12-01T12:00:00Z",
-          customer: { id: ANA_ID, name: ANA.name },
-          itemCount: 3,
-          totalCents: 25980,
-          paymentMethod: "PIX",
-          status: "PAID",
-        },
-      ],
-      totalBoughtCents: 25980,
-    });
-    await openCustomer(api.service, `/app/clientes/${ANA_ID}`);
-
+    const orders = page.getByRole("list", { name: "Pedidos do cliente" });
     await expect
-      .element(page.getByRole("heading", { name: "Histórico de pedidos" }))
-      .toBeVisible();
+      .element(orders.getByRole("listitem").first())
+      .toMatchTextContent(/Pedido 1046.*Pendente.*R\$\s269,70/);
+    expect(orders.getByRole("listitem").elements()).toHaveLength(5);
+    expect(service.list.mock.lastCall?.[0]).toEqual({ customerId: ANA_ID });
     await expect
-      .element(page.getByText(/Total comprado/))
-      .toMatchTextContent(/R\$\s259,80/);
-    await userEvent.click(page.getByRole("link", { name: "Pedido 1042" }));
+      .element(page.getByRole("link", { name: "Ver os 6 pedidos" }))
+      .toHaveAttribute("href", `/app/pedidos?cliente=${ANA_ID}`);
+
+    await userEvent.click(page.getByRole("link", { name: "Pedido 1046" }));
     await expect
       .element(page.getByRole("heading", { name: "Um pedido" }))
       .toBeVisible();
+    expect(router.state.location.pathname).toBe("/app/pedidos/1046");
+  });
+
+  it("goes on without the orders, when they cannot be read", async () => {
+    const { service } = ordersApi();
+    service.list.mockRejectedValueOnce(
+      new ServiceError(
+        "UNAVAILABLE",
+        "Não foi possível carregar os pedidos agora.",
+      ),
+    );
+    await openCustomer(
+      customersApi().service,
+      `/app/clientes/${ANA_ID}`,
+      "ATTENDANT",
+      service,
+    );
+
+    await expect.element(field("Nome")).toHaveValue("Ana Souza");
+    await expect
+      .element(page.getByRole("alert"))
+      .toMatchTextContent(/Não foi possível carregar os pedidos agora\./);
+    await userEvent.click(page.getByRole("button", { name: "Tentar de novo" }));
+    await expect.element(page.getByText("Nenhum pedido ainda.")).toBeVisible();
   });
 
   it("says it does not exist, for an address of no customer", async () => {

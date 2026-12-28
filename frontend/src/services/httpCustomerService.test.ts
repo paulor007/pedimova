@@ -137,14 +137,10 @@ describe("the customer list over HTTP", () => {
 });
 
 describe("a customer over HTTP", () => {
-  it("brings the customer, without a history of orders it does not have", async () => {
+  it("brings the customer", async () => {
     const { customers } = setup({ status: 200, body: MODEL });
 
-    expect(await customers.get(ID)).toEqual({
-      customer: MODEL,
-      orders: null,
-      totalBoughtCents: null,
-    });
+    expect(await customers.get(ID)).toEqual({ customer: MODEL });
   });
 
   it.each([404, 400])("answers null when the API says %i", async (status) => {

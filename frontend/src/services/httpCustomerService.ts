@@ -133,12 +133,7 @@ export function httpCustomerService(client: HttpClient): CustomerService {
           200,
           DETAIL,
         );
-        // The history of orders comes with the order service (E4).
-        return {
-          customer: customerOf(body),
-          orders: null,
-          totalBoughtCents: null,
-        };
+        return { customer: customerOf(body) };
       } catch (error) {
         // An id no customer has, or that is not an id at all, answers null.
         if (isMissing(error)) {
