@@ -3,20 +3,30 @@
  * products confirmed by the masterdata service (RN17), the key that makes one
  * order out of a repeated request (RN12), what each profile may do, the units
  * the stock holds for an order or gives back (RN07, RN25), its trace through the
- * services, and what happens while one of them is stopped. Nothing here is
- * simulated; the stack runs apart, as the README tells:
+ * services, what happens while one of them is stopped, and the screens, where
+ * the order changes in front of the person (RF17). Nothing here is simulated;
+ * the stack runs apart, as the README tells:
  *
  *   E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:pedidos
  *
  * E2E_COMPOSE_PROJECT is the name of the Compose project that is up: the test
  * stops some of its containers for a moment, and never runs without the name
- * of one.
+ * of one. E2E_BROWSERS chooses the browsers of the screens (all three, if
+ * not said), and E2E_SCREENSHOTS is a folder for a picture of each step.
  */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
 import { after, describe, it } from "node:test";
 
-import type { APIResponse } from "playwright";
+import {
+  chromium,
+  firefox,
+  webkit,
+  type APIResponse,
+  type BrowserType,
+  type Page,
+} from "playwright";
 
 import {
   API_URL,
@@ -25,6 +35,7 @@ import {
   PROFILES,
   accountOf,
   apiAs,
+  signIn,
   tokensOf,
   type Profile,
 } from "./auth.ts";
@@ -40,8 +51,19 @@ after(() => Promise.all([admin, attendant, clerk].map((api) => api.dispose())));
 
 const JAEGER_URL = "http://localhost:16686";
 
+const SCREENSHOTS = process.env.E2E_SCREENSHOTS;
+const BROWSERS: Record<string, BrowserType> = { chromium, firefox, webkit };
+const CHOSEN = (process.env.E2E_BROWSERS ?? "chromium,firefox,webkit").split(
+  ",",
+);
+
 type Product = { id: string; sku: string; version: number; inUse: boolean };
-type Customer = { id: string; document: string; version: number };
+type Customer = {
+  id: string;
+  name: string;
+  document: string;
+  version: number;
+};
 type Order = {
   id: string;
   number: number;
@@ -653,5 +675,333 @@ it("A confirmação dos cadastros é por uma rota que o gateway não abre", asyn
         assert.equal(refused.status, 404, url);
       }
     }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// The screens.
+
+async function picture(page: Page, browser: string, name: string) {
+  if (!SCREENSHOTS) return;
+  await mkdir(SCREENSHOTS, { recursive: true });
+  await page.screenshot({
+    path: `${SCREENSHOTS}/${browser}-${name}.png`,
+    fullPage: true,
+    // The end of each animation, not the middle of it.
+    animations: "disabled",
+  });
+}
+
+/** Finds a record in a search of the form, and picks it. */
+async function pick(page: Page, field: string, text: string) {
+  await page.getByRole("combobox", { name: field }).fill(text);
+  await page.getByRole("option", { name: text }).click();
+}
+
+/** Fills in a new order, up to the button that confirms it. */
+async function fillOrder(
+  page: Page,
+  customer: Customer,
+  product: Product,
+  units: number,
+) {
+  await page.goto(`${APP_URL}/app/pedidos/novo`);
+  await pick(page, "Buscar cliente", customer.name);
+  await page.getByText("Rua da Bahia, 10").waitFor();
+  await pick(page, "Incluir produto", product.sku);
+  await page
+    .getByRole("textbox", { name: `Quantidade de Garrafa ${product.sku}` })
+    .fill(String(units));
+}
+
+/** The number of the order the screen opened. */
+async function openedOrder(page: Page): Promise<number> {
+  await page.waitForURL(/\/app\/pedidos\/\d+$/);
+  return Number(page.url().split("/").at(-1));
+}
+
+const confirmOrder = (page: Page) =>
+  page.getByRole("button", { name: "Confirmar pedido" }).click();
+const history = (page: Page) =>
+  page.getByRole("list", { name: "Linha do tempo" });
+
+for (const name of CHOSEN) {
+  describe(`As telas de pedidos, no ${name}`, () => {
+    it("levam do pedido à reserva e ao cancelamento, sem recarregar", async () => {
+      const customer = await newCustomer();
+      const product = await productWith(5);
+      const { name: person } = await accountOf("Atendente");
+      const browser = await BROWSERS[name].launch();
+      try {
+        const page = await browser.newPage({
+          viewport: { width: 1440, height: 900 },
+        });
+        await signIn(page, "Atendente");
+        await page.goto(`${APP_URL}/app/pedidos/novo`);
+        await confirmOrder(page);
+        await page.getByText("Escolha o cliente do pedido.").waitFor();
+
+        await fillOrder(page, customer, product, 3);
+        await page.getByText("5 disponíveis").waitFor();
+        await page
+          .getByRole("group", { name: "Resumo do pedido" })
+          .getByText("269,70")
+          .waitFor();
+        await picture(page, name, "pedido-novo");
+        // Whatever this page keeps in memory goes away with a reload.
+        await page.evaluate("window.semRecarga = true");
+        await confirmOrder(page);
+
+        const number = await openedOrder(page);
+        await history(page).getByText("Aguardando pagamento").waitFor();
+        const steps = await history(page).getByRole("listitem").allInnerTexts();
+        assert.equal(steps.length, 2);
+        assert.match(steps[0]!, new RegExp(`Pendente[\\s\\S]*${person}`));
+        assert.match(
+          steps[1]!,
+          /Estoque \(automático\)[\s\S]*Estoque reservado/,
+        );
+        assert.equal(await page.evaluate("window.semRecarga"), true);
+        await picture(page, name, "pedido-aguardando-pagamento");
+
+        // RN23: this page still has the order as it was before.
+        const cancelButton = page.getByRole("button", {
+          name: "Cancelar pedido",
+        });
+        const dialog = page.getByRole("dialog", {
+          name: `Cancelar o pedido ${number}?`,
+        });
+        await cancelButton.click();
+        await dialog.getByRole("button", { name: "Cancelar pedido" }).click();
+        await dialog.getByText("Escreva o motivo do cancelamento.").waitFor();
+        await dialog
+          .getByRole("textbox", { name: "Motivo" })
+          .fill("O cliente mudou de ideia");
+        await picture(page, name, "pedido-cancelar");
+        await dialog.getByRole("button", { name: "Cancelar pedido" }).click();
+        await history(page).getByText("O cliente mudou de ideia").waitFor();
+        assert.equal(await cancelButton.count(), 0);
+        await picture(page, name, "pedido-cancelado");
+        await balanceOf(product.id, ({ available }) => available === 5);
+      } finally {
+        await browser.close();
+      }
+    });
+
+    it("avisam do que falta, e mostram o pedido cancelado pelo estoque", async () => {
+      const customer = await newCustomer();
+      const product = await productWith(2);
+      const browser = await BROWSERS[name].launch();
+      try {
+        const page = await browser.newPage();
+        await signIn(page, "Administrador");
+        await fillOrder(page, customer, product, 3);
+        await page.getByText("Há 2 unidades disponíveis agora.").waitFor();
+        await picture(page, name, "pedido-acima-do-disponivel");
+        await confirmOrder(page);
+
+        const number = await openedOrder(page);
+        await page
+          .getByText("Estoque insuficiente: nenhum item foi separado.")
+          .waitFor();
+        await picture(page, name, "pedido-sem-estoque");
+        const link = page.getByRole("link", { name: /Abrir no Jaeger/ });
+        const traces = new URL((await link.getAttribute("href"))!);
+        assert.equal(traces.origin, JAEGER_URL);
+        assert.equal(
+          traces.searchParams.get("tags"),
+          `{"pedimova.order.number":"${number}"}`,
+        );
+      } finally {
+        await browser.close();
+      }
+    });
+
+    it("dizem que o pedido mudou antes, em vez de mudar por cima", async () => {
+      const customer = await newCustomer();
+      const product = await productWith(5);
+      const { number } = await created(
+        await create(customer.id, [{ productId: product.id, quantity: 1 }]),
+      );
+      await answered(number);
+      const browser = await BROWSERS[name].launch();
+      try {
+        const page = await browser.newPage();
+        await signIn(page, "Atendente");
+        await page.goto(`${APP_URL}/app/pedidos/${number}`);
+        await page.getByRole("button", { name: "Cancelar pedido" }).click();
+        const dialog = page.getByRole("dialog");
+        await dialog
+          .getByRole("textbox", { name: "Motivo" })
+          .fill("Pedido repetido");
+        assert.equal((await cancel(number)).status(), 200);
+        await dialog.getByRole("button", { name: "Cancelar pedido" }).click();
+
+        await page
+          .getByRole("alert")
+          .getByText("A situação deste pedido mudou.")
+          .waitFor();
+        await history(page).getByText("O cliente desistiu").waitFor();
+        await dialog.waitFor({ state: "hidden" });
+      } finally {
+        await browser.close();
+      }
+    });
+
+    it("acham os pedidos, do cliente e do estoque também", async () => {
+      const customer = await newCustomer();
+      const product = await productWith(9);
+      const items = [{ productId: product.id, quantity: 1 }];
+      const [first, second] = [
+        await created(await create(customer.id, items)),
+        await created(await create(customer.id, items)),
+      ];
+      await answered(first.number);
+      await answered(second.number);
+      assert.equal((await cancel(first.number)).status(), 200);
+      const browser = await BROWSERS[name].launch();
+      try {
+        const page = await browser.newPage({
+          viewport: { width: 1440, height: 900 },
+        });
+        await signIn(page, "Atendente");
+        await page.goto(`${APP_URL}/app/clientes/${customer.id}`);
+        await page
+          .getByRole("link", { name: `Pedido ${second.number}` })
+          .waitFor();
+        await page
+          .getByRole("link", { name: "Ver na lista de pedidos" })
+          .click();
+
+        const table = page.getByRole("table", { name: "Pedidos" });
+        await page.getByText("Mostrando 1–2 de 2 pedidos").waitFor();
+        await page.getByText(`Pedidos de ${customer.name}`).waitFor();
+        await page.getByRole("checkbox", { name: "Cancelado" }).check();
+        await page.getByText("Mostrando 1–1 de 1 pedido").waitFor();
+        await picture(page, name, "pedidos-lista");
+        await table.getByRole("link", { name: String(first.number) }).click();
+        await page
+          .getByRole("heading", { name: `Pedido ${first.number}` })
+          .waitFor();
+        // The way back keeps the filters.
+        await page.getByRole("link", { name: "Voltar para pedidos" }).click();
+        await page.getByText("Mostrando 1–1 de 1 pedido").waitFor();
+
+        await page.goto(
+          `${APP_URL}/app/estoque?aba=movimentacoes&produto=${product.id}`,
+        );
+        const movements = page.getByRole("table", { name: "Movimentações" });
+        await movements.getByText("Liberação").waitFor();
+        await picture(page, name, "pedidos-movimentacoes");
+        await movements
+          .getByRole("link", { name: `Pedido ${second.number}` })
+          .click();
+        await page
+          .getByRole("heading", { name: `Pedido ${second.number}` })
+          .waitFor();
+      } finally {
+        await browser.close();
+      }
+    });
+
+    it("cabem no celular, em três passos, e mostram a cada perfil o que é dele", async () => {
+      const customer = await newCustomer();
+      const product = await productWith(4);
+      const browser = await BROWSERS[name].launch();
+      try {
+        const phone = await browser.newPage({
+          viewport: { width: 390, height: 844 },
+        });
+        const fits = async (screen: string) => {
+          assert.equal(
+            await phone.evaluate("document.documentElement.scrollWidth"),
+            390,
+            screen,
+          );
+          await picture(phone, name, `pedidos-celular-${screen}`);
+        };
+        const next = phone.getByRole("button", { name: "Continuar" });
+        await signIn(phone, "Atendente");
+        await phone.goto(`${APP_URL}/app/pedidos/novo`);
+        await pick(phone, "Buscar cliente", customer.name);
+        await fits("cliente");
+        await next.click();
+        await phone.getByText("Passo 2 de 3: Itens").waitFor();
+        await pick(phone, "Incluir produto", product.sku);
+        await phone.getByText("4 disponíveis").waitFor();
+        await fits("itens");
+        await next.click();
+        await phone.getByRole("radio", { name: "Cartão" }).check();
+        await fits("pagamento");
+        await confirmOrder(phone);
+        const number = await openedOrder(phone);
+        await history(phone).getByText("Aguardando pagamento").waitFor();
+        await fits("detalhe");
+        await phone.goto(`${APP_URL}/app/pedidos?busca=${number}`);
+        await phone
+          .getByRole("list", { name: "Pedidos" })
+          .getByRole("link", { name: `Pedido ${number}` })
+          .waitFor();
+        await fits("lista");
+        await phone.close();
+
+        for (const profile of ["Estoquista", "Financeiro"] as const) {
+          const page = await browser.newPage();
+          await signIn(page, profile);
+          await page.goto(`${APP_URL}/app/pedidos/${number}`);
+          await history(page).getByText("Aguardando pagamento").waitFor();
+          assert.equal(
+            await page.getByRole("button", { name: "Cancelar pedido" }).count(),
+            0,
+          );
+          await page.goto(`${APP_URL}/app/pedidos/novo`);
+          await page
+            .getByText("Seu perfil não tem acesso a esta área")
+            .waitFor();
+          await page.close();
+        }
+      } finally {
+        await browser.close();
+      }
+    });
+  });
+}
+
+it("A tela segue sozinha quando o estoque volta, e não cria sem os cadastros", async () => {
+  const customer = await newCustomer();
+  const product = await productWith(5);
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await signIn(page, "Atendente");
+    await fillOrder(page, customer, product, 1);
+    await without("inventory-service", async () => {
+      await confirmOrder(page);
+      await openedOrder(page);
+      await page.getByText("Atualizado agora").waitFor();
+    });
+    await history(page)
+      .getByText("Aguardando pagamento")
+      .waitFor({ timeout: 60_000 });
+
+    await fillOrder(page, customer, product, 1);
+    const alert = page.getByRole("alert").getByText("nada foi criado");
+    await without("masterdata-service", async () => {
+      await confirmOrder(page);
+      await alert.waitFor();
+    });
+    assert.equal((await ordersOf(customer.id)).length, 1);
+    // The circuit closes some seconds after the service is back.
+    await eventually("the second order", async () => {
+      await confirmOrder(page);
+      await Promise.race([
+        page.waitForURL(/\/app\/pedidos\/\d+$/),
+        alert.waitFor(),
+      ]);
+      return /\d+$/.test(page.url()) ? true : undefined;
+    });
+    assert.equal((await ordersOf(customer.id)).length, 2);
+  } finally {
+    await browser.close();
   }
 });
