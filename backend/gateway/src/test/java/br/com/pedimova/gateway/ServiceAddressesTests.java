@@ -12,10 +12,16 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 class ServiceAddressesTests {
 
+	private static final URI MASTERDATA = URI.create("http://masterdata-service:8081");
+
+	private static final URI INVENTORY = URI.create("http://inventory-service:8082");
+
 	@Test
-	void takesTheAddressOfAContainer() {
-		assertThat(new ServiceAddresses(URI.create("http://masterdata-service:8081")).masterdata().getPort())
-			.isEqualTo(8081);
+	void takesTheAddressesOfTheContainers() {
+		ServiceAddresses addresses = new ServiceAddresses(MASTERDATA, INVENTORY);
+
+		assertThat(addresses.masterdata().getPort()).isEqualTo(8081);
+		assertThat(addresses.inventory().getPort()).isEqualTo(8082);
 	}
 
 	// Better not to start than to answer 503 to every call.
@@ -23,8 +29,10 @@ class ServiceAddressesTests {
 	@NullSource
 	@ValueSource(strings = { "", "masterdata-service:8081", "/masterdata" })
 	void refusesWhatIsNoAddress(URI address) {
-		assertThatIllegalArgumentException().isThrownBy(() -> new ServiceAddresses(address))
+		assertThatIllegalArgumentException().isThrownBy(() -> new ServiceAddresses(address, INVENTORY))
 			.withMessageContaining("pedimova.services.masterdata");
+		assertThatIllegalArgumentException().isThrownBy(() -> new ServiceAddresses(MASTERDATA, address))
+			.withMessageContaining("pedimova.services.inventory");
 	}
 
 }
