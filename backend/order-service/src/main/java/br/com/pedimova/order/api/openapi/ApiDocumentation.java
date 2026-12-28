@@ -102,7 +102,10 @@ class ApiDocumentation {
 		if (path.endsWith("/{number}")) {
 			describeOneOrder(operation);
 		}
-		if (method == HttpMethod.POST) {
+		if (path.endsWith("/cancellation")) {
+			describeCancellation(operation);
+		}
+		else if (method == HttpMethod.POST) {
 			describeCreation(operation);
 		}
 	}
@@ -142,6 +145,21 @@ class ApiDocumentation {
 				problem("The masterdata service did not confirm the customer and the products, and nothing was "
 						+ "written (type is urn:pedimova:problem:masterdata-unavailable); or the token could not be "
 						+ "checked"));
+	}
+
+	private static void describeCancellation(Operation operation) {
+		operation.getParameters()
+			.stream()
+			.filter((parameter) -> HttpHeaders.IF_MATCH.equals(parameter.getName()))
+			.forEach((parameter) -> parameter
+				.setDescription("The ETag of the read the cancellation starts from, exactly as it came"));
+		ApiResponses responses = operation.getResponses();
+		withVersion(responses.get("200"));
+		responses.addApiResponse("404", problem("There is no order with this number"));
+		responses.addApiResponse("409", problem("The order is in a status that cannot be cancelled here: it is paid, "
+				+ "or already cancelled (type is urn:pedimova:problem:transition-not-allowed)"));
+		responses.addApiResponse("412", problem("The order changed since the version in If-Match; read it again"));
+		responses.addApiResponse("428", problem("If-Match is missing"));
 	}
 
 	private static void withVersion(ApiResponse response) {

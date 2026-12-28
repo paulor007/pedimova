@@ -36,7 +36,7 @@ import {
   tokensOf,
   type Profile,
 } from "./auth.ts";
-import { compose, without } from "./stack.ts";
+import { compose, eventually, without } from "./stack.ts";
 
 const SCREENSHOTS = process.env.E2E_SCREENSHOTS;
 const BROWSERS: Record<string, BrowserType> = { chromium, firefox, webkit };
@@ -91,21 +91,6 @@ async function newProduct(name = "Garrafa", minimumStock = 5) {
 
 async function productNow(id: string): Promise<Product> {
   return (await (await admin.get(`/products/${id}`)).json()) as Product;
-}
-
-/** Asks until the answer is the one expected: news take a moment to arrive. */
-async function eventually<T>(
-  what: string,
-  ask: () => Promise<T | undefined>,
-  seconds = 60,
-): Promise<T> {
-  const deadline = Date.now() + seconds * 1000;
-  for (;;) {
-    const answer = await ask();
-    if (answer !== undefined) return answer;
-    assert.ok(Date.now() < deadline, `${what}: not in ${seconds} s`);
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
 }
 
 function balanceWhen(

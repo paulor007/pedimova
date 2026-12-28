@@ -75,21 +75,24 @@ function balanceOf(model: BalanceModel): StockRow {
 }
 
 // The API only makes the pairs the domain knows: an entry comes in and a
-// loss goes out.
+// loss goes out. A movement is an adjustment, which a person made, or comes
+// from an order.
 function movementOf(model: MovementModel): MovementRow {
   return {
     id: model.id as StockMovementId,
     at: model.at,
     product: { ...model.product, id: model.product.id as ProductId },
     kind: model.kind,
-    adjustment: {
-      type: model.type,
-      direction: model.direction,
-    } as StockAdjustment,
+    adjustment:
+      model.type &&
+      ({ type: model.type, direction: model.direction } as StockAdjustment),
     quantity: model.quantity,
     availableAfter: model.availableAfter,
     reason: model.reason,
-    origin: { kind: "USER", name: model.accountName },
+    origin:
+      model.orderNumber === null
+        ? { kind: "USER", name: model.accountName ?? "" }
+        : { kind: "ORDER", number: model.orderNumber },
   };
 }
 

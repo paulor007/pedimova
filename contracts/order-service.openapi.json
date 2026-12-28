@@ -1,6 +1,19 @@
 {
   "components" : {
     "schemas" : {
+      "CancellationInput" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 200,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "reason"
+        ],
+        "type" : "object"
+      },
       "FieldProblem" : {
         "description" : "A field of a request that a rule refused",
         "properties" : {
@@ -782,6 +795,144 @@
               }
             },
             "description" : "There is no order with this number"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
+          }
+        },
+        "tags" : [
+          "order-controller"
+        ]
+      }
+    },
+    "/orders/{number}/cancellation" : {
+      "post" : {
+        "operationId" : "cancel",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "number",
+            "required" : true,
+            "schema" : {
+              "format" : "int64",
+              "type" : "integer"
+            }
+          },
+          {
+            "description" : "The ETag of the read the cancellation starts from, exactly as it came",
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CancellationInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderModel"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "ETag" : {
+                "description" : "The version of the order",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN, ATTENDANT may call it"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "There is no order with this number"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The order is in a status that cannot be cancelled here: it is paid, or already cancelled (type is urn:pedimova:problem:transition-not-allowed)"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The order changed since the version in If-Match; read it again"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "If-Match is missing"
           },
           "503" : {
             "content" : {

@@ -26,8 +26,10 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0018](0018-gateway-e-a-plataforma-com-um-comando.md) | Gateway e a plataforma com um comando | Aceita, complementada por 0019 |
 | [0019](0019-token-conferido-no-gateway.md) | Token conferido no gateway e com vida mais curta | Aceita, complementada por 0020 |
 | [0020](0020-servico-de-estoque.md) | Serviço de estoque com banco próprio e uso registrado antes da movimentação | Aceita, complementada por 0022 |
-| [0021](0021-eventos-entre-os-servicos.md) | Eventos entre os serviços, com RabbitMQ, outbox e consumidor idempotente | Aceita |
-| [0022](0022-servico-de-pedidos.md) | Serviço de pedidos com cadastros confirmados antes da gravação | Aceita |
+| [0021](0021-eventos-entre-os-servicos.md) | Eventos entre os serviços, com RabbitMQ, outbox e consumidor idempotente | Aceita, complementada por 0023 |
+| [0022](0022-servico-de-pedidos.md) | Serviço de pedidos com cadastros confirmados antes da gravação | Aceita, complementada por 0023 |
+| [0023](0023-reserva-do-estoque-por-eventos.md) | Reserva do estoque por eventos, sem coordenador | Aceita |
+| [0024](0024-rastreamento-com-opentelemetry-e-jaeger.md) | Rastreamento com OpenTelemetry e Jaeger | Aceita |
 
 ## Modelo
 

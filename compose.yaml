@@ -52,6 +52,9 @@ services:
     environment:
       # Every address of the container; the port below limits who reaches it.
       SERVER_ADDRESS: 0.0.0.0
+      # Not among the dependencies below, here and in the services: without
+      # Jaeger only the traces are lost.
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
       PEDIMOVA_SERVICES_MASTERDATA: http://masterdata-service:8081
       PEDIMOVA_SERVICES_INVENTORY: http://inventory-service:8082
       PEDIMOVA_SERVICES_ORDERS: http://order-service:8083
@@ -86,6 +89,7 @@ services:
     image: pedimova/masterdata-service
     environment:
       SERVER_ADDRESS: 0.0.0.0
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
       SPRING_DATASOURCE_URL: jdbc:postgresql://masterdata-db:5432/masterdata
       # Not among the dependencies below: without RabbitMQ the service works,
       # and the events wait in its database.
@@ -158,6 +162,7 @@ services:
     image: pedimova/inventory-service
     environment:
       SERVER_ADDRESS: 0.0.0.0
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
       SPRING_DATASOURCE_URL: jdbc:postgresql://inventory-db:5432/inventory
       # Straight to the service: the gateway does not open the route that
       # registers the use of a product. The token of this call comes from
@@ -165,7 +170,7 @@ services:
       PEDIMOVA_MASTERDATA_ADDRESS: http://masterdata-service:8081
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/token
       # Not among the dependencies below: without RabbitMQ the balances are
-      # still there, and only the news of the products are late.
+      # still there, and only the news of the products and of the orders are late.
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
     depends_on:
@@ -218,12 +223,16 @@ services:
     image: pedimova/order-service
     environment:
       SERVER_ADDRESS: 0.0.0.0
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
       SPRING_DATASOURCE_URL: jdbc:postgresql://order-db:5432/orders
       # Straight to the service, as from the stock: the gateway does not open
       # the route that confirms the customer and the products of an order.
       PEDIMOVA_MASTERDATA_ADDRESS: http://masterdata-service:8081
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/token
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
+      # Not among the dependencies below: without RabbitMQ the orders are still
+      # created, and wait for the answer of the stock.
+      SPRING_RABBITMQ_HOST: rabbitmq
       # The address of a new order is the one the person used, as in the
       # masterdata service.
       SERVER_REQUEST_HEADER_FORWARDED_STRATEGY: framework
@@ -293,6 +302,22 @@ services:
       timeout: 10s
       retries: 6
       start_period: 30s
+
+  # The traces of the services (ADR 0024): one order, from the call of the screen
+  # to the answer of the stock, at http://localhost:16686. They live in the
+  # memory of the container, and a new one starts empty. No page of it asks who
+  # is there: it is open to this computer only, and has no data of customers.
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:16686:16686"
+      # For a service that runs outside the containers.
+      - "127.0.0.1:4318:4318"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:13133/status"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   # The identity provider (ADR 0014): the login page, the passwords and the
   # profiles of the accounts. The realm pedimova comes from the file in

@@ -37,16 +37,18 @@ export interface FieldProblem {
 }
 
 export interface MovementModel {
-  accountName: string;
+  accountName: string | null;
   at: string;
   availableAfter: number;
-  direction: "IN" | "OUT";
+  direction: "IN" | "OUT" | null;
   id: string;
-  kind: "ADJUSTMENT";
+  kind: "ADJUSTMENT" | "RESERVATION" | "RELEASE";
+  orderId: string | null;
+  orderNumber: number | null;
   product: MovementProductModel;
   quantity: number;
-  reason: string;
-  type: "ENTRY" | "LOSS" | "COUNT_CORRECTION";
+  reason: string | null;
+  type: "ENTRY" | "LOSS" | "COUNT_CORRECTION" | null;
 }
 
 export interface MovementProductModel {

@@ -33,6 +33,8 @@ const MOVEMENT: MovementModel = {
   availableAfter: 37,
   reason: "Quebra no transporte",
   accountName: "Joana Ribeiro",
+  orderId: null,
+  orderNumber: null,
 };
 
 const DRAFT: AdjustmentDraft = {
@@ -132,6 +134,35 @@ describe("the movements over HTTP", () => {
         origin: { kind: "USER", name: "Joana Ribeiro" },
       },
     ]);
+  });
+});
+
+describe("a movement of an order over HTTP", () => {
+  it("comes from the order, and is no adjustment", async () => {
+    const { inventory } = setup({
+      status: 200,
+      body: page([
+        {
+          ...MOVEMENT,
+          kind: "RESERVATION",
+          type: null,
+          direction: null,
+          reason: null,
+          accountName: null,
+          orderId: KEY,
+          orderNumber: 1042,
+        } satisfies MovementModel,
+      ]),
+    });
+
+    const { items } = await inventory.movements({});
+
+    expect(items[0]).toMatchObject({
+      kind: "RESERVATION",
+      adjustment: null,
+      reason: null,
+      origin: { kind: "ORDER", number: 1042 },
+    });
   });
 });
 

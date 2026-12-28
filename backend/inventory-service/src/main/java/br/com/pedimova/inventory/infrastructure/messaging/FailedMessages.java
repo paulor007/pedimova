@@ -22,7 +22,7 @@ import org.springframework.transaction.CannotCreateTransactionException;
  * What to do with a message that failed. What time solves, such as the database out of
  * reach, is tried again, with longer and longer pauses, for as long as it takes. Anything
  * else would fail forever and hold the ones behind it: it goes at once to the dead letter
- * queue, inventory.products.dlq, where nothing is lost.
+ * queue, which has the name of its queue and .dlq at the end, where nothing is lost.
  */
 @Configuration(proxyBeanMethods = false)
 class FailedMessages {

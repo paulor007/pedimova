@@ -156,8 +156,9 @@ class SecurityConfiguration {
 			CorsConfiguration cors = new CorsConfiguration();
 			cors.setAllowedOrigins(properties.allowedOrigins());
 			cors.setAllowedMethods(List.of("GET", "POST"));
-			cors.setAllowedHeaders(
-					List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, ApiHeaders.IDEMPOTENCY_KEY));
+			cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HttpHeaders.IF_MATCH,
+					HttpHeaders.IF_NONE_MATCH, ApiHeaders.IDEMPOTENCY_KEY));
+			cors.setExposedHeaders(List.of(HttpHeaders.ETAG, HttpHeaders.LOCATION));
 			cors.setAllowCredentials(false);
 			cors.setMaxAge(Duration.ofMinutes(10));
 			source.registerCorsConfiguration("/**", cors);

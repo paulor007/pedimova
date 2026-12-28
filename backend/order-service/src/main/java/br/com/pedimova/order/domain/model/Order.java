@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
+import br.com.pedimova.order.domain.exception.TransitionNotAllowedException;
 import br.com.pedimova.order.domain.model.OrderDraft.Line;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
@@ -121,6 +122,38 @@ public class Order {
 			.toList();
 		return this.createdBy.equals(account.id())
 				&& new OrderDraft(this.customerId, lines, this.paymentMethod).equals(draft);
+	}
+
+	/** The stock holds every unit (RN07), and the customer may pay. */
+	public void awaitPayment() {
+		moveTo(OrderStatus.AWAITING_PAYMENT, OrderStatus.PENDING);
+		this.history.add(OrderChange.by(PlatformArea.INVENTORY, this));
+	}
+
+	/** Some product is short: the stock holds nothing, and the order ends (RN07). */
+	public void cancelForLackOfStock() {
+		moveTo(OrderStatus.CANCELLED, OrderStatus.PENDING);
+		this.cancellationReason = CancellationReason.INSUFFICIENT_STOCK;
+		this.history.add(OrderChange.by(PlatformArea.INVENTORY, this));
+	}
+
+	/**
+	 * A person gives the order up, before it is paid. Once it is paid there is money to
+	 * give back, which comes with the payments.
+	 * @param reason what the person wrote
+	 */
+	public void cancel(Account account, String reason) {
+		moveTo(OrderStatus.CANCELLED, OrderStatus.PENDING, OrderStatus.AWAITING_PAYMENT);
+		this.cancellationReason = CancellationReason.USER_REQUEST;
+		this.history.add(OrderChange.by(account, this, reason));
+	}
+
+	// RN16: only from where the flow allows. The table refuses the rest too.
+	private void moveTo(OrderStatus next, OrderStatus... from) {
+		if (!List.of(from).contains(this.status)) {
+			throw new TransitionNotAllowedException(this.number, this.status, next);
+		}
+		this.status = next;
 	}
 
 	/** Reads the items and the history, for who uses them after the transaction. */

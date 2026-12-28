@@ -9,6 +9,7 @@ import br.com.pedimova.order.api.assembler.OrderModelAssembler;
 import br.com.pedimova.order.api.model.OrderModel;
 import br.com.pedimova.order.api.model.OrderSummaryModel;
 import br.com.pedimova.order.api.model.PageModel;
+import br.com.pedimova.order.api.model.input.CancellationInput;
 import br.com.pedimova.order.api.model.input.OrderInput;
 import br.com.pedimova.order.core.web.ApiHeaders;
 import br.com.pedimova.order.core.web.EntityTags;
@@ -16,11 +17,14 @@ import br.com.pedimova.order.domain.filter.OrderFilter;
 import br.com.pedimova.order.domain.filter.OrderSortColumn;
 import br.com.pedimova.order.domain.model.Order;
 import br.com.pedimova.order.domain.model.OrderStatus;
+import br.com.pedimova.order.domain.service.OrderCancellationService;
 import br.com.pedimova.order.domain.service.OrderCreationService;
 import br.com.pedimova.order.domain.service.OrderService;
+import io.opentelemetry.api.trace.Span;
 import jakarta.validation.Valid;
 
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,12 +51,15 @@ class OrderController {
 
 	private final OrderCreationService orderCreationService;
 
+	private final OrderCancellationService orderCancellationService;
+
 	private final OrderModelAssembler orderModelAssembler;
 
 	OrderController(OrderService orderService, OrderCreationService orderCreationService,
-			OrderModelAssembler orderModelAssembler) {
+			OrderCancellationService orderCancellationService, OrderModelAssembler orderModelAssembler) {
 		this.orderService = orderService;
 		this.orderCreationService = orderCreationService;
+		this.orderCancellationService = orderCancellationService;
 		this.orderModelAssembler = orderModelAssembler;
 	}
 
@@ -85,11 +92,30 @@ class OrderController {
 	ResponseEntity<OrderModel> create(@RequestHeader(ApiHeaders.IDEMPOTENCY_KEY) UUID key,
 			@RequestBody @Valid OrderInput input) {
 		Order order = this.orderCreationService.create(key, input.toDraft(), CurrentAccount.get());
+		nameTheTraceAfter(order);
 		URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
 			.path("/{number}")
 			.buildAndExpand(order.getNumber())
 			.toUri();
 		return withVersion(ResponseEntity.created(location), order);
+	}
+
+	// The cancellation of an order, which it has at most once. It is made over the
+	// version in If-Match, the ETag of the read it started from: without it, 428;
+	// over an order that went on since, 412.
+	@PostMapping("/{number}/cancellation")
+	ResponseEntity<OrderModel> cancel(@PathVariable long number, @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
+			@RequestBody @Valid CancellationInput input) {
+		Order order = this.orderCancellationService.cancel(number, EntityTags.versionIn(ifMatch), input.reason(),
+				CurrentAccount.get());
+		nameTheTraceAfter(order);
+		return withVersion(ResponseEntity.ok(), order);
+	}
+
+	// Jaeger finds by this number the traces that changed the order, which is what
+	// the screen of the order links to. The reads of it stay out of that search.
+	private static void nameTheTraceAfter(Order order) {
+		Span.current().setAttribute("pedimova.order.number", order.getNumber());
 	}
 
 	private ResponseEntity<OrderModel> withVersion(ResponseEntity.BodyBuilder response, Order order) {

@@ -91,7 +91,7 @@ Cada serviço terá suas próprias responsabilidades e seu próprio banco de dad
 
 **Comunicação entre serviços**
 
-A comunicação é baseada principalmente em eventos distribuídos pelo RabbitMQ. Hoje, o serviço de cadastros avisa cada mudança de um produto, e o de estoque mantém a sua cópia.
+A comunicação é baseada principalmente em eventos distribuídos pelo RabbitMQ. Hoje, o serviço de cadastros avisa cada mudança de um produto, e o de estoque mantém a sua cópia. Um pedido criado também vira evento: o estoque separa todos os itens, ou nenhum, e responde com outro. As regras estão no registro [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md).
 
 Chamadas HTTP são utilizadas quando uma resposta imediata é necessária: antes da primeira movimentação de um produto, o estoque registra o uso dele no serviço de cadastros e espera a resposta.
 
@@ -110,13 +110,13 @@ A plataforma prevê:
 - Chaves de idempotência.
 - Controle de versão otimista.
 - Dead Letter Queue (DLQ).
+- Saga coreografada com ações de compensação.
+- Circuit Breaker, timeout e novas tentativas nas chamadas entre serviços.
+- Rastreamento distribuído.
 
 **Padrões e mecanismos planejados**
 
-- Saga coreografada com ações de compensação.
-- Circuit Breaker, timeout e novas tentativas nas chamadas entre serviços.
 - Processamento agendado.
-- Rastreamento distribuído.
 
 > Para uma empresa deste porte, um monólito modular poderia atender aos requisitos. A escolha por microsserviços é deliberada para aprofundar o estudo de sistemas distribuídos e demonstrar os desafios de integração, consistência e resiliência.
 
@@ -147,8 +147,9 @@ Esses indicadores representam o escopo planejado e não funcionalidades já conc
 | Execução            | Docker Compose, com nginx nas telas                                                              | Em uso (E1)        |
 | Segurança           | Keycloak 26, OAuth 2.0 e OIDC com PKCE, Spring Security (JWT), oidc-client-ts                    | Em uso (E2)        |
 | Mensageria          | RabbitMQ 4.4, Spring AMQP                                                                        | Em uso (E3)        |
-| Resiliência         | Resilience4j                                                                                     | Planejada          |
-| Observabilidade     | OpenTelemetry, Jaeger, Prometheus, Grafana                                                       | A partir da E4     |
+| Resiliência         | Resilience4j                                                                                     | Em uso (E4)        |
+| Rastreamento        | OpenTelemetry, Jaeger                                                                            | Em uso (E4)        |
+| Métricas            | Prometheus, Grafana                                                                              | A partir da E7     |
 
 ### Decisões técnicas do frontend
 
@@ -285,6 +286,7 @@ Abra `http://localhost:5173`, com `localhost`: é o único endereço que o Keycl
 | PostgreSQL            | `127.0.0.1:5435`        | O banco do serviço de pedidos                                |
 | RabbitMQ              | `127.0.0.1:5672`        | Os eventos entre os serviços                                 |
 | Keycloak              | `http://localhost:8180` | A página de entrada, as contas e os perfis                   |
+| Jaeger                | `http://localhost:16686` | O rastro de cada chamada e de cada mensagem pelos serviços  |
 
 Todas as portas atendem só neste computador. Outros comandos úteis:
 
@@ -413,7 +415,7 @@ Com a plataforma de pé e um produto novo, cadastrado pelo **Administrador** com
 
 Para rodar os testes de componentes em outros navegadores, instale-os com `npx playwright install firefox webkit` e indique quais usar: `TEST_BROWSERS=firefox,webkit npx vitest run --project browser`.
 
-Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
+Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque, dos pedidos e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
 
 ```bash
 docker compose stop
@@ -421,6 +423,7 @@ docker compose -p pedimova-e2e up -d --build --wait
 cd frontend
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:plataforma
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:estoque
+E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:pedidos
 npm run e2e
 npm run e2e:acesso
 npm run e2e:inatividade
@@ -430,6 +433,7 @@ docker compose -p pedimova-e2e down -v
 - `e2e/plataforma.e2e.ts` prova o que o comando único sobe: cada parte pronta, só as portas previstas e só neste computador, o caminho das telas ao serviço, o que o gateway não abre, o serviço que para e volta, e nenhum dado pessoal no log de nenhum contêiner. Ele só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/masterdata.e2e.ts` usa as telas de produtos e de clientes, do cadastro à volta para a lista com os filtros, à pergunta antes de sair sem salvar, ao menu de ações e à exclusão definitiva. Com `E2E_DB_CONTAINER`, o nome do contêiner do PostgreSQL, prova também que um cadastro já usado não sai e que a exclusão fica registrada. O que se copia vai à área de transferência do Chromium e, no Firefox e no WebKit, a uma de teste. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam.
 - `e2e/estoque.e2e.ts` prova o estoque: o produto que chega sozinho e acompanha o cadastro, os ajustes com o nome de quem fez, o disponível que não fica abaixo de zero nem com saídas simultâneas, o pedido repetido que vale uma vez, a matriz de perfis, o produto com movimentação que não pode ser excluído e a rota interna que o gateway não abre. Para o serviço de cadastros, o RabbitMQ, o banco do estoque e o próprio estoque, um de cada vez, e confere que nada se perde nem é gravado pela metade. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
+- `e2e/pedidos.e2e.ts` prova os pedidos: a criação com o preço do dia, o cliente e os produtos marcados como usados, a mesma criação pedida várias vezes juntas, a matriz de perfis, a reserva de todos os itens ou de nenhum, as últimas unidades disputadas por vários pedidos, o cancelamento que devolve as unidades uma vez e o rastro de um pedido por todos os serviços, sem dados do cliente. Para o serviço de cadastros, o de estoque, o RabbitMQ e o Jaeger, um de cada vez. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/acesso.e2e.ts` prova o acesso: a página de entrada de cada perfil e a entrada nos quatro, a senha errada, o endereço direto sem sessão, a conta sem o perfil escolhido, o perfil sem permissão na tela e na API, os dados do navegador alterados, a recarga, a saída e a API com tokens reais, inválidos e de outro destino. Com `E2E_KEYCLOAK_ADMIN_PASSWORD` (a senha da conta do console do Keycloak, cujo usuário vai em `E2E_KEYCLOAK_ADMIN_USER` quando não é `admin`), prova também o bloqueio depois de senhas erradas e a sessão encerrada pelo Keycloak com as telas abertas; com `E2E_KEYCLOAK_CONTAINER` (o nome do contêiner), para e sobe o Keycloak para provar que ninguém entra sem ele. Essas três provas mudam o realm por um momento: rode-as num Keycloak descartável.
 - `e2e/inatividade.e2e.ts` prova o fim da sessão depois de 30 minutos sem interação, com o relógio do navegador adiantado pelo próprio teste: duas abas, o aviso aos 28 minutos, continuar numa aba, o fim em todas e no Keycloak, o computador que acorda além do limite, a recarga que não restaura a sessão, a chamada sem token enquanto o fim está a caminho, a tela que não abre com uma renovação terminada depois do limite, a recarga pouco antes do limite que não pede a sessão depois dele, a renovação que chega depois do fim e não reabre a conta anterior e o fim que não espera por um formulário com alterações não salvas. Ele responde às chamadas da API por conta própria e precisa só das telas e do Keycloak.
 
@@ -441,11 +445,11 @@ O gateway (`backend/gateway`) recebe as chamadas em `/api` e as passa ao serviç
 
 Para rodar todos direto no computador é preciso o Java 25 (por exemplo, Eclipse Temurin) e o Docker. O Maven não precisa ser instalado: cada projeto traz o Maven Wrapper (`mvnw`).
 
-A partir da raiz do repositório, suba os bancos, o RabbitMQ e o Keycloak, e depois o serviço de cadastros:
+A partir da raiz do repositório, suba os bancos, o RabbitMQ, o Keycloak e o Jaeger, e depois o serviço de cadastros:
 
 ```bash
 docker compose stop frontend gateway masterdata-service inventory-service order-service
-docker compose up -d --wait masterdata-db inventory-db order-db rabbitmq keycloak
+docker compose up -d --wait masterdata-db inventory-db order-db rabbitmq keycloak jaeger
 cd backend/masterdata-service
 ./mvnw spring-boot:run
 ```
@@ -531,9 +535,18 @@ As rotas do estoque, no `inventory-service`:
 
 Um ajuste recusado não grava nada: 409 (`urn:pedimova:problem:insufficient-stock`) quando deixaria o disponível abaixo de zero, 503 (`urn:pedimova:problem:use-not-registered`) quando o uso do produto não pôde ser registrado no serviço de cadastros, e 422 (`urn:pedimova:problem:idempotency-key-reused`) quando a chave já foi de outro ajuste. As regras estão no registro [0020](docs/adr/0020-servico-de-estoque.md), e os eventos que levam os produtos ao estoque, no [0021](docs/adr/0021-eventos-entre-os-servicos.md).
 
-Toda rota de produtos, de clientes e de estoque exige um token de acesso do Keycloak no cabeçalho `Authorization: Bearer`, e cada perfil só chama o que a matriz de permissões permite (veja [Acesso e segurança](#acesso-e-segurança)).
+E as de pedidos:
 
-Com o serviço de cadastros rodando direto no computador, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`; as do estoque ficam na porta 8082. As mesmas descrições, com os tipos de conteúdo, as respostas de erro e os cabeçalhos de cada rota, ficam em [`contracts`](contracts/README.md), e um teste de cada serviço as mantém iguais ao código.
+- `GET /orders`: os pedidos, em páginas de 20, com os parâmetros `search` (parte do número, com ou sem `#`), `status` (repetido, para várias situações), `customerId`, `createdFrom`, `createdBefore`, `sortColumn` (`CREATED_AT` ou `TOTAL`), `direction` e `page`;
+- `GET /orders/{number}`: um pedido, com itens e histórico. A resposta traz o `ETag` da versão; com `If-None-Match`, responde 304 enquanto nada mudou;
+- `POST /orders`: um pedido novo, com `customerId`, `items` (de 1 a 50 produtos diferentes, cada um com `productId` e `quantity`) e `paymentMethod` (`PIX` ou `CARD`). O cabeçalho `Idempotency-Key` leva um UUID criado para esse pedido. Responde 201 com o pedido **Pendente**, também quando a mesma criação se repete;
+- `POST /orders/{number}/cancellation`: o cancelamento de um pedido que ainda não foi pago, com `reason`, de até 200 caracteres. O cabeçalho `If-Match` leva o `ETag` da leitura: 428 sem ele, e 412 se o pedido andou desde então.
+
+Um pedido recusado não grava nada: 422 (`urn:pedimova:problem:customer-unavailable` ou `urn:pedimova:problem:products-unavailable`, com os produtos em `productIds`) quando o cadastro não existe ou está inativo, 422 (`urn:pedimova:problem:idempotency-key-reused`) quando a chave já foi de outro pedido, e 503 (`urn:pedimova:problem:masterdata-unavailable`) quando o serviço de cadastros não responde. Um cancelamento fora de hora responde 409 (`urn:pedimova:problem:transition-not-allowed`). As regras estão nos registros [0022](docs/adr/0022-servico-de-pedidos.md) e [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md).
+
+Toda rota de produtos, de clientes, de estoque e de pedidos exige um token de acesso do Keycloak no cabeçalho `Authorization: Bearer`, e cada perfil só chama o que a matriz de permissões permite (veja [Acesso e segurança](#acesso-e-segurança)).
+
+Com o serviço de cadastros rodando direto no computador, a descrição completa da API fica em `http://localhost:8081/v3/api-docs`, e a página interativa, em `http://localhost:8081/swagger-ui.html`; as do estoque ficam na porta 8082, e as dos pedidos, na 8083. As mesmas descrições, com os tipos de conteúdo, as respostas de erro e os cabeçalhos de cada rota, ficam em [`contracts`](contracts/README.md), e um teste de cada serviço as mantém iguais ao código.
 
 ### Acesso e segurança
 
@@ -543,17 +556,17 @@ O acesso segue os registros [0014](docs/adr/0014-acesso-com-keycloak.md) e [0019
 - **Sessão.** O token de acesso vale 2 minutos e é renovado em segundo plano enquanto a pessoa usa a plataforma. Depois de 30 minutos sem interação, em qualquer aba, a sessão termina nas telas e no Keycloak, com um aviso 2 minutos antes. Sair encerra a sessão no Keycloak e nas outras abas do navegador. Os prazos e os limites estão em [Sessão e tokens](#sessão-e-tokens).
 - **Perfis.** O perfil vem dos papéis da conta no Keycloak, nunca da escolha na página de acesso nem do navegador. Cada conta tem exatamente um perfil: uma conta com mais de um não entra nas telas, e a API não lhe concede nada.
 - **API.** O gateway confere a assinatura, o emissor, a audiência e a validade de cada token, e o serviço confere tudo de novo e aplica a matriz de permissões. Sem token, ou com um token inválido, a resposta é 401, e a chamada nem chega ao serviço; um perfil sem permissão recebe 403 do serviço; quando as chaves do Keycloak não podem ser lidas para conferir o token, 503. As respostas seguem a RFC 9457, e nem elas nem o log repetem o token.
-- **Entre serviços.** O estoque chama o serviço de cadastros com uma identidade própria no Keycloak, que só serve para registrar o uso de um produto. O gateway não abre essa rota, e nenhum perfil, nem o Administrador, pode chamá-la.
+- **Entre serviços.** O estoque e os pedidos chamam o serviço de cadastros com identidades próprias no Keycloak: a do estoque só serve para registrar o uso de um produto, e a dos pedidos, para confirmar o cliente e os produtos de um pedido. O gateway não abre essas rotas, e nenhum perfil, nem o Administrador, pode chamá-las.
 - **Navegador.** Nenhuma senha passa pelo React. Os tokens ficam só na memória da página, e o frontend não cria cookies. Do acesso, o `localStorage` guarda apenas o momento da última interação (`pedimova.ultimaInteracao`), que as abas compartilham, sem token nem dado da pessoa.
 - **Origens.** Nem o gateway nem o serviço liberam CORS por padrão, porque as telas os chamam pela mesma origem. O Keycloak só aceita os endereços de retorno exatos do frontend.
 - **Sem o Keycloak.** Ninguém entra, e não existe acesso alternativo. Uma aba já aberta continua só por alguns minutos.
 
-| Perfil        | Produtos                                            | Clientes                                            | Estoque                           |
-| ------------- | --------------------------------------------------- | --------------------------------------------------- | --------------------------------- |
-| Administrador | Ver, cadastrar, editar, ativar, desativar e excluir | Ver, cadastrar, editar, ativar, desativar e excluir | Ver e ajustar                     |
-| Atendente     | Ver                                                 | Ver, cadastrar e editar                             | Ver                               |
-| Estoquista    | Ver                                                 | Sem acesso                                          | Ver e ajustar                     |
-| Financeiro    | Ver                                                 | Ver                                                 | Só o disponível, em Produtos      |
+| Perfil        | Produtos                                            | Clientes                                            | Estoque                           | Pedidos                                |
+| ------------- | --------------------------------------------------- | --------------------------------------------------- | --------------------------------- | -------------------------------------- |
+| Administrador | Ver, cadastrar, editar, ativar, desativar e excluir | Ver, cadastrar, editar, ativar, desativar e excluir | Ver e ajustar                     | Ver, criar e cancelar antes de pago    |
+| Atendente     | Ver                                                 | Ver, cadastrar e editar                             | Ver                               | Ver, criar e cancelar antes de pago    |
+| Estoquista    | Ver                                                 | Sem acesso                                          | Ver e ajustar                     | Ver                                    |
+| Financeiro    | Ver                                                 | Ver                                                 | Só o disponível, em Produtos      | Ver                                    |
 
 As telas e a API aplicam essa mesma matriz. As demais áreas (Painel, Pedidos e Pagamentos) ainda usam dados de demonstração: a matriz delas, em `frontend/src/domain/permissions.ts`, vale só nas telas até cada área ter o seu serviço. O Estoquista não vê Pagamentos.
 

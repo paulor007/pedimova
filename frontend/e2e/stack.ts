@@ -48,3 +48,18 @@ export async function without<Result>(
     await compose("up", "-d", "--no-build", "--wait", service);
   }
 }
+
+/** Asks until the answer is the one expected: news take a moment to arrive. */
+export async function eventually<T>(
+  what: string,
+  ask: () => Promise<T | undefined>,
+  seconds = 60,
+): Promise<T> {
+  const deadline = Date.now() + seconds * 1000;
+  for (;;) {
+    const answer = await ask();
+    if (answer !== undefined) return answer;
+    assert.ok(Date.now() < deadline, `${what}: not in ${seconds} s`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}

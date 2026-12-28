@@ -1,5 +1,6 @@
 package br.com.pedimova.inventory.domain.service;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -7,6 +8,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import br.com.pedimova.inventory.PostgresTestConfiguration;
+import br.com.pedimova.inventory.Stock;
+import br.com.pedimova.inventory.domain.model.OrderToReserve;
+import br.com.pedimova.inventory.domain.model.OrderToReserve.Line;
 import br.com.pedimova.inventory.domain.model.ProductCopy;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +40,9 @@ class ProductNewsServiceTests {
 	private ProductNewsService productNews;
 
 	@Autowired
+	private ReservationService reservations;
+
+	@Autowired
 	private JdbcClient jdbc;
 
 	@Autowired
@@ -43,8 +50,7 @@ class ProductNewsServiceTests {
 
 	@AfterEach
 	void clean() {
-		this.jdbc.sql("DELETE FROM processed_event").update();
-		this.jdbc.sql("DELETE FROM stock_item").update();
+		new Stock(this.jdbc).removeAll(this.transaction);
 	}
 
 	@Test
@@ -64,7 +70,9 @@ class ProductNewsServiceTests {
 	@Test
 	void followsTheProductAndKeepsItsUnits() {
 		this.productNews.saved(UUID.randomUUID(), copy("COZ-001", 0));
-		this.jdbc.sql("UPDATE stock_item SET use_registered_at = now(), physical = 7, reserved = 2").update();
+		this.jdbc.sql("UPDATE stock_item SET use_registered_at = now(), physical = 7").update();
+		this.reservations.reserve(UUID.randomUUID(),
+				new OrderToReserve(UUID.randomUUID(), 1042, List.of(new Line(this.id, 2))));
 
 		this.productNews.saved(UUID.randomUUID(), new ProductCopy(this.id, "COZ-100", "Garrafa 2 L", 3, false, 4));
 

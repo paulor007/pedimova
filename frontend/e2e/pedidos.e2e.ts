@@ -1,9 +1,10 @@
 /*
  * The orders from end to end: their creation with the customer and the
  * products confirmed by the masterdata service (RN17), the key that makes one
- * order out of a repeated request (RN12), what each profile may do, and what
- * happens while the masterdata service is stopped. Nothing here is simulated;
- * the stack runs apart, as the README tells:
+ * order out of a repeated request (RN12), what each profile may do, the units
+ * the stock holds for an order or gives back (RN07, RN25), its trace through the
+ * services, and what happens while one of them is stopped. Nothing here is
+ * simulated; the stack runs apart, as the README tells:
  *
  *   E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:pedidos
  *
@@ -27,14 +28,17 @@ import {
   tokensOf,
   type Profile,
 } from "./auth.ts";
-import { without } from "./stack.ts";
+import { eventually, without } from "./stack.ts";
 
 /** A part of every SKU and name of this run, so runs never meet. */
 const RUN = Date.now().toString(36).toUpperCase().slice(-6);
 
 const admin = apiAs("Administrador");
 const attendant = apiAs("Atendente");
-after(() => Promise.all([admin.dispose(), attendant.dispose()]));
+const clerk = apiAs("Estoquista");
+after(() => Promise.all([admin, attendant, clerk].map((api) => api.dispose())));
+
+const JAEGER_URL = "http://localhost:16686";
 
 type Product = { id: string; sku: string; version: number; inUse: boolean };
 type Customer = { id: string; document: string; version: number };
@@ -46,7 +50,20 @@ type Order = {
   itemCount: number;
   customer: { id: string; name: string };
   items: { sku: string; quantity: number; unitPriceCents: number }[];
-  history: { status: string; accountName: string | null }[];
+  cancellationReason: string | null;
+  history: {
+    status: string;
+    accountName: string | null;
+    area: string | null;
+    note: string | null;
+  }[];
+};
+type Balance = { physical: number; reserved: number; available: number };
+type Movement = {
+  kind: string;
+  quantity: number;
+  availableAfter: number;
+  orderNumber: number | null;
 };
 type Item = { productId: string; quantity: number };
 
@@ -280,6 +297,294 @@ describe("A criação de um pedido", () => {
       assert.doesNotMatch(await answers[2]!.text(), /exemplo\.com\.br/);
       await api.dispose();
     }
+  });
+});
+
+/** The balance of the product, once the stock knows it. */
+function balanceOf(
+  productId: string,
+  accept: (balance: Balance) => boolean = () => true,
+): Promise<Balance> {
+  return eventually(`the balance of ${productId}`, async () => {
+    const answer = await clerk.get(`/stock/balances/${productId}`);
+    if (answer.status() !== 200) return undefined;
+    const balance = (await answer.json()) as Balance;
+    return accept(balance) ? balance : undefined;
+  });
+}
+
+async function productWith(units: number): Promise<Product> {
+  const product = await newProduct();
+  await balanceOf(product.id);
+  const answer = await clerk.post("/stock/adjustments", {
+    headers: { "Idempotency-Key": randomUUID() },
+    data: {
+      productId: product.id,
+      type: "ENTRY",
+      direction: "IN",
+      quantity: units,
+      reason: "Teste dos pedidos",
+    },
+  });
+  assert.equal(answer.status(), 201, await answer.text());
+  return product;
+}
+
+/** The order once it leaves the situation in which it waits for the stock. */
+function answered(number: number): Promise<Order> {
+  return eventually(`the answer of the stock to ${number}`, async () => {
+    const order = await now<Order>(`/orders/${number}`);
+    return order.status === "PENDING" ? undefined : order;
+  });
+}
+
+async function cancel(number: number, version?: string, as = attendant) {
+  const read = await as.get(`/orders/${number}`);
+  return as.post(`/orders/${number}/cancellation`, {
+    headers: { "If-Match": version ?? read.headers()["etag"]! },
+    data: { reason: "O cliente desistiu" },
+  });
+}
+
+async function movementsOf(productId: string) {
+  const answer = await clerk.get(`/stock/movements?productId=${productId}`);
+  return ((await answer.json()) as { items: Movement[] }).items.map(
+    (m) => `${m.kind} ${m.quantity} ${m.availableAfter} ${m.orderNumber}`,
+  );
+}
+
+describe("A reserva do estoque", () => {
+  it("separa as unidades de todos os itens, e o pedido espera o pagamento", async () => {
+    const customer = await newCustomer();
+    const [bottle, glass] = [await productWith(10), await productWith(5)];
+
+    const { number } = await created(
+      await create(customer.id, [
+        { productId: bottle.id, quantity: 3 },
+        { productId: glass.id, quantity: 5 },
+      ]),
+    );
+    const order = await answered(number);
+
+    assert.equal(order.status, "AWAITING_PAYMENT");
+    assert.deepEqual(
+      order.history.map((change) => [change.status, change.area]),
+      [
+        ["PENDING", null],
+        ["AWAITING_PAYMENT", "INVENTORY"],
+      ],
+    );
+    // RN08: the units are still in the warehouse, and no longer for sale.
+    const { physical, reserved, available } = await balanceOf(bottle.id);
+    assert.deepEqual([physical, reserved, available], [10, 3, 7]);
+    assert.equal((await balanceOf(glass.id)).available, 0);
+    assert.deepEqual(await movementsOf(bottle.id), [
+      `RESERVATION 3 7 ${number}`,
+      "ADJUSTMENT 10 10 null",
+    ]);
+  });
+
+  it("não separa nenhuma quando falta uma, e cancela o pedido", async () => {
+    const customer = await newCustomer();
+    const [enough, short] = [await productWith(10), await productWith(1)];
+
+    const { number } = await created(
+      await create(customer.id, [
+        { productId: enough.id, quantity: 2 },
+        { productId: short.id, quantity: 2 },
+      ]),
+    );
+    const order = await answered(number);
+
+    assert.deepEqual(
+      [order.status, order.cancellationReason, order.history.at(-1)?.area],
+      ["CANCELLED", "INSUFFICIENT_STOCK", "INVENTORY"],
+    );
+    assert.equal((await balanceOf(enough.id)).available, 10);
+    assert.equal((await balanceOf(short.id)).available, 1);
+  });
+
+  it("entrega as últimas unidades a um pedido só", async () => {
+    const customer = await newCustomer();
+    const product = await productWith(2);
+    const items = [{ productId: product.id, quantity: 2 }];
+
+    const numbers = await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        return (await created(await create(customer.id, items))).number;
+      }),
+    );
+    const statuses = (await Promise.all(numbers.map(answered))).map(
+      (order) => order.status,
+    );
+
+    assert.deepEqual(statuses.sort(), [
+      "AWAITING_PAYMENT",
+      "CANCELLED",
+      "CANCELLED",
+      "CANCELLED",
+    ]);
+    const { physical, reserved, available } = await balanceOf(product.id);
+    assert.deepEqual([physical, reserved, available], [2, 2, 0]);
+  });
+
+  it("volta uma vez quando uma pessoa cancela", async () => {
+    const customer = await newCustomer();
+    const product = await productWith(4);
+    const items = [{ productId: product.id, quantity: 4 }];
+    const { number } = await created(await create(customer.id, items));
+    await answered(number);
+
+    assert.equal((await cancel(number, undefined, clerk)).status(), 403);
+    assert.equal((await cancel(number, '"0"')).status(), 412);
+    const cancelled = await cancel(number);
+    assert.equal(cancelled.status(), 200, await cancelled.text());
+    const order = (await cancelled.json()) as Order;
+    assert.equal(order.cancellationReason, "USER_REQUEST");
+    assert.deepEqual(
+      [order.history.at(-1)?.accountName, order.history.at(-1)?.note],
+      [(await accountOf("Atendente")).name, "O cliente desistiu"],
+    );
+    const again = await cancel(number);
+    assert.equal(again.status(), 409);
+    assert.equal(
+      await typeOf(again),
+      "urn:pedimova:problem:transition-not-allowed",
+    );
+
+    await balanceOf(product.id, ({ available }) => available === 4);
+    assert.deepEqual(await movementsOf(product.id), [
+      `RELEASE 4 4 ${number}`,
+      `RESERVATION 4 0 ${number}`,
+      "ADJUSTMENT 4 4 null",
+    ]);
+  });
+});
+
+describe("Com uma parte parada, o pedido espera por ela", () => {
+  for (const service of ["inventory-service", "rabbitmq"]) {
+    it(`${service}: o pedido é aceito, e segue quando ele volta`, async () => {
+      const customer = await newCustomer();
+      const product = await productWith(5);
+      const items = [{ productId: product.id, quantity: 2 }];
+
+      const [kept, given] = await without(service, async () => {
+        const first = await created(await create(customer.id, items));
+        const second = await created(await create(customer.id, items));
+        // RN25: the stock hears of this one already cancelled.
+        assert.equal((await cancel(second.number)).status(), 200);
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        const { status } = await now<Order>(`/orders/${first.number}`);
+        assert.equal(status, "PENDING");
+        return [first.number, second.number] as const;
+      });
+
+      assert.equal((await answered(kept)).status, "AWAITING_PAYMENT");
+      assert.equal((await answered(given)).status, "CANCELLED");
+      const balance = await balanceOf(product.id, (b) => b.reserved === 2);
+      assert.equal(balance.available, 3);
+    });
+  }
+});
+
+/** What Jaeger answers a search with: the spans, by the service they are of. */
+type Spans = {
+  resourceSpans: {
+    resource: {
+      attributes: { key: string; value: { stringValue?: string } }[];
+    };
+    scopeSpans: { spans: { traceId: string }[] }[];
+  }[];
+};
+
+/** What Jaeger has of a service in the last hour, by its own API. */
+async function spansOf(
+  service: string,
+  attributes: object = {},
+): Promise<Spans["resourceSpans"]> {
+  const query = new URLSearchParams({
+    "query.service_name": service,
+    "query.attributes": JSON.stringify(attributes),
+    "query.start_time_min": new Date(Date.now() - 3_600_000).toISOString(),
+    "query.start_time_max": new Date(Date.now() + 60_000).toISOString(),
+    "query.search_depth": "200",
+  });
+  const answer = await fetch(`${JAEGER_URL}/api/v3/traces?${query}`);
+  // Nothing found is a 404 of this API.
+  if (answer.status === 404) return [];
+  assert.equal(answer.status, 200);
+  return ((await answer.json()) as { result: Spans }).result.resourceSpans;
+}
+
+const servicesOf = (spans: Spans["resourceSpans"]) =>
+  [
+    ...new Set(
+      spans.map(
+        ({ resource }) =>
+          resource.attributes.find(({ key }) => key === "service.name")!.value
+            .stringValue!,
+      ),
+    ),
+  ].sort();
+
+const tracesOf = (spans: Spans["resourceSpans"]) =>
+  new Set(
+    spans.flatMap(({ scopeSpans }) =>
+      scopeSpans.flatMap((scope) => scope.spans.map((s) => s.traceId)),
+    ),
+  );
+
+describe("O rastreamento", () => {
+  it("mostra um pedido passando por todos os serviços, sem dados do cliente", async () => {
+    const customer = await newCustomer();
+    const product = await productWith(3);
+    const search = `/customers?search=${customer.document}`;
+    assert.equal((await admin.get(search)).status(), 200);
+    const { number } = await created(
+      await create(customer.id, [{ productId: product.id, quantity: 1 }]),
+    );
+    await answered(number);
+
+    const everyone = [
+      "gateway",
+      "inventory-service",
+      "masterdata-service",
+      "order-service",
+    ];
+    const spans = await eventually("the trace of the order", async () => {
+      const found = await spansOf("order-service", {
+        "pedimova.order.number": String(number),
+      });
+      return servicesOf(found).length >= everyone.length ? found : undefined;
+    });
+
+    assert.deepEqual(servicesOf(spans), everyone);
+    assert.equal(tracesOf(spans).size, 1, "one trace, from the screen on");
+    const everything = JSON.stringify(
+      await Promise.all(everyone.map((service) => spansOf(service))),
+    );
+    assert.match(everything, /\/customers/);
+    for (const secret of [
+      customer.document,
+      "exemplo.com.br",
+      `Pessoa ${RUN}`,
+      "Bearer ",
+      "/actuator/",
+    ]) {
+      assert.equal(everything.includes(secret), false, secret);
+    }
+  });
+
+  it("faz falta só a quem quer ver: sem o Jaeger, o pedido segue", async () => {
+    const customer = await newCustomer();
+    const product = await productWith(1);
+
+    await without("jaeger", async () => {
+      const { number } = await created(
+        await create(customer.id, [{ productId: product.id, quantity: 1 }]),
+      );
+      assert.equal((await answered(number)).status, "AWAITING_PAYMENT");
+    });
   });
 });
 

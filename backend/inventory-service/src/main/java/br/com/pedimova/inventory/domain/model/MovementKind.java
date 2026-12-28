@@ -1,11 +1,16 @@
 package br.com.pedimova.inventory.domain.model;
 
 /**
- * What moved the units. The kinds that come from an order (RF11) join this one with the
- * orders.
+ * What moved the units (RF10, RF11). The units that leave with an order that is shipped
+ * join these with the picking.
  */
 public enum MovementKind {
 
-	ADJUSTMENT
+	/** A person counted, received or lost units. */
+	ADJUSTMENT,
+	/** A new order holds units, which stay in the warehouse (RN08). */
+	RESERVATION,
+	/** A cancelled order gives back the units it held (RN25). */
+	RELEASE
 
 }

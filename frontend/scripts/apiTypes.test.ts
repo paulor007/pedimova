@@ -59,6 +59,16 @@ describe("the types of the API", () => {
     expect(types).toContain("count?: number;");
   });
 
+  it("write once the null of an enumeration that may be empty", async () => {
+    const types = await generateApiTypes(
+      description({
+        Direction: { type: ["string", "null"], enum: ["IN", "OUT", null] },
+      }),
+    );
+
+    expect(types).toContain('export type Direction = "IN" | "OUT" | null;');
+  });
+
   it("write enumerations, lists and references", async () => {
     const types = await generateApiTypes(
       description({

@@ -78,6 +78,8 @@ public final class Orders {
 			this.jdbc.sql("DELETE FROM order_history").update();
 			this.jdbc.sql("DELETE FROM order_item").update();
 			this.jdbc.sql("DELETE FROM customer_order").update();
+			this.jdbc.sql("DELETE FROM processed_event").update();
+			this.jdbc.sql("DELETE FROM outbox_event").update();
 		});
 	}
 
