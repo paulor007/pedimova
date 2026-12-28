@@ -519,15 +519,16 @@ type Spans = {
   }[];
 };
 
-/** What Jaeger has of a service in the last hour, by its own API. */
+/** What Jaeger has of a service from a moment on, by its own API. */
 async function spansOf(
   service: string,
+  since: number,
   attributes: object = {},
 ): Promise<Spans["resourceSpans"]> {
   const query = new URLSearchParams({
     "query.service_name": service,
     "query.attributes": JSON.stringify(attributes),
-    "query.start_time_min": new Date(Date.now() - 3_600_000).toISOString(),
+    "query.start_time_min": new Date(since).toISOString(),
     "query.start_time_max": new Date(Date.now() + 60_000).toISOString(),
     "query.search_depth": "200",
   });
@@ -558,6 +559,9 @@ const tracesOf = (spans: Spans["resourceSpans"]) =>
 
 describe("O rastreamento", () => {
   it("mostra um pedido passando por todos os serviços, sem dados do cliente", async () => {
+    // Only what this test does: the one of the platform asks the gateway for
+    // /api/actuator, which is a call like any other, and refused.
+    const since = Date.now();
     const customer = await newCustomer();
     const product = await productWith(3);
     const search = `/customers?search=${customer.document}`;
@@ -574,7 +578,7 @@ describe("O rastreamento", () => {
       "order-service",
     ];
     const spans = await eventually("the trace of the order", async () => {
-      const found = await spansOf("order-service", {
+      const found = await spansOf("order-service", since, {
         "pedimova.order.number": String(number),
       });
       return servicesOf(found).length >= everyone.length ? found : undefined;
@@ -583,7 +587,7 @@ describe("O rastreamento", () => {
     assert.deepEqual(servicesOf(spans), everyone);
     assert.equal(tracesOf(spans).size, 1, "one trace, from the screen on");
     const everything = JSON.stringify(
-      await Promise.all(everyone.map((service) => spansOf(service))),
+      await Promise.all(everyone.map((service) => spansOf(service, since))),
     );
     assert.match(everything, /\/customers/);
     for (const secret of [
