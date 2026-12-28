@@ -14,6 +14,7 @@ export interface JsonSchema {
   readonly type?: string | readonly string[];
   readonly enum?: readonly (string | number | null)[];
   readonly $ref?: string;
+  readonly anyOf?: readonly JsonSchema[];
   readonly items?: JsonSchema;
   readonly properties?: Readonly<Record<string, JsonSchema>>;
   readonly required?: readonly string[];
@@ -58,7 +59,7 @@ export interface OpenApiDescription {
 /** A service whose API the screens call. */
 export interface ApiService {
   /** Its name, which the generated names start with, as in MasterdataPaths */
-  readonly name: "masterdata" | "inventory" | "order";
+  readonly name: "masterdata" | "inventory" | "order" | "payment";
   /** The contract in the repository and the file generated from it. */
   readonly contract: URL;
   readonly output: URL;
@@ -68,6 +69,7 @@ export const API_SERVICES = [
   apiService("masterdata"),
   apiService("inventory"),
   apiService("order"),
+  apiService("payment"),
 ] as const;
 
 function apiService(name: ApiService["name"]): ApiService {
@@ -138,6 +140,9 @@ function typeExpression(schema: JsonSchema): string {
       throw new Error(`A reference outside the schemas: ${schema.$ref}`);
     }
     return schema.$ref.slice(REFERENCE.length);
+  }
+  if (schema.anyOf) {
+    return schema.anyOf.map(typeExpression).join(" | ");
   }
   const types = Array.isArray(schema.type) ? schema.type : [typeOf(schema)];
   return types.map((type) => singleType({ ...schema, type })).join(" | ");

@@ -355,6 +355,7 @@ for (const browserName of CHOSEN) {
         "pedimova-inventory",
         "pedimova-masterdata",
         "pedimova-orders",
+        "pedimova-payments",
       ]);
       assert.deepEqual((claims.realm_access as { roles: string[] }).roles, [
         "STOCK_CLERK",

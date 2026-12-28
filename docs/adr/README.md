@@ -30,6 +30,7 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0022](0022-servico-de-pedidos.md) | Serviço de pedidos com cadastros confirmados antes da gravação | Aceita, complementada por 0023 |
 | [0023](0023-reserva-do-estoque-por-eventos.md) | Reserva do estoque por eventos, sem coordenador | Aceita |
 | [0024](0024-rastreamento-com-opentelemetry-e-jaeger.md) | Rastreamento com OpenTelemetry e Jaeger | Aceita |
+| [0025](0025-servico-de-pagamentos-e-provedor-simulado.md) | Serviço de pagamentos e provedor simulado | Aceita |
 
 ## Modelo
 
