@@ -4,7 +4,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import br.com.pedimova.inventory.domain.model.OrderToReserve;
@@ -20,10 +22,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Holds the units of the new orders and gives back those of the cancelled ones (ADR
- * 0023). The news may come more than once and out of order, and each order still has one
- * answer and gives its units back once (RN14, RN24, RN25). The answer goes out by itself:
- * the table of the reservations writes it to the outbox.
+ * Holds the units of the new orders, gives back those of the cancelled ones (ADR 0023)
+ * and lets go those of the ones that were shipped (ADR 0027). The news may come more than
+ * once and out of order, and each order still has one answer, and its units go back or
+ * leave once (RN14, RN24, RN25). The answer goes out by itself: the table of the
+ * reservations writes it to the outbox.
  */
 @Service
 @Transactional
@@ -82,17 +85,41 @@ public class ReservationService {
 		if (!this.processedEvents.add(CONSUMER, eventId) || this.reservations.markCancelled(orderId, orderNumber)) {
 			return;
 		}
-		// The rows of the products before the one of the reservation, as when it was
-		// made: two news of the same order then never wait each for the other.
+		endReservation(orderId, this.reservations::release, (item, quantity) -> {
+			item.release(quantity);
+			return StockMovement.release(item, quantity, orderId, orderNumber);
+		});
+	}
+
+	/**
+	 * Takes out of the warehouse what the order holds (RN08). An order is shipped long
+	 * after the stock answered it: one that is not here is a mistake to look into, and
+	 * the message is set aside for that.
+	 */
+	public void deduct(UUID eventId, UUID orderId, long orderNumber) {
+		if (!this.processedEvents.add(CONSUMER, eventId)) {
+			return;
+		}
+		if (!this.reservations.knows(orderId)) {
+			throw new IllegalStateException("An order that the stock does not know was shipped");
+		}
+		endReservation(orderId, this.reservations::deduct, (item, quantity) -> {
+			item.deduct(quantity);
+			return StockMovement.deduction(item, quantity, orderId, orderNumber);
+		});
+	}
+
+	// The rows of the products before the one of the reservation, as when it was
+	// made: two news of the same order then never wait each for the other. When the
+	// reservation had already ended, nothing moves again.
+	private void endReservation(UUID orderId, Predicate<UUID> end, BiFunction<StockItem, Integer, StockMovement> move) {
 		List<Line> held = this.reservations.unitsHeldBy(orderId);
 		Map<UUID, StockItem> items = itemsToChange(held);
-		if (!this.reservations.release(orderId)) {
+		if (!end.test(orderId)) {
 			return;
 		}
 		for (Line line : held) {
-			StockItem item = items.get(line.productId());
-			item.release(line.quantity());
-			this.stockMovementRepository.save(StockMovement.release(item, line.quantity(), orderId, orderNumber));
+			this.stockMovementRepository.save(move.apply(items.get(line.productId()), line.quantity()));
 		}
 	}
 

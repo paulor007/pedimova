@@ -98,6 +98,11 @@ public class StockMovement {
 		return ofOrder(item, MovementKind.RELEASE, quantity, orderId, orderNumber);
 	}
 
+	/** The line of the units that have just left with the order that held them. */
+	public static StockMovement deduction(StockItem item, int quantity, UUID orderId, long orderNumber) {
+		return ofOrder(item, MovementKind.DEDUCTION, quantity, orderId, orderNumber);
+	}
+
 	private static StockMovement ofOrder(StockItem item, MovementKind kind, int quantity, UUID orderId,
 			long orderNumber) {
 		StockMovement movement = new StockMovement(item, kind, quantity);

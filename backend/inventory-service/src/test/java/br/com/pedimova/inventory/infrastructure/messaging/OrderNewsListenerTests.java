@@ -98,6 +98,21 @@ class OrderNewsListenerTests {
 	}
 
 	@Test
+	void letsGoWhatWasShipped() {
+		UUID order = UUID.randomUUID();
+		send("order.created", event("order.created", order, this.thermos, 3));
+		assertThat(this.orders.receive("orders.stock", 10_000)).isNotNull();
+
+		send("order.shipped", event("order.shipped", order, this.thermos, 3));
+
+		eventually(() -> assertThat(reserved()).isZero());
+		assertThat(this.jdbc.sql("SELECT physical FROM stock_item WHERE product_id = ?")
+			.param(this.thermos)
+			.query(Integer.class)
+			.single()).isEqualTo(2);
+	}
+
+	@Test
 	void saysThatThereIsNotEnough() {
 		UUID order = UUID.randomUUID();
 

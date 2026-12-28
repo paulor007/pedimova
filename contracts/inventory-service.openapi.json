@@ -154,7 +154,8 @@
             "enum" : [
               "ADJUSTMENT",
               "RESERVATION",
-              "RELEASE"
+              "RELEASE",
+              "DEDUCTION"
             ],
             "type" : "string"
           },

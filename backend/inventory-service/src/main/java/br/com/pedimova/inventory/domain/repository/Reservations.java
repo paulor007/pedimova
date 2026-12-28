@@ -63,15 +63,35 @@ public class Reservations {
 				""").param(orderId).query(Line.class).list();
 	}
 
+	/** Whether the stock has heard of the order. */
+	public boolean knows(UUID orderId) {
+		return this.jdbcClient.sql("SELECT count(*) FROM stock_reservation WHERE order_id = ?")
+			.param(orderId)
+			.query(Integer.class)
+			.single() == 1;
+	}
+
 	/**
-	 * Ends the reservation of the order, once.
+	 * Ends the reservation of an order that was cancelled, once.
 	 * @return false when it had already ended
 	 */
 	public boolean release(UUID orderId) {
+		return end(orderId, "RELEASED");
+	}
+
+	/**
+	 * Ends the reservation of an order that left with its units, once.
+	 * @return false when it had already ended
+	 */
+	public boolean deduct(UUID orderId) {
+		return end(orderId, "DEDUCTED");
+	}
+
+	private boolean end(UUID orderId, String status) {
 		return this.jdbcClient.sql("""
-				UPDATE stock_reservation SET status = 'RELEASED', updated_at = now()
+				UPDATE stock_reservation SET status = ?, updated_at = now()
 				WHERE order_id = ? AND status = 'ACTIVE'
-				""").param(orderId).update() == 1;
+				""").params(status, orderId).update() == 1;
 	}
 
 	private boolean open(UUID orderId, long orderNumber, String status) {

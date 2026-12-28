@@ -197,6 +197,14 @@
       "arguments": {}
     },
     {
+      "source": "pedimova.events",
+      "vhost": "pedimova",
+      "destination": "inventory.orders",
+      "destination_type": "queue",
+      "routing_key": "order.shipped",
+      "arguments": {}
+    },
+    {
       "source": "pedimova.dead",
       "vhost": "pedimova",
       "destination": "inventory.orders.dlq",

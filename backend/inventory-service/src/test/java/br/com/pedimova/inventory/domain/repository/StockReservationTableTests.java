@@ -1,5 +1,6 @@
 package br.com.pedimova.inventory.domain.repository;
 
+import java.util.List;
 import java.util.UUID;
 
 import br.com.pedimova.inventory.PostgresTestConfiguration;
@@ -108,6 +109,28 @@ class StockReservationTableTests {
 				"stock_reservation_protected");
 	}
 
+	// RN25: what left with the order does not come back, nor leaves again.
+	@Test
+	void neverMovesAgainWhatWasShipped() {
+		this.transaction.executeWithoutResult((status) -> {
+			this.jdbc.sql("UPDATE stock_reservation SET status = 'DEDUCTED'").update();
+			this.jdbc.sql("UPDATE stock_item SET reserved = 0, physical = physical - 2").update();
+		});
+
+		for (String status : List.of("ACTIVE", "RELEASED", "DEDUCTED")) {
+			assertRefused(() -> this.jdbc.sql("UPDATE stock_reservation SET status = ?").param(status).update(),
+					"stock_reservation_protected");
+		}
+	}
+
+	// The reservation ends together with the promise.
+	@Test
+	void shipsNothingThatIsStillPromised() {
+		assertRefused(() -> this.jdbc.sql("UPDATE stock_reservation SET status = 'DEDUCTED'").update(),
+				"stock_item_reserved_adds_up");
+		assertRefused(() -> insert(UUID.randomUUID(), "DEDUCTED"), "stock_reservation_whole");
+	}
+
 	@ParameterizedTest
 	@ValueSource(strings = { "UPDATE stock_reservation_item SET quantity = 1", "DELETE FROM stock_reservation_item",
 			"TRUNCATE stock_reservation_item CASCADE" })
@@ -123,6 +146,7 @@ class StockReservationTableTests {
 			'RELEASE',     'order', 'Quebra', stock_movement_origin_valid
 			'RELEASE',     '',      NULL,     stock_movement_origin_valid
 			'ADJUSTMENT',  'order', 'Quebra', stock_movement_origin_valid
+			'DEDUCTION',   'order', 'Quebra', stock_movement_origin_valid
 			'SHIPMENT',    'order', NULL,     stock_movement_kind_valid
 			""", nullValues = "NULL", quoteCharacter = '\'')
 	void tellsAMovementOfAnOrderFromAnAdjustment(String kind, String whose, String reason, String constraint) {
