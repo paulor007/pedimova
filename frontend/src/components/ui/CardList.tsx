@@ -29,6 +29,13 @@ export function CardList<T>({
   renderCard,
   renderActions,
 }: CardListProps<T>) {
+  const actionsOf = (row: T) => {
+    const actions = renderActions?.(row);
+    return (
+      actions && <div className="flex flex-wrap gap-2 px-4 pb-4">{actions}</div>
+    );
+  };
+
   return (
     <ul aria-label={label} className="grid gap-3 sm:grid-cols-2">
       {rows.map((row) => (
@@ -44,11 +51,7 @@ export function CardList<T>({
           >
             {renderCard(row)}
           </Link>
-          {renderActions && (
-            <div className="flex flex-wrap gap-2 px-4 pb-4">
-              {renderActions(row)}
-            </div>
-          )}
+          {actionsOf(row)}
         </li>
       ))}
     </ul>

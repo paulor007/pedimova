@@ -54,7 +54,8 @@ export async function renderScreen({
         loader: () => ({ session: { profile, userName: "Pessoa de teste" } }),
         HydrateFallback: () => null,
         element: (
-          <main>
+          // The same space at the sides as in the layout.
+          <main className="page-container">
             <Outlet />
           </main>
         ),

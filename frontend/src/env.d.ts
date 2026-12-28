@@ -6,4 +6,6 @@ interface ImportMetaEnv {
   readonly VITE_AUTH_AUTHORITY?: string;
   /** The client of the screens in the realm; pedimova-web when unset */
   readonly VITE_AUTH_CLIENT_ID?: string;
+  /** The Jaeger the order links to; the one of compose.yaml when unset */
+  readonly VITE_TRACES_URL?: string;
 }

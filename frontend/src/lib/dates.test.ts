@@ -5,9 +5,12 @@ import {
   addSeconds,
   formatDateTime,
   isAtOrAfter,
+  isCalendarDay,
   isValidInstant,
   normalizeInstant,
   secondsBetween,
+  startOfDay,
+  startOfNextDay,
   toInstant,
 } from "./dates";
 
@@ -109,5 +112,25 @@ describe("addSeconds and secondsBetween", () => {
     expect(
       secondsBetween("2026-10-19T14:30:00-03:00", "2026-10-20T17:30:00Z"),
     ).toBe(24 * 60 * 60);
+  });
+});
+
+describe("a day of a date field", () => {
+  it.each([
+    ["2026-12-28", true],
+    ["2028-02-29", true],
+    ["2026-02-30", false],
+    ["2026-13-01", false],
+    ["0202-12-28", false],
+    ["28/12/2026", false],
+    ["2026-12-28T10:00:00Z", false],
+    ["", false],
+  ])("%s is one: %s", (text, expected) => {
+    expect(isCalendarDay(text)).toBe(expected);
+  });
+
+  it("goes from midnight to midnight in Brasília", () => {
+    expect(startOfDay("2026-12-31")).toBe("2026-12-31T00:00:00-03:00");
+    expect(startOfNextDay("2026-12-31")).toBe("2027-01-01T00:00:00-03:00");
   });
 });

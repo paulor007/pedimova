@@ -96,3 +96,18 @@ export function addSeconds(instant: string, seconds: number): string {
 export function secondsBetween(from: string, to: string): number {
   return Math.round((toMilliseconds(to) - toMilliseconds(from)) / 1000);
 }
+
+/** True for a day as a date field writes it, "2026-10-19", from 2000 on. */
+export function isCalendarDay(text: string): boolean {
+  return /^2\d{3}-/.test(text) && isValidInstant(startOfDay(text));
+}
+
+/** Midnight in Brasília at the start of the day. */
+export function startOfDay(day: string): string {
+  return `${day}T00:00:00-03:00`;
+}
+
+/** Midnight at the end of the day, where the next one starts. */
+export function startOfNextDay(day: string): string {
+  return addMinutes(startOfDay(day), 24 * 60);
+}
