@@ -268,7 +268,7 @@ describe("the adjustment of the stock (RF09)", () => {
         ),
       )
       .toBeVisible();
-    expect(dialog().elements()).toEqual([]);
+    await expect.poll(() => dialog().elements()).toEqual([]);
     await expect
       .element(balances().getByRole("row").nth(1))
       .toMatchTextContent(/COZ-0014724510Normal/);
