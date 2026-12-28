@@ -22,6 +22,7 @@ O serviço de cadastros passa a guardar produtos e, depois, clientes. Os dados p
 
 - O que os testes aprovam roda no mesmo motor de banco que o serviço: uma diferença de SQL aparece no teste, não depois.
 - O histórico das migrations mostra como o esquema chegou ao estado atual, e qualquer banco vazio chega ao mesmo estado.
+- Uma restrição que chama uma função do próprio banco também é conferida na restauração de um backup, quando o `pg_restore` não encontra nada pelo nome solto. Por isso, uma função usada por uma restrição só chama outra com `RETURN`, que guarda a referência a ela (migration V8), e um teste faz o backup e o restaura.
 - Rodar os testes do backend exige o Docker em execução, na máquina de desenvolvimento e na integração contínua.
 - A imagem do PostgreSQL aparece em dois lugares, o `compose.yaml` e a configuração dos testes, e muda nos dois ao mesmo tempo.
 - A troca para o PostgreSQL 19 depende de uma versão do Flyway que o suporte.
