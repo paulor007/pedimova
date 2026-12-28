@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está concluída, na versão 0.2.0: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. A E3 — Estoque está concluída, na versão 0.3.0: um segundo serviço, com banco próprio, recebe os produtos por eventos, mostra os saldos, faz ajustes com motivo e guarda cada movimentação. A E4 — Pedidos e reserva está concluída, na versão 0.4.0: um terceiro serviço cria os pedidos, o estoque separa todos os itens ou nenhum, por eventos, e a tela mostra o pedido mudar de situação sozinho. O Painel e os Pagamentos ainda são ilustrativos.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está concluída, na versão 0.2.0: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. A E3 — Estoque está concluída, na versão 0.3.0: um segundo serviço, com banco próprio, recebe os produtos por eventos, mostra os saldos, faz ajustes com motivo e guarda cada movimentação. A E4 — Pedidos e reserva está concluída, na versão 0.4.0: um terceiro serviço cria os pedidos, o estoque separa todos os itens ou nenhum, por eventos, e a tela mostra o pedido mudar de situação sozinho. A E5 — Pagamentos está concluída, na versão 0.5.0: um serviço de pagamentos cobra cada pedido por PIX ou cartão num provedor simulado, cancela o que não é pago, e devolve o valor de um pedido pago que é cancelado. O Painel ainda é ilustrativo.
 
 ## O que é
 
@@ -29,7 +29,7 @@ O objetivo é centralizar a operação de uma distribuidora de pequeno ou médio
 
 A plataforma terá quatro perfis de acesso: **Administrador, Atendente, Estoquista e Financeiro**, cada um com permissões específicas.
 
-Na primeira versão, a integração com o provedor de pagamentos será simulada. O backend, os eventos e os mecanismos de processamento serão desenvolvidos nas próximas entregas.
+Na primeira versão, o provedor de pagamentos é simulado: nenhuma cobrança é de verdade, e só cartões de teste são aceitos. As notificações e o painel chegam nas próximas entregas.
 
 ---
 
@@ -60,7 +60,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E2 — Acesso e perfis   | Entrar com os quatro perfis e ver só o permitido                    | Concluída    |
 | E3 — Estoque           | Ajustar o estoque e ver as movimentações                            | Concluída    |
 | E4 — Pedidos e reserva | Criar pedidos que reservam estoque ou são cancelados por falta dele | Concluída    |
-| E5 — Pagamentos        | Pagar com PIX ou cartão; expirar, recusar, cancelar com estorno     | Planejada    |
+| E5 — Pagamentos        | Pagar com PIX ou cartão; expirar, recusar, cancelar com estorno     | Concluída    |
 | E6 — Entrega e e-mails | Separar, enviar e entregar; o cliente recebe os e-mails             | Planejada    |
 | E7 — Painel            | Indicadores do dia e métricas técnicas                              | Planejada    |
 | E8 — Eventos           | Ver a trilha de eventos e tratar a DLQ dentro do sistema            | Planejada    |
@@ -71,7 +71,9 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 
 Da E3 fazem parte a E3.1 (o serviço de estoque, com banco próprio, no registro [0020](docs/adr/0020-servico-de-estoque.md)), a E3.2 e a E3.3 (o RabbitMQ, os eventos gravados junto com cada mudança e o consumidor que aplica cada um uma vez, no registro [0021](docs/adr/0021-eventos-entre-os-servicos.md)), a E3.4 (saldos, ajustes e movimentações), a E3.5 (as telas de estoque) e a E3.6 (o [roteiro de verificação](#roteiro-de-verificação-da-e3) e a versão 0.3.0).
 
-Da E4 fazem parte a E4.1 a E4.3 (o serviço de pedidos, a chamada ao serviço de cadastros com tempo limite, tentativas e circuito, e a criação que vale uma vez só, no registro [0022](docs/adr/0022-servico-de-pedidos.md)), a E4.4 e a E4.5 (a reserva por eventos, as situações, o histórico e o cancelamento, no registro [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md)), a E4.6 (o rastreamento com OpenTelemetry e Jaeger, no registro [0024](docs/adr/0024-rastreamento-com-opentelemetry-e-jaeger.md)), a E4.7 (as telas de pedidos) e a E4.8 (o [roteiro de verificação](#roteiro-de-verificação-da-e4) e a versão 0.4.0). Um pedido com o estoque reservado fica em **Aguardando pagamento** até a E5, que traz as cobranças.
+Da E4 fazem parte a E4.1 a E4.3 (o serviço de pedidos, a chamada ao serviço de cadastros com tempo limite, tentativas e circuito, e a criação que vale uma vez só, no registro [0022](docs/adr/0022-servico-de-pedidos.md)), a E4.4 e a E4.5 (a reserva por eventos, as situações, o histórico e o cancelamento, no registro [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md)), a E4.6 (o rastreamento com OpenTelemetry e Jaeger, no registro [0024](docs/adr/0024-rastreamento-com-opentelemetry-e-jaeger.md)), a E4.7 (as telas de pedidos) e a E4.8 (o [roteiro de verificação](#roteiro-de-verificação-da-e4) e a versão 0.4.0).
+
+Da E5 fazem parte a E5.1 a E5.5 (o serviço de pagamentos, o provedor simulado, o PIX com prazo, o cartão por token e a confirmação que vale uma vez, no registro [0025](docs/adr/0025-servico-de-pagamentos-e-provedor-simulado.md)), a E5.6 (o pedido que é pago, cancelado ou estornado por eventos, no registro [0026](docs/adr/0026-pagamento-e-estorno-por-eventos.md)), a E5.7 (as telas de pagamentos e o pagamento no pedido) e a E5.8 (o [roteiro de verificação](#roteiro-de-verificação-da-e5) e a versão 0.5.0). Um pedido pago espera em **Pago** até a E6, que traz a separação, o envio e a entrega.
 
 A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -89,11 +91,11 @@ A arquitetura prevê cinco serviços:
 - Notificações
 - Cadastros
 
-Cada serviço terá suas próprias responsabilidades e seu próprio banco de dados. Cadastros e Estoque já funcionam assim.
+Cada serviço terá suas próprias responsabilidades e seu próprio banco de dados. Cadastros, Estoque, Pedidos e Pagamentos já funcionam assim.
 
 **Comunicação entre serviços**
 
-A comunicação é baseada principalmente em eventos distribuídos pelo RabbitMQ. Hoje, o serviço de cadastros avisa cada mudança de um produto, e o de estoque mantém a sua cópia. Um pedido criado também vira evento: o estoque separa todos os itens, ou nenhum, e responde com outro. As regras estão no registro [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md).
+A comunicação é baseada principalmente em eventos distribuídos pelo RabbitMQ. Hoje, o serviço de cadastros avisa cada mudança de um produto, e o de estoque mantém a sua cópia. Um pedido criado também vira evento: o estoque separa todos os itens, ou nenhum, e responde com outro. Com os itens separados, o pedido pede a cobrança, e o serviço de pagamentos avisa o que veio dela. As regras estão nos registros [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md) e [0026](docs/adr/0026-pagamento-e-estorno-por-eventos.md).
 
 Chamadas HTTP são utilizadas quando uma resposta imediata é necessária: antes da primeira movimentação de um produto, o estoque registra o uso dele no serviço de cadastros e espera a resposta.
 
@@ -115,10 +117,8 @@ A plataforma prevê:
 - Saga coreografada com ações de compensação.
 - Circuit Breaker, timeout e novas tentativas nas chamadas entre serviços.
 - Rastreamento distribuído.
-
-**Padrões e mecanismos planejados**
-
-- Processamento agendado.
+- Processamento agendado, no prazo do PIX e nas novas tentativas no provedor.
+- Webhook assinado.
 
 > Para uma empresa deste porte, um monólito modular poderia atender aos requisitos. A escolha por microsserviços é deliberada para aprofundar o estudo de sistemas distribuídos e demonstrar os desafios de integração, consistência e resiliência.
 
@@ -202,7 +202,7 @@ O link copiado leva só o identificador do cadastro: quem o abre precisa entrar,
 
 **Exclusão definitiva**
 
-O Administrador pode excluir de vez um produto ou um cliente que nunca foi usado, como um cadastro feito por engano. A janela pede o SKU, o CPF ou o CNPJ do cadastro, e o botão só acende quando o texto confere. O que já foi citado por um pedido, mesmo cancelado, ou por uma movimentação de estoque nunca é excluído: a opção não aparece, e a seção Situação explica por quê. A exclusão não tem volta e fica registrada no banco, sem o nome nem o documento do cliente. Um produto passa a contar como usado antes da sua primeira movimentação de estoque. Os clientes vão contar com os pedidos, na E4. As regras, as respostas da API e os limites estão no registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md).
+O Administrador pode excluir de vez um produto ou um cliente que nunca foi usado, como um cadastro feito por engano. A janela pede o SKU, o CPF ou o CNPJ do cadastro, e o botão só acende quando o texto confere. O que já foi citado por um pedido, mesmo cancelado, ou por uma movimentação de estoque nunca é excluído: a opção não aparece, e a seção Situação explica por quê. A exclusão não tem volta e fica registrada no banco, sem o nome nem o documento do cliente. Um produto passa a contar como usado antes da sua primeira movimentação de estoque. Um cliente, antes do seu primeiro pedido. As regras, as respostas da API e os limites estão no registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md).
 
 **Testes automatizados**
 
@@ -212,11 +212,11 @@ O comportamento dos componentes é testado num navegador de verdade: janelas mod
 
 **Dados de demonstração e serviços**
 
-As telas pedem dados a contratos de serviço, um por área (pedidos, clientes, produtos, estoque e pagamentos), com busca, filtros, ordenação e páginas de 20 linhas. Produtos, clientes, estoque e pedidos já vêm dos serviços em Java, com PostgreSQL. Os pagamentos continuam numa demonstração que gera um cenário coerente e o guarda no navegador, restaurado todo dia às 3h.
+As telas pedem dados a contratos de serviço, um por área (pedidos, clientes, produtos, estoque e pagamentos), com busca, filtros, ordenação e páginas de 20 linhas. As cinco vêm dos serviços em Java, com PostgreSQL. Uma demonstração, usada nos testes e no uso sem o backend, gera um cenário coerente e o guarda no navegador, restaurado todo dia às 3h.
 
-A cada entrega, a área ganha uma implementação que chama a API Java, e as telas passam a usá-la sem precisar mudar enquanto o contrato for preservado. As regras de negócio ficam no backend; a demonstração continua para os testes e para o uso sem o backend, só para leitura: ela recusa gravações com uma mensagem, sem simular que gravou.
+Cada área ganhou, na sua entrega, uma implementação que chama a API Java, sem mudar o contrato que as telas usam. As regras de negócio ficam no backend; a demonstração é só para leitura: ela recusa gravações com uma mensagem, sem simular que gravou.
 
-Os tipos que o frontend usa para falar com a API são gerados da descrição OpenAPI de cada serviço, guardada em [`contracts`](contracts/README.md), e a CI falha quando o código, a descrição e os tipos divergem. O que a API ainda não tem, como a cobrança de um pedido (E5), não aparece nas telas, em vez de aparecer com um número inventado.
+Os tipos que o frontend usa para falar com a API são gerados da descrição OpenAPI de cada serviço, guardada em [`contracts`](contracts/README.md), e a CI falha quando o código, a descrição e os tipos divergem. O que a API ainda não tem, como os e-mails de um pedido (E6), não aparece nas telas, em vez de aparecer com um número inventado.
 
 **Estoque**
 
@@ -233,6 +233,14 @@ A lista tem busca pelo número, filtros por várias situações, por período e 
 O novo pedido busca o cliente e os produtos ativos, mostra o preço, o disponível e o total, e avisa quando a quantidade passa do disponível, sem impedir: quem decide é o estoque, quando o pedido chega. Com o estoque parado, ainda dá para confirmar. No celular, são três passos, com o total sempre à vista. Se a resposta se perde no caminho, confirmar de novo não cria outro pedido.
 
 O detalhe muda sozinho enquanto o pedido está em processamento, sem recarregar a página, e para de consultar com a aba escondida. A linha do tempo mostra cada situação, com a hora, quem a causou e o motivo. O cancelamento pede um motivo e, se o pedido mudou nesse meio-tempo, pede para conferir antes. O Administrador tem ali o link para o rastro do pedido no Jaeger. O cadastro do cliente mostra os últimos pedidos dele, e as movimentações do estoque levam ao pedido que as causou.
+
+**Pagamentos**
+
+Um pedido é pago por PIX ou por cartão. No PIX, o detalhe do pedido mostra o código para copiar, um QR code ilustrativo e o tempo que resta. No cartão, o novo pedido pede número, validade e nome, e lista os números de teste, com os que aprovam e os que recusam. Outro número é recusado na própria tela, antes de sair do navegador, e o que segue com o pedido é só um token do provedor.
+
+O pagamento muda na tela sozinho, junto com o pedido. O Administrador tem ali o botão **Pagar no simulador**, que faz o papel do cliente numa demonstração. Cancelar um pedido pago avisa que o valor será devolvido, e a linha do tempo mostra o estorno quando ele acontece.
+
+A lista de pagamentos tem filtros por situação, forma e período. O detalhe mostra a cobrança, cada tentativa no provedor com o tempo de resposta, cada confirmação recebida, inclusive as repetidas, e o estorno. Nenhuma das duas telas altera um pagamento.
 
 **Organização do domínio**
 
@@ -287,13 +295,17 @@ Abra `http://localhost:5173`, com `localhost`: é o único endereço que o Keycl
 | Parte                 | Endereço                | O que faz                                                    |
 | --------------------- | ----------------------- | ------------------------------------------------------------ |
 | Telas                 | `http://localhost:5173` | Serve as telas e repassa `/api` ao gateway                   |
-| Gateway               | `http://localhost:8080` | A porta única da API, em `/api/products`, `/api/customers`, `/api/stock` e `/api/orders` |
+| Gateway               | `http://localhost:8080` | A porta única da API, em `/api/products`, `/api/customers`, `/api/stock`, `/api/orders` e `/api/payments` |
 | Serviço de cadastros  | sem porta publicada     | Produtos e clientes; só o gateway chega a ele                |
 | Serviço de estoque    | sem porta publicada     | Saldos, ajustes e movimentações; só o gateway chega a ele    |
 | Serviço de pedidos    | sem porta publicada     | Os pedidos; só o gateway chega a ele                         |
+| Serviço de pagamentos | sem porta publicada     | As cobranças; só o gateway e o provedor chegam a ele         |
+| Provedor simulado     | `http://localhost:8085` | Faz o papel da empresa que cobra; não é da Pedimova          |
 | PostgreSQL            | `127.0.0.1:5433`        | O banco do serviço de cadastros                              |
 | PostgreSQL            | `127.0.0.1:5434`        | O banco do serviço de estoque                                |
 | PostgreSQL            | `127.0.0.1:5435`        | O banco do serviço de pedidos                                |
+| PostgreSQL            | `127.0.0.1:5436`        | O banco do serviço de pagamentos                             |
+| PostgreSQL            | `127.0.0.1:5437`        | O banco do provedor simulado                                 |
 | RabbitMQ              | `127.0.0.1:5672`        | Os eventos entre os serviços                                 |
 | Keycloak              | `http://localhost:8180` | A página de entrada, as contas e os perfis                   |
 | Jaeger                | `http://localhost:16686` | O rastro de cada chamada e de cada mensagem pelos serviços  |
@@ -306,9 +318,9 @@ docker compose logs -f    # o que cada parte está dizendo
 docker compose down       # para tudo e guarda os dados
 ```
 
-`docker compose down -v` também apaga os bancos, com todos os cadastros, o estoque e os pedidos.
+`docker compose down -v` também apaga os bancos, com todos os cadastros, o estoque, os pedidos e os pagamentos.
 
-Depois de baixar uma versão nova, recrie os contêineres com `docker compose up -d --build --wait --force-recreate`. Os bancos guardam os dados; o Keycloak, que lê o realm só ao ser criado, passa a usar o arquivo novo. Vindo da versão 0.2.0, o estoque começa com todos os produtos já cadastrados, com saldo zero.
+Depois de baixar uma versão nova, recrie os contêineres com `docker compose up -d --build --wait --force-recreate`. Os bancos guardam os dados; o Keycloak, que lê o realm só ao ser criado, passa a usar o arquivo novo. Vindo da versão 0.2.0, o estoque começa com todos os produtos já cadastrados, com saldo zero. Vindo da 0.4.0, os pedidos por PIX em **Aguardando pagamento** ganham uma cobrança e são cancelados se não forem pagos em 15 minutos; os de cartão ficam como estão, até alguém os cancelar.
 
 #### Para desenvolver
 
@@ -326,7 +338,7 @@ npm run dev
 
 A aplicação fica em `http://localhost:5173`. O Vite repassa `/api` para `http://127.0.0.1:8080`; outro gateway pode ser indicado em `PEDIMOVA_API_TARGET` ao iniciar o Vite. Uma build que fale com a API em outro endereço usa `VITE_API_URL` (veja `.env.example`); se for outra origem, o gateway precisa antes passar a aceitá-la, porque hoje não aceita nenhuma. Para mexer nos serviços, veja [Gateway e serviços](#gateway-e-serviços-backend).
 
-Sem a API, as telas de produtos, de clientes, de estoque e de pedidos mostram que não conseguiram carregar e oferecem tentar de novo. Sem o Keycloak, a página de acesso avisa que o serviço de acesso não respondeu, e não há outra forma de entrar.
+Sem a API, as telas de produtos, de clientes, de estoque, de pedidos e de pagamentos mostram que não conseguiram carregar e oferecem tentar de novo. Sem o Keycloak, a página de acesso avisa que o serviço de acesso não respondeu, e não há outra forma de entrar.
 
 Para os testes de componentes, instale também o navegador que eles usam: `npx playwright install chromium`.
 
@@ -437,6 +449,41 @@ Com a plataforma de pé, um cliente ativo e um produto ativo com 5 unidades no e
 12. Como **Administrador**, use **Abrir no Jaeger** no detalhe de um pedido recente: um rastro só passa pelo gateway, pelos pedidos, pelos cadastros e pelo estoque. O Jaeger guarda os rastros na memória e começa vazio a cada vez que sobe.
 13. Veja as filas com `docker compose exec rabbitmq rabbitmqctl -p pedimova list_queues name messages`: todas estão vazias, também as que terminam em `.dlq`.
 
+### Roteiro de verificação da E5
+
+Com a plataforma de pé, um cliente ativo e um produto ativo com 10 unidades no estoque. O provedor é simulado: nenhum dinheiro se move.
+
+**Um PIX pago**
+
+1. Como **Administrador**, crie um pedido de 2 unidades por **PIX**. O detalhe passa a **Aguardando pagamento** e mostra o código, com o tempo restante a partir de 15 minutos.
+2. Use **Pagar no simulador**. Sem recarregar, o pedido passa a **Pago**, com **Pagamentos (automático)** na linha do tempo.
+3. Use **Ver o pagamento**: a confirmação do provedor está lá, como processada.
+
+**Um cartão**
+
+4. Como **Atendente**, crie um pedido por **Cartão** com um número qualquer, como 4539 1488 0343 6467: a tela pede um número de teste, e nada é enviado. Use `4111 1111 1111 1111`, uma validade futura e um nome: o pedido passa a **Pago**.
+5. Crie outro com `4000 0000 0000 9995`: ele é **Cancelado** por **Pagamento recusado**, e as unidades voltam ao estoque.
+
+**O cancelamento e o estorno**
+
+6. Ainda como **Atendente**, abra um pedido pago: **Cancelar pedido** não aparece. Num pedido em **Aguardando pagamento**, aparece.
+7. Entre como **Financeiro** e cancele o pedido pago: a janela avisa que o valor será devolvido. A linha do tempo mostra o cancelamento e, em seguida, o estorno.
+
+**O prazo do PIX**
+
+8. Crie um pedido por PIX e espere os 15 minutos, ou adiante o prazo no banco dos pagamentos, trocando `1050` pelo número do pedido: `docker compose exec payment-db psql -U payments -c "UPDATE payment SET next_try_at = now() WHERE order_number = 1050 AND status = 'AWAITING_PAYMENT'"`. O pedido é cancelado por **Pagamento expirado**.
+9. Faça o pagamento chegar tarde, direto no provedor. O identificador do pagamento está no endereço da página dele: `curl -X POST http://localhost:8085/simulation/charges/IDENTIFICADOR/payment -H "Authorization: Bearer payments-development-key" -H "Content-Type: application/json" -d '{"approved": true, "late": true}'`. O pedido continua **Cancelado**, e o valor é estornado, com **Pagamento recebido após o cancelamento**.
+10. Faça o provedor repetir a confirmação, com o mesmo endereço terminado em `/confirmation` e sem corpo: ela aparece no pagamento como **Ignorada: já processada**, e nada muda.
+
+**Com uma parte parada**
+
+11. Rode `docker compose stop payment-provider` e crie um pedido por PIX: a tela explica que o provedor ainda não respondeu. No pagamento, as tentativas ficam cada vez mais espaçadas. Rode `docker compose up -d --wait payment-provider`: o código aparece sozinho, em até um minuto.
+12. Rode `docker compose stop payment-service` e crie outro: ele reserva o estoque e espera, e a tela do pedido continua funcionando. Rode `docker compose up -d --wait payment-service`: a cobrança é criada.
+
+**Cada perfil**
+
+13. Entre como **Estoquista**: Pagamentos não aparece no menu, e o endereço `/app/pagamentos` responde com a tela de acesso negado. O **Financeiro** e o **Atendente** consultam os pagamentos, sem **Pagar no simulador**.
+
 ### Scripts disponíveis
 
 | Comando                | Finalidade                                       |
@@ -454,13 +501,14 @@ Com a plataforma de pé, um cliente ativo e um produto ativo com 5 unidades no e
 | `npm run e2e`          | Executa o teste de ponta a ponta dos cadastros   |
 | `npm run e2e:estoque`  | Executa o teste de ponta a ponta do estoque      |
 | `npm run e2e:pedidos`  | Executa o teste de ponta a ponta dos pedidos     |
+| `npm run e2e:pagamentos` | Executa o teste de ponta a ponta dos pagamentos |
 | `npm run e2e:acesso`   | Executa o teste de ponta a ponta do acesso       |
 | `npm run e2e:inatividade` | Executa o teste de ponta a ponta da inatividade |
 | `npm run e2e:plataforma` | Executa o teste de ponta a ponta da plataforma no Docker |
 
 Para rodar os testes de componentes em outros navegadores, instale-os com `npx playwright install firefox webkit` e indique quais usar: `TEST_BROWSERS=firefox,webkit npx vitest run --project browser`.
 
-Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque, dos pedidos e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
+Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque, dos pedidos, dos pagamentos e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
 
 ```bash
 docker compose stop
@@ -469,6 +517,7 @@ cd frontend
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:plataforma
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:estoque
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:pedidos
+E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:pagamentos
 npm run e2e
 npm run e2e:acesso
 npm run e2e:inatividade
@@ -479,10 +528,11 @@ docker compose -p pedimova-e2e down -v
 - `e2e/masterdata.e2e.ts` usa as telas de produtos e de clientes, do cadastro à volta para a lista com os filtros, à pergunta antes de sair sem salvar, ao menu de ações e à exclusão definitiva. Com `E2E_DB_CONTAINER`, o nome do contêiner do PostgreSQL, prova também que um cadastro já usado não sai e que a exclusão fica registrada. O que se copia vai à área de transferência do Chromium e, no Firefox e no WebKit, a uma de teste. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam.
 - `e2e/estoque.e2e.ts` prova o estoque: o produto que chega sozinho e acompanha o cadastro, os ajustes com o nome de quem fez, o disponível que não fica abaixo de zero nem com saídas simultâneas, o pedido repetido que vale uma vez, a matriz de perfis, o produto com movimentação que não pode ser excluído e a rota interna que o gateway não abre. Para o serviço de cadastros, o RabbitMQ, o banco do estoque e o próprio estoque, um de cada vez, e confere que nada se perde nem é gravado pela metade. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/pedidos.e2e.ts` prova os pedidos: a criação com o preço do dia, o cliente e os produtos marcados como usados, a mesma criação pedida várias vezes juntas, a matriz de perfis, a reserva de todos os itens ou de nenhum, as últimas unidades disputadas por vários pedidos, o cancelamento que devolve as unidades uma vez e o rastro de um pedido por todos os serviços, sem dados do cliente. Para o serviço de cadastros, o de estoque, o RabbitMQ e o Jaeger, um de cada vez. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
+- `e2e/pagamentos.e2e.ts` prova os pagamentos: o PIX pago, vencido, pago no último instante e pago tarde demais; o cartão aprovado e o recusado, sem o número em nenhum banco nem log; a mesma cobrança pedida várias vezes juntas; as confirmações repetidas; o cancelamento com e sem estorno; o provedor que não responde, por um momento e por dez minutos; e a matriz de perfis. Para o provedor, o serviço de pagamentos e o RabbitMQ, um de cada vez, e adianta os prazos no banco dos pagamentos. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/acesso.e2e.ts` prova o acesso: a página de entrada de cada perfil e a entrada nos quatro, a senha errada, o endereço direto sem sessão, a conta sem o perfil escolhido, o perfil sem permissão na tela e na API, os dados do navegador alterados, a recarga, a saída e a API com tokens reais, inválidos e de outro destino. Com `E2E_KEYCLOAK_ADMIN_PASSWORD` (a senha da conta do console do Keycloak, cujo usuário vai em `E2E_KEYCLOAK_ADMIN_USER` quando não é `admin`), prova também o bloqueio depois de senhas erradas e a sessão encerrada pelo Keycloak com as telas abertas; com `E2E_KEYCLOAK_CONTAINER` (o nome do contêiner), para e sobe o Keycloak para provar que ninguém entra sem ele. Essas três provas mudam o realm por um momento: rode-as num Keycloak descartável.
 - `e2e/inatividade.e2e.ts` prova o fim da sessão depois de 30 minutos sem interação, com o relógio do navegador adiantado pelo próprio teste: duas abas, o aviso aos 28 minutos, continuar numa aba, o fim em todas e no Keycloak, o computador que acorda além do limite, a recarga que não restaura a sessão, a chamada sem token enquanto o fim está a caminho, a tela que não abre com uma renovação terminada depois do limite, a recarga pouco antes do limite que não pede a sessão depois dele, a renovação que chega depois do fim e não reabre a conta anterior e o fim que não espera por um formulário com alterações não salvas. Ele responde às chamadas da API por conta própria e precisa só das telas e do Keycloak.
 
-`E2E_APP_URL` e `E2E_API_URL` indicam outros endereços das telas e da API (por padrão, `http://localhost:5173` e `http://127.0.0.1:8080/api`), `E2E_AUTH_URL` indica outro Keycloak (por padrão, `http://localhost:8180/realms/pedimova`), `E2E_BROWSERS` escolhe os navegadores (por padrão, os três) e `E2E_SCREENSHOTS`, uma pasta, guarda uma captura de cada passo.
+`E2E_APP_URL` e `E2E_API_URL` indicam outros endereços das telas e da API (por padrão, `http://localhost:5173` e `http://127.0.0.1:8080/api`), `E2E_AUTH_URL` indica outro Keycloak (por padrão, `http://localhost:8180/realms/pedimova`), `E2E_PROVIDER_URL`, outro provedor simulado (por padrão, `http://127.0.0.1:8085`), `E2E_TRACES_URL`, outro Jaeger (por padrão, `http://localhost:16686`), `E2E_BROWSERS` escolhe os navegadores (por padrão, os três) e `E2E_SCREENSHOTS`, uma pasta, guarda uma captura de cada passo.
 
 ### Gateway e serviços (backend)
 
@@ -584,10 +634,10 @@ E as de pedidos:
 
 - `GET /orders`: os pedidos, em páginas de 20, com os parâmetros `search` (parte do número, com ou sem `#`), `status` (repetido, para várias situações), `customerId`, `createdFrom`, `createdBefore`, `sortColumn` (`CREATED_AT` ou `TOTAL`), `direction` e `page`;
 - `GET /orders/{number}`: um pedido, com itens e histórico. A resposta traz o `ETag` da versão; com `If-None-Match`, responde 304 enquanto nada mudou;
-- `POST /orders`: um pedido novo, com `customerId`, `items` (de 1 a 50 produtos diferentes, cada um com `productId` e `quantity`) e `paymentMethod` (`PIX` ou `CARD`). O cabeçalho `Idempotency-Key` leva um UUID criado para esse pedido. Responde 201 com o pedido **Pendente**, também quando a mesma criação se repete;
-- `POST /orders/{number}/cancellation`: o cancelamento de um pedido que ainda não foi pago, com `reason`, de até 200 caracteres. O cabeçalho `If-Match` leva o `ETag` da leitura: 428 sem ele, e 412 se o pedido andou desde então.
+- `POST /orders`: um pedido novo, com `customerId`, `items` (de 1 a 50 produtos diferentes, cada um com `productId` e `quantity`), `paymentMethod` (`PIX` ou `CARD`) e, só no cartão, `cardToken`, o token que `POST /card-tokens` devolveu. O cabeçalho `Idempotency-Key` leva um UUID criado para esse pedido. Responde 201 com o pedido **Pendente**, também quando a mesma criação se repete;
+- `POST /orders/{number}/cancellation`: o cancelamento de um pedido que ainda não foi enviado, com `reason`, de até 200 caracteres. O valor de um pedido pago é devolvido, e o estorno aparece no pedido em `refund`. O cabeçalho `If-Match` leva o `ETag` da leitura: 428 sem ele, e 412 se o pedido andou desde então.
 
-Um pedido recusado não grava nada: 422 (`urn:pedimova:problem:customer-unavailable` ou `urn:pedimova:problem:products-unavailable`, com os produtos em `productIds`) quando o cadastro não existe ou está inativo, 422 (`urn:pedimova:problem:idempotency-key-reused`) quando a chave já foi de outro pedido, e 503 (`urn:pedimova:problem:masterdata-unavailable`) quando o serviço de cadastros não responde. Um cancelamento fora de hora responde 409 (`urn:pedimova:problem:transition-not-allowed`). As regras estão nos registros [0022](docs/adr/0022-servico-de-pedidos.md) e [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md).
+Um pedido recusado não grava nada: 422 (`urn:pedimova:problem:customer-unavailable` ou `urn:pedimova:problem:products-unavailable`, com os produtos em `productIds`) quando o cadastro não existe ou está inativo, 422 (`urn:pedimova:problem:idempotency-key-reused`) quando a chave já foi de outro pedido, e 503 (`urn:pedimova:problem:masterdata-unavailable`) quando o serviço de cadastros não responde. Um cancelamento fora de hora responde 409 (`urn:pedimova:problem:transition-not-allowed`), e o de um perfil que não pode cancelar naquela situação, 403 (`urn:pedimova:problem:cancellation-not-allowed`). As regras estão nos registros [0022](docs/adr/0022-servico-de-pedidos.md), [0023](docs/adr/0023-reserva-do-estoque-por-eventos.md) e [0026](docs/adr/0026-pagamento-e-estorno-por-eventos.md).
 
 E as de pagamentos:
 
@@ -615,14 +665,14 @@ O acesso segue os registros [0014](docs/adr/0014-acesso-com-keycloak.md) e [0019
 - **Origens.** Nem o gateway nem o serviço liberam CORS por padrão, porque as telas os chamam pela mesma origem. O Keycloak só aceita os endereços de retorno exatos do frontend.
 - **Sem o Keycloak.** Ninguém entra, e não existe acesso alternativo. Uma aba já aberta continua só por alguns minutos.
 
-| Perfil        | Produtos                                            | Clientes                                            | Estoque                           | Pedidos                                |
-| ------------- | --------------------------------------------------- | --------------------------------------------------- | --------------------------------- | -------------------------------------- |
-| Administrador | Ver, cadastrar, editar, ativar, desativar e excluir | Ver, cadastrar, editar, ativar, desativar e excluir | Ver e ajustar                     | Ver, criar e cancelar antes de pago    |
-| Atendente     | Ver                                                 | Ver, cadastrar e editar                             | Ver                               | Ver, criar e cancelar antes de pago    |
-| Estoquista    | Ver                                                 | Sem acesso                                          | Ver e ajustar                     | Ver                                    |
-| Financeiro    | Ver                                                 | Ver                                                 | Só o disponível, em Produtos      | Ver                                    |
+| Perfil        | Produtos                                            | Clientes                                            | Estoque                      | Pedidos                                      | Pagamentos                      |
+| ------------- | --------------------------------------------------- | --------------------------------------------------- | ---------------------------- | -------------------------------------------- | ------------------------------- |
+| Administrador | Ver, cadastrar, editar, ativar, desativar e excluir | Ver, cadastrar, editar, ativar, desativar e excluir | Ver e ajustar                | Ver, criar e cancelar, também depois de pago | Ver e pagar um PIX no simulador |
+| Atendente     | Ver                                                 | Ver, cadastrar e editar                             | Ver                          | Ver, criar e cancelar antes de pago          | Ver                             |
+| Estoquista    | Ver                                                 | Sem acesso                                          | Ver e ajustar                | Ver                                          | Sem acesso                      |
+| Financeiro    | Ver                                                 | Ver                                                 | Só o disponível, em Produtos | Ver e cancelar depois de pago                | Ver                             |
 
-As telas e a API aplicam essa mesma matriz. O Painel e os Pagamentos ainda não têm serviço: a matriz deles, em `frontend/src/domain/permissions.ts`, vale só nas telas até lá. O Estoquista não vê Pagamentos.
+As telas e a API aplicam essa mesma matriz. O Painel ainda não tem serviço: a matriz dele, em `frontend/src/domain/permissions.ts`, vale só nas telas até lá.
 
 #### Sessão e tokens
 
