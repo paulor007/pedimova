@@ -50,6 +50,8 @@ export type OrderRecord = OrderSummary &
     timeline: readonly OrderTimelineEntry[];
     /** Null while the order is not cancelled */
     cancellationReason: CancellationReason | null;
+    /** Of the carrier; null until it is shipped, or when there is none */
+    trackingCode: string | null;
     updatedAt: IsoDateTime;
     /** What a change of the order is made over (RN23) */
     version: number;
@@ -83,6 +85,10 @@ export type OrderDraft = Readonly<{
 export const ORDER_RULES = orderInputRules.OrderInput;
 export const ORDER_ITEM_RULES = orderInputRules.OrderItemInput;
 export const CANCELLATION_RULES = orderInputRules.CancellationInput;
+export const SHIPMENT_RULES = orderInputRules.ShipmentInput;
+
+/** The order to change, and the version it was read in (RN23). */
+export type OrderToChange = Pick<OrderRecord, "number" | "version">;
 
 export type OrderReadOptions = CallOptions &
   Readonly<{
@@ -112,9 +118,25 @@ export type OrderService = Readonly<{
   ) => Promise<OrderDetail | null>;
   /** Creates the order, Pending until the stock answers, and answers it */
   create: (draft: OrderDraft, options?: CallOptions) => Promise<OrderDetail>;
-  /** Cancels the order over the version it was read in (RF16) */
+  /** A paid order starts to be put together (RF15) */
+  startPicking: (
+    order: OrderToChange,
+    options?: CallOptions,
+  ) => Promise<OrderDetail>;
+  /** It leaves, and its units with it, with a tracking code or without one */
+  ship: (
+    order: OrderToChange,
+    trackingCode: string | null,
+    options?: CallOptions,
+  ) => Promise<OrderDetail>;
+  /** The customer has it, and the order ends */
+  confirmDelivery: (
+    order: OrderToChange,
+    options?: CallOptions,
+  ) => Promise<OrderDetail>;
+  /** Cancels an order that was not shipped (RF16) */
   cancel: (
-    order: Pick<OrderRecord, "number" | "version">,
+    order: OrderToChange,
     reason: string,
     options?: CallOptions,
   ) => Promise<OrderDetail>;

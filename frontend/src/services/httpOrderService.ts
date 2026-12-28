@@ -19,6 +19,7 @@ import type {
   OrderModel,
   OrderPaths,
   OrderSummaryModel,
+  ShipmentInput,
 } from "./orderApi";
 import type {
   OrderDetail,
@@ -27,7 +28,9 @@ import type {
   OrderService,
   OrderSortColumn,
   OrderSummary,
+  OrderToChange,
 } from "./orderService";
+import type { CallOptions } from "./serviceCall";
 
 type ListParameters = OrderPaths["/orders"]["get"]["query"];
 
@@ -58,11 +61,16 @@ const CREATE: CallMessages = {
   alreadyRecorded:
     "Uma tentativa anterior já criou este pedido, com outros dados. Confira os pedidos do cliente antes de criar outro.",
 };
-const CANCEL: CallMessages = {
+const CHANGE: CallMessages = {
   unavailable:
-    "Não foi possível cancelar o pedido agora. Confira a situação dele e tente de novo.",
+    "Não foi possível mudar o pedido agora. Confira a situação dele e tente de novo.",
   outdated: "A situação deste pedido mudou. Confira antes de continuar.",
   notFound: "Este pedido não existe.",
+};
+const CANCEL: CallMessages = {
+  ...CHANGE,
+  unavailable:
+    "Não foi possível cancelar o pedido agora. Confira a situação dele e tente de novo.",
 };
 
 function listParameters(query: OrderQuery): ListParameters {
@@ -161,6 +169,7 @@ function detailOf(model: OrderModel, etag: string | null): OrderDetail {
       })),
       timeline: timelineOf(model),
       cancellationReason: model.cancellationReason,
+      trackingCode: model.trackingCode,
       updatedAt: model.updatedAt,
       version: versionOf(etag),
     },
@@ -180,8 +189,35 @@ function inputOf(draft: OrderDraft): OrderInput {
   };
 }
 
+type ChangeDetails = Readonly<{
+  body?: CancellationInput | ShipmentInput;
+  messages?: CallMessages;
+}>;
+
 /** The orders of the order service, over HTTP. */
 export function httpOrderService(client: HttpClient): OrderService {
+  /** A change made over the version the person was looking at (RN23). */
+  async function change(
+    step: "picking" | "shipment" | "delivery" | "cancellation",
+    { number, version }: OrderToChange,
+    { signal }: CallOptions,
+    { body: input, messages = CHANGE }: ChangeDetails = {},
+  ): Promise<OrderDetail> {
+    const { body, etag } = await call<OrderModel>(
+      client,
+      {
+        method: "POST",
+        path: `/orders/${number}/${step}`,
+        headers: ifMatch(version),
+        body: input,
+        signal,
+      },
+      200,
+      messages,
+    );
+    return detailOf(body, etag);
+  }
+
   return {
     list: async (query, { signal } = {}) => {
       const { body } = await call<
@@ -240,20 +276,15 @@ export function httpOrderService(client: HttpClient): OrderService {
       );
       return detailOf(body, etag);
     },
-    cancel: async ({ number, version }, reason, { signal } = {}) => {
-      const { body, etag } = await call<OrderModel>(
-        client,
-        {
-          method: "POST",
-          path: `/orders/${number}/cancellation`,
-          headers: ifMatch(version),
-          body: { reason } satisfies CancellationInput,
-          signal,
-        },
-        200,
-        CANCEL,
-      );
-      return detailOf(body, etag);
-    },
+    startPicking: (order, options = {}) => change("picking", order, options),
+    ship: (order, trackingCode, options = {}) =>
+      change("shipment", order, options, { body: { trackingCode } }),
+    confirmDelivery: (order, options = {}) =>
+      change("delivery", order, options),
+    cancel: (order, reason, options = {}) =>
+      change("cancellation", order, options, {
+        body: { reason },
+        messages: CANCEL,
+      }),
   };
 }

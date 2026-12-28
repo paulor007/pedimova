@@ -1,4 +1,13 @@
-import { CircleAlert, RotateCw, SearchX, X } from "lucide-react";
+import {
+  CircleAlert,
+  PackageCheck,
+  PackageOpen,
+  RotateCw,
+  SearchX,
+  Truck,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useParams } from "react-router";
@@ -17,22 +26,38 @@ import { TextLink } from "../../../components/ui/TextLink";
 import { useToast } from "../../../components/ui/toast/useToast";
 import { orderTracesUrl } from "../../../config/traces";
 import { CANCELLATION_REASON, type OrderItem } from "../../../domain/order";
-import { allowedActions } from "../../../domain/orderRules";
+import { allowedActions, type OrderAction } from "../../../domain/orderRules";
 import { ORDER_STATUS } from "../../../domain/orderStatus";
 import { can } from "../../../domain/permissions";
 import { formatCount } from "../../../lib/count";
 import { formatDateTime } from "../../../lib/dates";
 import { formatCents } from "../../../lib/money";
 import type { OrderDetail } from "../../../services/orderService";
+import { useServices } from "../../../services/servicesContext";
 import { BackToList } from "../records/BackToList";
 import { errorMessage } from "../records/errorMessage";
 import { useListReturn } from "../records/listReturn";
 import { CancelOrderDialog } from "./CancelOrderDialog";
+import { DeliveryStepDialog } from "./DeliveryStepDialog";
 import { OrderPaymentCard } from "./OrderPaymentCard";
 import { OrderStatusBadge } from "./OrderStatusBadge";
 import { OrderTimeline } from "./OrderTimeline";
 import { ORDERS_PATH } from "./orderPaths";
 import { useLiveOrder } from "./useLiveOrder";
+import { useOrderChange } from "./useOrderChange";
+
+const ACTION_BUTTON: Record<OrderAction, { icon: LucideIcon; label: string }> =
+  {
+    START_PICKING: { icon: PackageOpen, label: "Iniciar separação" },
+    SHIP: { icon: Truck, label: "Marcar como enviado" },
+    DELIVER: { icon: PackageCheck, label: "Confirmar entrega" },
+    CANCEL: { icon: X, label: "Cancelar pedido" },
+  };
+
+const STEP_DONE = {
+  SHIP: (number: number) => `Pedido ${number} enviado.`,
+  DELIVER: (number: number) => `Entrega do pedido ${number} confirmada.`,
+};
 
 const CHANGED = "A situação deste pedido mudou. Confira antes de continuar.";
 
@@ -120,25 +145,64 @@ function OrderContent({
   const { order } = detail;
   const session = useSession();
   const toast = useToast();
-  const [cancelling, setCancelling] = useState(false);
+  /** What the person is being asked about, if anything */
+  const [asking, setAsking] = useState<OrderAction | null>(null);
   /** A change asked here found the order already changed (RN23) */
   const [outdated, setOutdated] = useState(false);
   const historyRef = useRef<HTMLDivElement>(null);
 
-  const canCancel = allowedActions(order, session.profile).includes("CANCEL");
-  const cancelButton = canCancel && (
-    <Button
-      variant="secondary"
-      className="max-lg:w-full"
-      onClick={() => {
-        setOutdated(false);
-        setCancelling(true);
-      }}
-    >
-      <X aria-hidden="true" className="size-4" />
-      Cancelar pedido
-    </Button>
-  );
+  function lookAgain() {
+    setOutdated(true);
+    reload();
+  }
+
+  function changed(next: OrderDetail, message: string) {
+    // The button that was pressed is gone; the focus goes to what the
+    // change left.
+    flushSync(() => accept(next));
+    historyRef.current?.focus();
+    toast.success(message);
+  }
+
+  const { orders } = useServices();
+  const picking = useOrderChange(lookAgain);
+
+  async function startPicking() {
+    setOutdated(false);
+    const picked = await picking.change(
+      () => orders.startPicking(order),
+      "Não foi possível mudar o pedido agora.",
+    );
+    if (picked) {
+      changed(picked, `Separação do pedido ${order.number} iniciada.`);
+    }
+  }
+
+  const actions = allowedActions(order, session.profile);
+  const asked = asking !== null && actions.includes(asking) ? asking : null;
+  const buttons = actions.map((action) => {
+    const { icon: Icon, label } = ACTION_BUTTON[action];
+    return (
+      <Button
+        key={action}
+        variant={action === "CANCEL" ? "secondary" : "primary"}
+        className="max-lg:w-full"
+        loading={action === "START_PICKING" && picking.changing}
+        onClick={() => {
+          if (action === "START_PICKING") {
+            void startPicking();
+          } else {
+            setOutdated(false);
+            picking.forget();
+            setAsking(action);
+          }
+        }}
+      >
+        <Icon aria-hidden="true" className="size-4" />
+        {label}
+      </Button>
+    );
+  });
 
   return (
     <>
@@ -146,7 +210,9 @@ function OrderContent({
         module="orders"
         title={`Pedido ${order.number}`}
         badge={<OrderStatusBadge status={order.status} />}
-        action={<div className="hidden lg:block">{cancelButton}</div>}
+        action={
+          <div className="hidden flex-row-reverse gap-3 lg:flex">{buttons}</div>
+        }
       >
         <p className="text-sm text-fg-muted">
           Criado em{" "}
@@ -176,9 +242,14 @@ function OrderContent({
         Situação do pedido: {ORDER_STATUS[order.status].label}
       </p>
 
-      {outdated && !(cancelling && canCancel) && (
+      {outdated && asked === null && (
         <Alert tone="warning" role="alert">
           {CHANGED}
+        </Alert>
+      )}
+      {picking.failure && !outdated && (
+        <Alert tone="danger" role="alert">
+          {picking.failure}
         </Alert>
       )}
 
@@ -226,6 +297,24 @@ function OrderContent({
             </p>
           </Card>
 
+          {(order.status === "SHIPPED" || order.status === "DELIVERED") && (
+            <Card role="group" aria-label="Entrega" className="grid gap-2">
+              <h2 className="text-lg font-semibold">Entrega</h2>
+              {order.trackingCode ? (
+                <p className="text-sm">
+                  <span className="text-fg-muted">Código de rastreio: </span>
+                  <span className="font-mono wrap-anywhere">
+                    {order.trackingCode}
+                  </span>
+                </p>
+              ) : (
+                <p className="text-sm text-fg-muted">
+                  Enviado sem código de rastreio.
+                </p>
+              )}
+            </Card>
+          )}
+
           <OrderPaymentCard
             order={order}
             payment={payment}
@@ -251,30 +340,37 @@ function OrderContent({
       </div>
 
       {/* On phones, what can be done now stays at hand */}
-      {canCancel && (
-        <div className="sticky bottom-0 z-10 -mx-6 border-t border-line bg-canvas p-4 md:-mx-10 lg:hidden">
-          {cancelButton}
+      {actions.length > 0 && (
+        <div className="sticky bottom-0 z-10 -mx-6 grid gap-3 border-t border-line bg-canvas p-4 md:-mx-10 lg:hidden">
+          {buttons}
         </div>
       )}
 
-      {/* The question goes away with the order that can no longer be cancelled */}
-      {canCancel && (
+      {/* A question goes away with the order it can no longer be asked about */}
+      {actions.includes("CANCEL") && (
         <CancelOrderDialog
-          open={cancelling}
+          open={asked === "CANCEL"}
           order={order}
-          onClose={() => setCancelling(false)}
-          onCancelled={(changed) => {
-            // The button that was pressed is gone; the focus goes to what
-            // the cancellation left.
-            flushSync(() => accept(changed));
-            historyRef.current?.focus();
-            toast.success(`Pedido ${order.number} cancelado.`);
-          }}
-          onOutdated={() => {
-            setOutdated(true);
-            reload();
-          }}
+          onClose={() => setAsking(null)}
+          onCancelled={(next) =>
+            changed(next, `Pedido ${order.number} cancelado.`)
+          }
+          onOutdated={lookAgain}
         />
+      )}
+      {(["SHIP", "DELIVER"] as const).map(
+        (step) =>
+          actions.includes(step) && (
+            <DeliveryStepDialog
+              key={step}
+              step={step}
+              open={asked === step}
+              order={order}
+              onClose={() => setAsking(null)}
+              onDone={(next) => changed(next, STEP_DONE[step](order.number))}
+              onOutdated={lookAgain}
+            />
+          ),
       )}
     </>
   );

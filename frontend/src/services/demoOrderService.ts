@@ -74,6 +74,7 @@ function orderRecord(order: Order): OrderRecord {
     timeline: order.timeline,
     cancellationReason:
       order.status === "CANCELLED" ? order.cancellation.reason : null,
+    trackingCode: "trackingCode" in order ? order.trackingCode : null,
     updatedAt: order.updatedAt,
     version: order.version,
   };
@@ -113,6 +114,12 @@ export function demoOrderService(
         async () => orderDetail(await store.read(), number),
       ),
     create: (_draft, { signal } = {}) =>
+      refuseWrite(backend, { area: "ORDERS", signal }),
+    startPicking: (_order, { signal } = {}) =>
+      refuseWrite(backend, { area: "ORDERS", signal }),
+    ship: (_order, _trackingCode, { signal } = {}) =>
+      refuseWrite(backend, { area: "ORDERS", signal }),
+    confirmDelivery: (_order, { signal } = {}) =>
       refuseWrite(backend, { area: "ORDERS", signal }),
     cancel: (_order, _reason, { signal } = {}) =>
       refuseWrite(backend, { area: "ORDERS", signal }),
