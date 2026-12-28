@@ -15,24 +15,27 @@ describe("the accounts of the realm", () => {
     (_username, roles) => {
       expect(roles.filter(isUserProfile)).toHaveLength(1);
       expect(roles).not.toContain("RECORD_USE");
+      expect(roles).not.toContain("ORDER_RECORDS");
     },
   );
 
   // A service enters with an account of its own (ADR 0020), which does one
   // thing: no profile, and no password for a person to enter with.
+  it("give each service only its own role", () => {
+    expect(
+      services.map((user) => [user.serviceAccountClientId, user.realmRoles]),
+    ).toEqual([
+      ["inventory-service", ["RECORD_USE"]],
+      ["order-service", ["ORDER_RECORDS"]],
+    ]);
+  });
+
   it.each(services.map((user) => [user.username, user]))(
-    "%s only registers uses",
+    "%s has no password",
     (_username, user) => {
-      expect(user.realmRoles).toEqual(["RECORD_USE"]);
       expect(user.credentials).toBeUndefined();
     },
   );
-
-  it("include the one of the inventory service", () => {
-    expect(services.map((user) => user.serviceAccountClientId)).toEqual([
-      "inventory-service",
-    ]);
-  });
 });
 
 // A password goes only to the login page (ADR 0014). Keycloak gives every

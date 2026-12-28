@@ -5,8 +5,10 @@
 #
 #   browser -> frontend (5173) -> gateway (8080) -> masterdata-service -> masterdata-db
 #                                                -> inventory-service  -> inventory-db
+#                                                -> order-service      -> order-db
 #   masterdata-service -> rabbitmq -> inventory-service: the news of the products
 #   inventory-service -> masterdata-service: the first use of a product (RN17)
+#   order-service -> masterdata-service: the customer and the products of an order
 #   browser -> keycloak (8180)
 name: pedimova
 
@@ -52,6 +54,7 @@ services:
       SERVER_ADDRESS: 0.0.0.0
       PEDIMOVA_SERVICES_MASTERDATA: http://masterdata-service:8081
       PEDIMOVA_SERVICES_INVENTORY: http://inventory-service:8082
+      PEDIMOVA_SERVICES_ORDERS: http://order-service:8083
       # The issuer written in the tokens stays the address of the browser; the
       # keys are read inside the network of the containers.
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
@@ -61,6 +64,8 @@ services:
       masterdata-service:
         condition: service_healthy
       inventory-service:
+        condition: service_healthy
+      order-service:
         condition: service_healthy
     healthcheck:
       <<: *readiness
@@ -205,6 +210,68 @@ services:
       timeout: 3s
       retries: 10
 
+  # The orders (ADR 0022). Ready only while it reaches its database.
+  order-service:
+    build:
+      context: backend/order-service
+      dockerfile: ../Dockerfile
+    image: pedimova/order-service
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_DATASOURCE_URL: jdbc:postgresql://order-db:5432/orders
+      # Straight to the service, as from the stock: the gateway does not open
+      # the route that confirms the customer and the products of an order.
+      PEDIMOVA_MASTERDATA_ADDRESS: http://masterdata-service:8081
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/token
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
+      # The address of a new order is the one the person used, as in the
+      # masterdata service.
+      SERVER_REQUEST_HEADER_FORWARDED_STRATEGY: framework
+      SERVER_REQUEST_HEADER_FORWARDED_NAMING: x-forwarded
+      SERVER_REQUEST_HEADER_FORWARDED_USE_PREFIX: "true"
+    depends_on:
+      order-db:
+        condition: service_healthy
+    healthcheck:
+      <<: *readiness
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8083 &&
+          printf 'GET /actuator/health/readiness HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status":"UP"' <&3
+
+  # The database of the orders, and of no other service. The log keeps errors
+  # without their data, as in masterdata-db: an order has the name and the
+  # e-mail of its customer.
+  order-db:
+    image: postgres:18.7
+    command:
+      - postgres
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: orders
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - order-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "orders", "-d", "orders"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   # The events between the services (ADR 0021). The exchanges, the queues and
   # the account of each service come from the files in rabbitmq/, read at every
   # start; no service creates any.
@@ -274,4 +341,5 @@ services:
 volumes:
   masterdata-db:
   inventory-db:
+  order-db:
   rabbitmq:

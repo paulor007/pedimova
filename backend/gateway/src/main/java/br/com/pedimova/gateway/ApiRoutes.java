@@ -49,6 +49,16 @@ class ApiRoutes {
 			.build();
 	}
 
+	@Bean
+	RouterFunction<ServerResponse> orderRoutes(ServiceAddresses services) {
+		return route("orders").route(RequestPredicates.path("/api/orders/**").and(withoutDotSegments()), http())
+			.before(uri(services.orders()))
+			.before(stripPrefix(1))
+			.onError(ResourceAccessException.class,
+					(failure, request) -> ServiceFailure.of((ResourceAccessException) failure).answer("orders"))
+			.build();
+	}
+
 	/**
 	 * The path goes to the service as it came. One such as /api/products/../../actuator
 	 * would match a route here and mean another address there, so it matches none.
