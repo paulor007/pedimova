@@ -1,7 +1,4 @@
-import {
-  browserPlatformStore,
-  type PlatformStore,
-} from "../storage/platformStore";
+import type { PlatformStore } from "../storage/platformStore";
 import type { CustomerService } from "./customerService";
 import { DEFAULT_BACKEND, type DemoBackend } from "./demoBackend";
 import { demoCustomerService } from "./demoCustomerService";
@@ -13,6 +10,7 @@ import { apiBaseUrl, httpClient } from "./httpClient";
 import { httpCustomerService } from "./httpCustomerService";
 import { httpInventoryService } from "./httpInventoryService";
 import { httpOrderService } from "./httpOrderService";
+import { httpPaymentService } from "./httpPaymentService";
 import { httpProductService } from "./httpProductService";
 import type { InventoryService } from "./inventoryService";
 import type { OrderService } from "./orderService";
@@ -31,7 +29,7 @@ export type PlatformServices = Readonly<{
 /** The services of the demonstration, all over the same store. */
 export function demoServices(
   store: PlatformStore,
-  backend: DemoBackend,
+  backend: DemoBackend = DEFAULT_BACKEND,
 ): PlatformServices {
   return {
     orders: demoOrderService(store, backend),
@@ -52,10 +50,8 @@ export type SessionAccess = Readonly<{
 
 /**
  * The services of this browser, and the only place that knows where each
- * area comes from (ADR 0002). Orders, products, customers and the stock
- * come from the API, whose gateway passes each call on to its service with
- * the token of the session; the payments, whose service is still to come,
- * keep the demonstration, which only reads.
+ * area comes from (ADR 0002). All of them come from the API, whose gateway
+ * passes each call on to its service with the token of the session.
  */
 export function browserServices(
   session: SessionAccess,
@@ -64,10 +60,10 @@ export function browserServices(
   const api = httpClient({ baseUrl, ...session });
 
   return {
-    ...demoServices(browserPlatformStore(), DEFAULT_BACKEND),
     customers: httpCustomerService(api),
     products: httpProductService(api),
     inventory: httpInventoryService(api),
     orders: httpOrderService(api),
+    payments: httpPaymentService(api),
   };
 }

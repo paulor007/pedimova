@@ -68,8 +68,8 @@ class ApiSecurityTests {
 				route(HttpMethod.GET, "/orders/999999", 404, 404, 404, 404),
 				// Only ADMIN and ATTENDANT create them; without a key and a body, 400.
 				route(HttpMethod.POST, "/orders", 400, 400, 403, 403),
-				// And only they cancel one; without the version it was read at, 428.
-				route(HttpMethod.POST, "/orders/999999/cancellation", 428, 428, 403, 403),
+				// FINANCE cancels too, one that is paid; without the version read, 428.
+				route(HttpMethod.POST, "/orders/999999/cancellation", 428, 428, 403, 428),
 				// Nobody rewrites or erases an order.
 				route(HttpMethod.PUT, "/orders/999999", 403, 403, 403, 403),
 				route(HttpMethod.PATCH, "/orders/999999", 403, 403, 403, 403),

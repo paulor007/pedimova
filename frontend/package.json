@@ -1,7 +1,7 @@
 {
   "name": "pedimova-frontend",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,6 +19,7 @@
     "e2e:inatividade": "node --test --test-concurrency=1 e2e/inatividade.e2e.ts",
     "e2e:estoque": "node --test --test-concurrency=1 e2e/estoque.e2e.ts",
     "e2e:pedidos": "node --test --test-concurrency=1 e2e/pedidos.e2e.ts",
+    "e2e:pagamentos": "node --test --test-concurrency=1 e2e/pagamentos.e2e.ts",
     "e2e:plataforma": "node --test --test-concurrency=1 e2e/plataforma.e2e.ts"
   },
   "dependencies": {

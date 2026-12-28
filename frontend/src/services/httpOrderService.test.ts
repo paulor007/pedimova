@@ -26,6 +26,7 @@ const MODEL: OrderModel = {
   ...SUMMARY,
   updatedAt: "2026-12-28T14:30:01Z",
   cancellationReason: null,
+  refund: null,
   items: [
     {
       productId: PRODUCT_ID,
@@ -141,7 +142,6 @@ describe("an order over HTTP", () => {
 
     expect(detail).toMatchObject({
       order: { number: 1042, version: 1, cancellationReason: null },
-      payment: null,
       notifications: [],
     });
     expect(
@@ -184,6 +184,48 @@ describe("an order over HTTP", () => {
       note: "Estoque insuficiente",
     });
   });
+
+  // RN22 and RN25: the money goes back once, after the order has ended.
+  it.each([
+    ["PIX", "PIX recebido", false],
+    ["CARD", "Cartão aprovado", true],
+  ] as const)(
+    "says that the %s was paid, and given back",
+    async (paymentMethod, note, late) => {
+      const { orders } = setup({
+        status: 200,
+        body: {
+          ...CANCELLED,
+          paymentMethod,
+          history: [
+            ...MODEL.history,
+            { ...MODEL.history[1], status: "PAID", area: "PAYMENTS" },
+            CANCELLED.history[2],
+          ],
+          refund: { at: "2026-12-28T14:35:02Z", amountCents: 26970, late },
+        } satisfies OrderModel,
+        ...ETAG,
+      });
+
+      expect((await orders.get(1042))?.order.timeline.slice(2)).toEqual([
+        {
+          kind: "STATUS_CHANGED",
+          at: "2026-12-28T14:30:01Z",
+          actor: { kind: "SYSTEM", area: "PAYMENTS" },
+          status: "PAID",
+          note,
+        },
+        expect.objectContaining({ status: "CANCELLED" }),
+        {
+          kind: "REFUND_COMPLETED",
+          at: "2026-12-28T14:35:02Z",
+          actor: { kind: "SYSTEM", area: "PAYMENTS" },
+          amountCents: 26970,
+          late,
+        },
+      ]);
+    },
+  );
 
   it("is sent again only when it changed", async () => {
     const { api, orders } = setup(
@@ -229,6 +271,21 @@ describe("the creation of an order over HTTP", () => {
         },
       }),
     ]);
+  });
+
+  it("takes what stands for the card, when it is paid with one", async () => {
+    const { api, orders } = setup({ status: 201, body: MODEL, ...ETAG });
+
+    await orders.create({
+      ...DRAFT,
+      paymentMethod: "CARD",
+      cardToken: "card_1",
+    });
+
+    expect(api.requests[0]?.body).toMatchObject({
+      paymentMethod: "CARD",
+      cardToken: "card_1",
+    });
   });
 
   it("names the customer, or the products, an order cannot have", async () => {

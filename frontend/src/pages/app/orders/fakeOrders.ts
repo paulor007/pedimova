@@ -70,7 +70,6 @@ export function orderOf(
 
 const detailOf = (order: OrderRecord): OrderDetail => ({
   order,
-  payment: null,
   notifications: [],
 });
 
@@ -109,6 +108,28 @@ export function ordersApi(initial: readonly OrderRecord[] = []) {
     });
     saved.set(number, moved);
     return moved;
+  }
+
+  /** The payments say that the money went back (RN22, RN25). */
+  function refund(number: number, late: boolean) {
+    const { order } = saved.get(number)!;
+    saved.set(
+      number,
+      detailOf({
+        ...order,
+        version: order.version + 1,
+        timeline: [
+          ...order.timeline,
+          {
+            kind: "REFUND_COMPLETED",
+            at: "2026-12-28T14:35:00Z",
+            actor: { kind: "SYSTEM", area: "PAYMENTS" },
+            amountCents: order.totalCents,
+            late,
+          },
+        ],
+      }),
+    );
   }
 
   const service = {
@@ -162,5 +183,5 @@ export function ordersApi(initial: readonly OrderRecord[] = []) {
     ),
   } satisfies OrderService;
 
-  return { service, saved, move };
+  return { service, saved, move, refund };
 }

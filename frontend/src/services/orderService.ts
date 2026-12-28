@@ -7,7 +7,7 @@ import type {
   OrderTimelineEntry,
 } from "../domain/order";
 import type { OrderStatus } from "../domain/orderStatus";
-import type { Payment, PaymentMethod } from "../domain/payment";
+import type { PaymentMethod } from "../domain/payment";
 import type { Page } from "../lib/pagination";
 import { orderInputRules } from "./orderApi";
 import type { CallOptions, CreatedPeriod, ListQuery } from "./serviceCall";
@@ -55,11 +55,9 @@ export type OrderRecord = OrderSummary &
     version: number;
   }>;
 
-/** Everything about one order (RF14). */
+/** What the orders know of one of them (RF14); its payment is with the payments. */
 export type OrderDetail = Readonly<{
   order: OrderRecord;
-  /** None until the stock reserves the items and the charge is requested */
-  payment: Payment | null;
   /** E-mails to the customer, in the order they were sent (RF25) */
   notifications: readonly Notification[];
 }>;
@@ -74,8 +72,12 @@ export type OrderDraft = Readonly<{
   key: string;
   customerId: CustomerId;
   items: readonly Readonly<{ productId: ProductId; quantity: number }>[];
-  paymentMethod: PaymentMethod;
-}>;
+}> &
+  (
+    | Readonly<{ paymentMethod: "PIX" }>
+    // What the provider gave for the card (ADR 0025), and never its number.
+    | Readonly<{ paymentMethod: "CARD"; cardToken: string }>
+  );
 
 /** The limits of an order and of its cancellation, as the API checks them. */
 export const ORDER_RULES = orderInputRules.OrderInput;

@@ -217,6 +217,8 @@ const NOTHING_RECORDED: readonly unknown[] = [
 /** The types of an order whose customer, or products, cannot be used. */
 const CUSTOMER_UNAVAILABLE = "urn:pedimova:problem:customer-unavailable";
 const PRODUCTS_UNAVAILABLE = "urn:pedimova:problem:products-unavailable";
+/** The type of a card that is not one of the tests, from the provider. */
+const CARD_NOT_ACCEPTED = "urn:pedimova:problem:card-not-accepted";
 /** The rule of the fields of those two, which the API names by their type. */
 export const UNAVAILABLE_RECORD = "Unavailable";
 
@@ -231,6 +233,7 @@ export const UNAVAILABLE_RECORD = "Unavailable";
  * - 422 with the type of a key already used: ALREADY_RECORDED;
  * - 422 for a customer or products an order cannot have: INVALID, with
  *   customerId or, for each product, items.<id> as the field;
+ * - 422 for a card that is not accepted: INVALID, with its fields;
  * - any other 422 (a deletion confirmed with something else): UNCONFIRMED;
  * - 404: NOT_FOUND;
  * - 401 (no valid token): SESSION_ENDED; 403 (a profile without the
@@ -286,6 +289,12 @@ export function failureOf(
             INVALID,
           { fields: unavailableRecords(answer.body), cause },
         );
+      }
+      if (type === CARD_NOT_ACCEPTED) {
+        return new ServiceError("INVALID", messages.invalid ?? INVALID, {
+          fields,
+          cause,
+        });
       }
       return new ServiceError(
         "UNCONFIRMED",

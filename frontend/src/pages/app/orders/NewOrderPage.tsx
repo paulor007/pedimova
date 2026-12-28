@@ -17,9 +17,10 @@ import type { PaymentMethod } from "../../../domain/payment";
 import { cn } from "../../../lib/cn";
 import { formatCount } from "../../../lib/count";
 import { maskDocument } from "../../../lib/documents";
-import { maskCep } from "../../../lib/masks";
+import { maskCep, onlyDigits } from "../../../lib/masks";
 import { formatCents } from "../../../lib/money";
 import type { CustomerSummary } from "../../../services/customerService";
+import type { CardInput } from "../../../services/paymentService";
 import type { ProductSummary } from "../../../services/productService";
 import { ServiceError } from "../../../services/serviceCall";
 import { useServices } from "../../../services/servicesContext";
@@ -29,8 +30,11 @@ import { useListReturn } from "../records/listReturn";
 import { RecordPicker } from "../records/RecordPicker";
 import { UnsavedChangesDialog } from "../records/UnsavedChangesDialog";
 import { useLoad } from "../records/useLoad";
+import { CardFields } from "./CardFields";
 import { CustomerPicker } from "./CustomerPicker";
 import {
+  CARD_FIELD,
+  EMPTY_CARD,
   MAX_LINES,
   NO_ERRORS,
   hasErrors,
@@ -55,7 +59,7 @@ const PAYMENT_OPTIONS = [
   {
     value: "CARD",
     label: "Cartão",
-    description: "A cobrança é feita no cartão do cliente.",
+    description: "A resposta vem na hora. Um cartão recusado cancela o pedido.",
   },
 ] as const satisfies readonly {
   value: PaymentMethod;
@@ -69,7 +73,7 @@ const [CUSTOMER_STEP, ITEMS_STEP, PAYMENT_STEP] = [0, 1, 2];
 
 /** T05: an order for a customer, with its products and the payment. */
 export function NewOrderPage() {
-  const { customers, products, inventory, orders } = useServices();
+  const { customers, products, inventory, orders, payments } = useServices();
   const toast = useToast();
   const navigate = useNavigate();
   const back = useListReturn(ORDERS_PATH);
@@ -77,6 +81,7 @@ export function NewOrderPage() {
   const [customer, setCustomer] = useState<CustomerSummary | null>(null);
   const [lines, setLines] = useState<readonly OrderLine[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("PIX");
+  const [card, setCard] = useState<CardInput>(EMPTY_CARD);
   const [step, setStep] = useState(CUSTOMER_STEP);
   const [errors, setErrors] = useState<OrderErrors>(NO_ERRORS);
   const [failure, setFailure] = useState<string | null>(null);
@@ -87,6 +92,8 @@ export function NewOrderPage() {
   // One key for all the attempts of this order (RN12): trying again after an
   // answer that never came does not create it twice, since the API knows it.
   const keyRef = useRef<string | null>(null);
+  // What the provider gave for the card, while the person does not change it.
+  const tokenRef = useRef<{ card: CardInput; token: string } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const customerRef = useRef<HTMLInputElement>(null);
   const changeCustomerRef = useRef<HTMLButtonElement>(null);
@@ -165,6 +172,16 @@ export function NewOrderPage() {
     productRef.current?.focus();
   }
 
+  function changeCard(field: keyof CardInput, value: string) {
+    setCard((current) => ({ ...current, [field]: value }));
+    changeErrors({ card: { ...errors.card, [field]: undefined } });
+  }
+
+  function changeMethod(method: PaymentMethod) {
+    setPaymentMethod(method);
+    changeErrors({ card: {} });
+  }
+
   function goTo(next: number) {
     flushSync(() => setStep(next));
     stepRef.current?.focus();
@@ -172,7 +189,13 @@ export function NewOrderPage() {
 
   /** Shows what is wrong, in its step, with the focus on the first one. */
   function showErrors(found: OrderErrors) {
-    const first = found.customer ? CUSTOMER_STEP : ITEMS_STEP;
+    const wrong = lines.find((line) => found.quantities[line.product.id]);
+    const inItems = found.items !== undefined || wrong !== undefined;
+    const first = found.customer
+      ? CUSTOMER_STEP
+      : inItems
+        ? ITEMS_STEP
+        : PAYMENT_STEP;
     flushSync(() => {
       setErrors(found);
       setStep(first);
@@ -181,26 +204,53 @@ export function NewOrderPage() {
       (customerRef.current ?? changeCustomerRef.current)?.focus();
       return;
     }
-    const wrong = lines.find((line) => found.quantities[line.product.id]);
-    const field = wrong && fieldOf(wrong.product.id);
-    (field ?? productRef.current)?.focus();
+    if (inItems) {
+      const field = wrong && fieldOf(`quantidade-${wrong.product.id}`);
+      (field ?? productRef.current)?.focus();
+      return;
+    }
+    const inCard = (["number", "expiry", "holder"] as const).find(
+      (field) => found.card[field],
+    );
+    if (inCard) {
+      fieldOf(CARD_FIELD[inCard])?.focus();
+    }
   }
 
-  function fieldOf(product: ProductId): HTMLElement | null {
-    const field = formRef.current?.elements.namedItem(`quantidade-${product}`);
+  function fieldOf(name: string): HTMLElement | null {
+    const field = formRef.current?.elements.namedItem(name);
     return field instanceof HTMLElement ? field : null;
+  }
+
+  const validate = () =>
+    validateOrder(customer, lines, { method: paymentMethod, card });
+
+  /**
+   * What stands for the card, asked once for the same card: trying again
+   * does not leave another one behind. The number goes only to the provider.
+   */
+  async function tokenOfCard(): Promise<string> {
+    if (tokenRef.current?.card !== card) {
+      const token = await payments.cardToken({
+        ...card,
+        number: onlyDigits(card.number),
+        holder: card.holder.trim(),
+      });
+      tokenRef.current = { card, token };
+    }
+    return tokenRef.current.token;
   }
 
   /** On phones: the next step, once this one is right. */
   function continueToNext() {
-    const found = validateOrder(customer, lines);
+    const found = validate();
     if (step === CUSTOMER_STEP && found.customer) {
-      showErrors({ customer: found.customer, quantities: {} });
+      showErrors({ ...NO_ERRORS, customer: found.customer });
     } else if (
       step === ITEMS_STEP &&
       (found.items || Object.keys(found.quantities).length > 0)
     ) {
-      showErrors({ ...found, customer: undefined });
+      showErrors({ ...found, customer: undefined, card: {} });
     } else {
       goTo(step + 1);
     }
@@ -211,7 +261,7 @@ export function NewOrderPage() {
     if (sendingRef.current) {
       return;
     }
-    const found = validateOrder(customer, lines);
+    const found = validate();
     if (customer === null || hasErrors(found)) {
       showErrors(found);
       return;
@@ -230,7 +280,9 @@ export function NewOrderPage() {
           productId: line.product.id,
           quantity: unitsOf(line)!,
         })),
-        paymentMethod,
+        ...(paymentMethod === "CARD"
+          ? { paymentMethod, cardToken: await tokenOfCard() }
+          : { paymentMethod }),
       });
       setCreated(true);
       toast.success(`Pedido ${order.number} criado.`);
@@ -255,6 +307,7 @@ export function NewOrderPage() {
     if (error.kind === "ALREADY_RECORDED") {
       // That key is spent: what the person confirms now is another order.
       keyRef.current = null;
+      tokenRef.current = null;
     }
     if (error.kind === "INVALID") {
       const placed = orderErrorsFromApi(error.fields, lines);
@@ -422,15 +475,22 @@ export function NewOrderPage() {
             )}
           </Card>
 
-          <Card className={stepClasses(PAYMENT_STEP)}>
-            <h2 className="mb-4 text-lg font-semibold">Pagamento</h2>
+          <Card className={cn("grid gap-4", stepClasses(PAYMENT_STEP))}>
+            <h2 className="text-lg font-semibold">Pagamento</h2>
             <ChoiceField
               legend="Forma de pagamento"
               name="pagamento"
               options={PAYMENT_OPTIONS}
               value={paymentMethod}
-              onChange={setPaymentMethod}
+              onChange={changeMethod}
             />
+            {paymentMethod === "CARD" && (
+              <CardFields
+                card={card}
+                errors={errors.card}
+                onChange={changeCard}
+              />
+            )}
           </Card>
         </div>
 

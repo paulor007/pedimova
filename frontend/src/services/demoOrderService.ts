@@ -86,7 +86,6 @@ function orderDetail(data: PlatformData, number: number): OrderDetail | null {
   }
   return {
     order: orderRecord(order),
-    payment: data.payments.find((p) => p.orderId === order.id) ?? null,
     notifications: data.notifications.filter((n) => n.orderId === order.id),
   };
 }

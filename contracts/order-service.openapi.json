@@ -121,6 +121,15 @@
       },
       "OrderInput" : {
         "properties" : {
+          "cardToken" : {
+            "maxLength" : 100,
+            "minLength" : 1,
+            "pattern" : "\\S+",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "customerId" : {
             "format" : "uuid",
             "type" : "string"
@@ -251,6 +260,16 @@
             ],
             "type" : "string"
           },
+          "refund" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/OrderRefundModel"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
           "status" : {
             "enum" : [
               "PENDING",
@@ -282,9 +301,31 @@
           "items",
           "number",
           "paymentMethod",
+          "refund",
           "status",
           "totalCents",
           "updatedAt"
+        ],
+        "type" : "object"
+      },
+      "OrderRefundModel" : {
+        "properties" : {
+          "amountCents" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "late" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "amountCents",
+          "at",
+          "late"
         ],
         "type" : "object"
       },
@@ -892,7 +933,7 @@
                 }
               }
             },
-            "description" : "The profiles of the token do not allow this route; only ADMIN, ATTENDANT may call it"
+            "description" : "The profiles of the token do not allow this route (STOCK_CLERK), or not over this order: ADMIN and ATTENDANT cancel one that is not paid, and ADMIN and FINANCE one that is (type is urn:pedimova:problem:cancellation-not-allowed)"
           },
           "404" : {
             "content" : {
@@ -912,7 +953,7 @@
                 }
               }
             },
-            "description" : "The order is in a status that cannot be cancelled here: it is paid, or already cancelled (type is urn:pedimova:problem:transition-not-allowed)"
+            "description" : "The order already left, or is already cancelled (type is urn:pedimova:problem:transition-not-allowed)"
           },
           "412" : {
             "content" : {

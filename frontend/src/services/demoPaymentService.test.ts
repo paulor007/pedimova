@@ -114,6 +114,22 @@ describe("the detail of a payment (T13)", () => {
     ]);
   });
 
+  it("is found by its order too (T06), with all it has", async () => {
+    const payments = setup();
+    const refunded = await payments.ofOrder(1040);
+
+    expect(refunded).toMatchObject({
+      shortId: "pay_7d58a2",
+      status: "REFUNDED",
+      amountCents: 65800,
+      charge: { pixCode: null, expiresAt: null },
+      declineReason: null,
+      refund: { late: false },
+    });
+    expect(refunded).toEqual(await payments.get(refunded!.id));
+    expect(await payments.ofOrder(999)).toBeNull();
+  });
+
   it("answers null for an id no payment has", async () => {
     const unknown = "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f" as PaymentId;
 

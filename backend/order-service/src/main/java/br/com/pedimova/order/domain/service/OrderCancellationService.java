@@ -10,8 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The cancellation of an order by a person (RF17). The stock hears of it by the outbox
- * and gives back what it holds.
+ * The cancellation of an order by a person (RF17). The stock and the payments hear of it
+ * by the outbox: one gives back the units it holds, and the other the money it has.
  */
 @Service
 @Transactional

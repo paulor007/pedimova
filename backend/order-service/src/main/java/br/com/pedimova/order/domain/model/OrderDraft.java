@@ -8,13 +8,18 @@ import java.util.stream.Collectors;
 /**
  * An order as a person asks for it (RF12): ids and quantities. The names and the prices
  * come from the masterdata service, never from who asks.
+ *
+ * @param cardToken what the payment provider gave for the card; null for a PIX
  */
-public record OrderDraft(UUID customerId, List<Line> lines, PaymentMethod paymentMethod) {
+public record OrderDraft(UUID customerId, List<Line> lines, PaymentMethod paymentMethod, String cardToken) {
 
 	public OrderDraft {
 		lines = List.copyOf(lines);
 		if (lines.isEmpty() || lines.stream().map(Line::productId).distinct().count() < lines.size()) {
 			throw new IllegalArgumentException("An order has at least one item, and each product once");
+		}
+		if ((paymentMethod == PaymentMethod.CARD) != (cardToken != null)) {
+			throw new IllegalArgumentException("An order by card has the token of the card, and only that one");
 		}
 	}
 

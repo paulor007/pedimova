@@ -116,6 +116,7 @@ class OrderCreationTests {
 					  "paymentMethod": "PIX",
 					  "status": "PENDING",
 					  "cancellationReason": null,
+					  "refund": null,
 					  "history": [
 					    { "status": "PENDING", "accountName": "Bruno Rocha", "accountProfile": "ATTENDANT",
 					      "area": null, "note": null }
@@ -139,6 +140,24 @@ class OrderCreationTests {
 		assertThat(read(first)).bodyJson().extractingPath("$.totalCents").isEqualTo(8990);
 		assertThat(read(second)).bodyJson().extractingPath("$.totalCents").isEqualTo(9990);
 		assertThat(second).isGreaterThan(first);
+	}
+
+	// The token only goes to the payments: whoever reads the order does not see it.
+	@Test
+	void keepsTheTokenOfACardToItself() {
+		UUID key = UUID.randomUUID();
+		String order = order("CARD", item(BOTTLE, 1));
+
+		MvcTestResult created = create(key, order);
+
+		assertThat(created).bodyText().doesNotContain("card_1");
+		assertThat(this.jdbc.sql("SELECT card_token FROM customer_order").query(String.class).single())
+			.isEqualTo("card_1");
+		// The same order, asked for again with the card typed again.
+		assertThat(create(key, order.replace("card_1", "card_2"))).hasStatus(HttpStatus.CREATED)
+			.bodyText()
+			.isEqualTo(textOf(created));
+		assertThat(count()).isEqualTo(1);
 	}
 
 	// RN12: the answer was lost on the way, and the screen asks again.
@@ -220,6 +239,9 @@ class OrderCreationTests {
 					{"customerId":"%1$s","items":[{"productId":"%1$s","quantity":1.5}],"paymentMethod":"PIX"} | #/items/0/quantity | Type
 					{"customerId":"%1$s","items":[{"productId":"%1$s","quantity":1}],"paymentMethod":"CASH"} | #/paymentMethod     | Enum
 					{"customerId":"%1$s","items":[{"productId":"%1$s","quantity":1},{"productId":"%1$s","quantity":2}],"paymentMethod":"PIX"} | #/items | EachProductOnce
+					{"customerId":"%1$s","items":[{"productId":"%1$s","quantity":1}],"paymentMethod":"CARD"} | #/cardToken | CardTokenWithCard
+					{"customerId":"%1$s","items":[{"productId":"%1$s","quantity":1}],"paymentMethod":"PIX","cardToken":"card_1"} | #/cardToken | CardTokenWithCard
+					{"customerId":"%1$s","items":[{"productId":"%1$s","quantity":1}],"paymentMethod":"CARD","cardToken":"4111 1111 1111 1111"} | #/cardToken | Pattern
 					""")
 	void refusesAnOrderOutOfTheRules(String body, String pointer, String rule) {
 		MvcTestResult refusal = create(UUID.randomUUID(), body.replace("%1$s", BOTTLE.toString()));
@@ -249,8 +271,9 @@ class OrderCreationTests {
 	}
 
 	private static String order(String paymentMethod, String... items) {
-		return "{ \"customerId\": \"%s\", \"paymentMethod\": \"%s\", \"items\": [%s] }".formatted(CUSTOMER,
-				paymentMethod, String.join(",", items));
+		String cardToken = "CARD".equals(paymentMethod) ? ", \"cardToken\": \"card_1\"" : "";
+		return "{ \"customerId\": \"%s\", \"paymentMethod\": \"%s\", \"items\": [%s]%s }".formatted(CUSTOMER,
+				paymentMethod, String.join(",", items), cardToken);
 	}
 
 	private static String item(UUID product, int quantity) {

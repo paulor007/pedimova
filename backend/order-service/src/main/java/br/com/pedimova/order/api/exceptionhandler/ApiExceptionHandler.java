@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import br.com.pedimova.order.core.web.EntityTags;
 import br.com.pedimova.order.domain.exception.BusinessException;
+import br.com.pedimova.order.domain.exception.CancellationNotAllowedException;
 import br.com.pedimova.order.domain.exception.CustomerUnavailableException;
 import br.com.pedimova.order.domain.exception.IdempotencyKeyReusedException;
 import br.com.pedimova.order.domain.exception.NotFoundException;
@@ -51,6 +52,8 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
 	static final URI TRANSITION_NOT_ALLOWED = URI.create("urn:pedimova:problem:transition-not-allowed");
 
+	static final URI CANCELLATION_NOT_ALLOWED = URI.create("urn:pedimova:problem:cancellation-not-allowed");
+
 	static final URI MASTERDATA_UNAVAILABLE = URI.create("urn:pedimova:problem:masterdata-unavailable");
 
 	@ExceptionHandler(NotFoundException.class)
@@ -70,6 +73,13 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(TransitionNotAllowedException.class)
 	ResponseEntity<Object> handleTransitionNotAllowed(TransitionNotAllowedException ex, WebRequest request) {
 		return problem(ex, HttpStatus.CONFLICT, TRANSITION_NOT_ALLOWED, ex.getMessage(), request);
+	}
+
+	// The route is open to the profile, and this order is not: whether it is paid
+	// decides who cancels it (RF02).
+	@ExceptionHandler(CancellationNotAllowedException.class)
+	ResponseEntity<Object> handleCancellationNotAllowed(CancellationNotAllowedException ex, WebRequest request) {
+		return problem(ex, HttpStatus.FORBIDDEN, CANCELLATION_NOT_ALLOWED, ex.getMessage(), request);
 	}
 
 	// The key made an order, and not this one: the client changed the values

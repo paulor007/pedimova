@@ -16,17 +16,9 @@
  */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
-import { after, describe, it } from "node:test";
+import { describe, it } from "node:test";
 
-import {
-  chromium,
-  firefox,
-  webkit,
-  type APIResponse,
-  type BrowserType,
-  type Page,
-} from "playwright";
+import { chromium } from "playwright";
 
 import {
   API_URL,
@@ -39,145 +31,38 @@ import {
   tokensOf,
   type Profile,
 } from "./auth.ts";
+import {
+  BROWSERS,
+  CHOSEN,
+  RUN,
+  admin,
+  answered,
+  balanceOf,
+  cancel,
+  clerk,
+  confirmOrder,
+  create,
+  created,
+  fillOrder,
+  history,
+  movementsOf,
+  newCustomer,
+  newProduct,
+  now,
+  openedOrder,
+  ordersOf,
+  pick,
+  picture,
+  productData,
+  productWith,
+  typeOf,
+  type Order,
+  type Product,
+} from "./orders.ts";
 import { eventually, without } from "./stack.ts";
 
-/** A part of every SKU and name of this run, so runs never meet. */
-const RUN = Date.now().toString(36).toUpperCase().slice(-6);
-
-const admin = apiAs("Administrador");
-const attendant = apiAs("Atendente");
-const clerk = apiAs("Estoquista");
-after(() => Promise.all([admin, attendant, clerk].map((api) => api.dispose())));
-
-const JAEGER_URL = "http://localhost:16686";
-
-const SCREENSHOTS = process.env.E2E_SCREENSHOTS;
-const BROWSERS: Record<string, BrowserType> = { chromium, firefox, webkit };
-const CHOSEN = (process.env.E2E_BROWSERS ?? "chromium,firefox,webkit").split(
-  ",",
-);
-
-type Product = { id: string; sku: string; version: number; inUse: boolean };
-type Customer = {
-  id: string;
-  name: string;
-  document: string;
-  version: number;
-};
-type Order = {
-  id: string;
-  number: number;
-  status: string;
-  totalCents: number;
-  itemCount: number;
-  customer: { id: string; name: string };
-  items: { sku: string; quantity: number; unitPriceCents: number }[];
-  cancellationReason: string | null;
-  history: {
-    status: string;
-    accountName: string | null;
-    area: string | null;
-    note: string | null;
-  }[];
-};
-type Balance = { physical: number; reserved: number; available: number };
-type Movement = {
-  kind: string;
-  quantity: number;
-  availableAfter: number;
-  orderNumber: number | null;
-};
-type Item = { productId: string; quantity: number };
-
-let count = 0;
-
-/** A valid CPF no other run has (fictitious data). */
-function newCpf(): string {
-  const digits = Array.from({ length: 9 }, () =>
-    Math.floor(Math.random() * 10),
-  );
-  for (const start of [10, 11]) {
-    const sum = digits.reduce(
-      (total, digit, i) => total + digit * (start - i),
-      0,
-    );
-    const remainder = sum % 11;
-    digits.push(remainder < 2 ? 0 : 11 - remainder);
-  }
-  return digits.join("");
-}
-
-const productData = (sku: string, priceCents: number) => ({
-  sku,
-  name: `Garrafa ${sku}`,
-  description: "",
-  category: "KITCHEN",
-  priceCents,
-  minimumStock: 0,
-});
-
-async function newProduct(priceCents = 8990): Promise<Product> {
-  count += 1;
-  const data = productData(`PED-${RUN}-${count}`, priceCents);
-  const answer = await admin.post("/products", { data });
-  assert.equal(answer.status(), 201);
-  return (await answer.json()) as Product;
-}
-
-async function newCustomer(): Promise<Customer> {
-  count += 1;
-  const answer = await admin.post("/customers", {
-    data: {
-      kind: "PERSON",
-      name: `Pessoa ${RUN} ${count}`,
-      document: newCpf(),
-      email: `pessoa${count}@exemplo.com.br`,
-      phone: "31987654321",
-      address: {
-        postalCode: "30140071",
-        street: "Rua da Bahia",
-        number: "10",
-        complement: null,
-        district: "Centro",
-        city: "Belo Horizonte",
-        state: "MG",
-      },
-    },
-  });
-  assert.equal(answer.status(), 201);
-  return (await answer.json()) as Customer;
-}
-
-function create(
-  customerId: string,
-  items: readonly Item[],
-  { key = randomUUID(), as = attendant, paymentMethod = "PIX" } = {},
-): Promise<APIResponse> {
-  return as.post("/orders", {
-    headers: { "Idempotency-Key": key },
-    data: { customerId, items, paymentMethod },
-  });
-}
-
-async function created(answer: APIResponse): Promise<Order> {
-  assert.equal(answer.status(), 201, await answer.text());
-  return (await answer.json()) as Order;
-}
-
-async function typeOf(answer: APIResponse) {
-  return ((await answer.json()) as { type?: string }).type;
-}
-
-async function ordersOf(customerId: string): Promise<Order[]> {
-  const answer = await admin.get(`/orders?customerId=${customerId}`);
-  assert.equal(answer.status(), 200);
-  return ((await answer.json()) as { items: Order[] }).items;
-}
-
-/** The record as the masterdata service has it now. */
-async function now<Record>(path: string): Promise<Record> {
-  return (await (await admin.get(path)).json()) as Record;
-}
+/** Where the screens say the traces are */
+const JAEGER_URL = process.env.E2E_TRACES_URL ?? "http://localhost:16686";
 
 describe("A criação de um pedido", () => {
   it("copia o preço do dia e marca o cliente e os produtos como usados", async () => {
@@ -321,59 +206,6 @@ describe("A criação de um pedido", () => {
     }
   });
 });
-
-/** The balance of the product, once the stock knows it. */
-function balanceOf(
-  productId: string,
-  accept: (balance: Balance) => boolean = () => true,
-): Promise<Balance> {
-  return eventually(`the balance of ${productId}`, async () => {
-    const answer = await clerk.get(`/stock/balances/${productId}`);
-    if (answer.status() !== 200) return undefined;
-    const balance = (await answer.json()) as Balance;
-    return accept(balance) ? balance : undefined;
-  });
-}
-
-async function productWith(units: number): Promise<Product> {
-  const product = await newProduct();
-  await balanceOf(product.id);
-  const answer = await clerk.post("/stock/adjustments", {
-    headers: { "Idempotency-Key": randomUUID() },
-    data: {
-      productId: product.id,
-      type: "ENTRY",
-      direction: "IN",
-      quantity: units,
-      reason: "Teste dos pedidos",
-    },
-  });
-  assert.equal(answer.status(), 201, await answer.text());
-  return product;
-}
-
-/** The order once it leaves the situation in which it waits for the stock. */
-function answered(number: number): Promise<Order> {
-  return eventually(`the answer of the stock to ${number}`, async () => {
-    const order = await now<Order>(`/orders/${number}`);
-    return order.status === "PENDING" ? undefined : order;
-  });
-}
-
-async function cancel(number: number, version?: string, as = attendant) {
-  const read = await as.get(`/orders/${number}`);
-  return as.post(`/orders/${number}/cancellation`, {
-    headers: { "If-Match": version ?? read.headers()["etag"]! },
-    data: { reason: "O cliente desistiu" },
-  });
-}
-
-async function movementsOf(productId: string) {
-  const answer = await clerk.get(`/stock/movements?productId=${productId}`);
-  return ((await answer.json()) as { items: Movement[] }).items.map(
-    (m) => `${m.kind} ${m.quantity} ${m.availableAfter} ${m.orderNumber}`,
-  );
-}
 
 describe("A reserva do estoque", () => {
   it("separa as unidades de todos os itens, e o pedido espera o pagamento", async () => {
@@ -576,6 +408,8 @@ describe("O rastreamento", () => {
       "inventory-service",
       "masterdata-service",
       "order-service",
+      "payment-provider",
+      "payment-service",
     ];
     const spans = await eventually("the trace of the order", async () => {
       const found = await spansOf("order-service", since, {
@@ -684,52 +518,6 @@ it("A confirmação dos cadastros é por uma rota que o gateway não abre", asyn
 
 // ---------------------------------------------------------------------------
 // The screens.
-
-async function picture(page: Page, browser: string, name: string) {
-  if (!SCREENSHOTS) return;
-  await mkdir(SCREENSHOTS, { recursive: true });
-  await page.screenshot({
-    path: `${SCREENSHOTS}/${browser}-${name}.png`,
-    fullPage: true,
-    // The end of each animation, not the middle of it.
-    animations: "disabled",
-  });
-}
-
-/** Finds a record in a search of the form, and picks it. */
-async function pick(page: Page, field: string, text: string) {
-  await page.getByRole("combobox", { name: field }).fill(text);
-  await page.getByRole("option", { name: text }).click();
-}
-
-/** Fills in a new order, up to the button that confirms it. */
-async function fillOrder(
-  page: Page,
-  customer: Customer,
-  product: Product,
-  units: number,
-) {
-  await page.goto(`${APP_URL}/app/pedidos/novo`);
-  await pick(page, "Buscar cliente", customer.name);
-  await page.getByText("Rua da Bahia, 10").waitFor();
-  await pick(page, "Incluir produto", product.sku);
-  await page
-    .getByRole("textbox", { name: `Quantidade de Garrafa ${product.sku}` })
-    .fill(String(units));
-}
-
-/** The number of the order the screen opened. */
-async function openedOrder(page: Page): Promise<number> {
-  await page.waitForURL(/\/app\/pedidos\/\d+$/);
-  return Number(page.url().split("/").at(-1));
-}
-
-const confirmOrder = (page: Page) =>
-  page.getByRole("button", { name: "Confirmar pedido" }).click();
-// Inside the main part: the lists of the menu have their names from another
-// element, and the Firefox of Playwright crashes on reading a list after that.
-const history = (page: Page) =>
-  page.getByRole("main").getByRole("list", { name: "Linha do tempo" });
 
 for (const name of CHOSEN) {
   describe(`As telas de pedidos, no ${name}`, () => {
@@ -938,7 +726,9 @@ for (const name of CHOSEN) {
         await fits("itens");
         await next.click();
         await phone.getByRole("radio", { name: "Cartão" }).check();
+        await phone.getByRole("textbox", { name: "Validade" }).waitFor();
         await fits("pagamento");
+        await phone.getByRole("radio", { name: "PIX" }).check();
         await confirmOrder(phone);
         const number = await openedOrder(phone);
         await history(phone).getByText("Aguardando pagamento").waitFor();

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { applyPattern, maskCep, maskPhone, onlyDigits } from "./masks";
+import {
+  applyPattern,
+  maskCardExpiry,
+  maskCardNumber,
+  maskCep,
+  maskPhone,
+  onlyDigits,
+} from "./masks";
 
 describe("onlyDigits", () => {
   it("removes everything that is not a digit", () => {
@@ -31,6 +38,14 @@ describe("applyPattern", () => {
 describe("maskCep", () => {
   it("formats a CEP typed with any punctuation", () => {
     expect(maskCep("01.310 930")).toBe("01310-930");
+  });
+});
+
+describe("the masks of a card", () => {
+  it("group the number by four, and part the month from the year", () => {
+    expect(maskCardNumber("4111-1111 11111111 99")).toBe("4111 1111 1111 1111");
+    expect(maskCardExpiry("0930")).toBe("09/30");
+    expect(maskCardExpiry("09")).toBe("09");
   });
 });
 

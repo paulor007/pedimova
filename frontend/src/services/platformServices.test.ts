@@ -1,6 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import { browserServices, type SessionAccess } from "./platformServices";
+import { browserPlatformStore } from "../storage/platformStore";
+import {
+  browserServices,
+  demoServices,
+  type SessionAccess,
+} from "./platformServices";
 
 const NO_SESSION: SessionAccess = {
   accessToken: async () => null,
@@ -12,10 +17,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("answers the screens after the wait of the demonstration", async () => {
+it("answers from the demonstration after its wait", async () => {
   vi.useFakeTimers();
   // Node has no IndexedDB, so the data stay in memory.
-  const { payments } = browserServices(NO_SESSION);
+  const { payments } = demoServices(browserPlatformStore());
 
   const call = payments.list({});
   await vi.advanceTimersByTimeAsync(400);
@@ -23,9 +28,9 @@ it("answers the screens after the wait of the demonstration", async () => {
   expect((await call).total).toBe(9);
 });
 
-// These have their service: the browser asks the API, at the address of the
-// build, and never the demonstration.
-it("asks the API for products, customers, the stock and the orders", async () => {
+// The browser asks the API, at the address of the build, and never the
+// demonstration.
+it("asks the API for every area", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(
     async () =>
       new Response(
@@ -41,7 +46,7 @@ it("asks the API for products, customers, the stock and the orders", async () =>
       ),
   );
   vi.stubGlobal("fetch", fetch);
-  const { products, customers, inventory, orders } = browserServices(
+  const { products, customers, inventory, orders, payments } = browserServices(
     { accessToken: async () => "token-da-sessao", onUnauthorized: () => {} },
     "https://api.example.com",
   );
@@ -50,18 +55,20 @@ it("asks the API for products, customers, the stock and the orders", async () =>
   await customers.list({ search: "Maria" });
   await inventory.balances({ belowMinimum: true });
   await orders.list({ statuses: ["PAID", "PICKING"] });
+  await payments.list({ methods: ["PIX"] });
 
   expect(fetch.mock.calls.map(([input]) => String(input))).toEqual([
     "https://api.example.com/products",
     "https://api.example.com/customers?search=Maria",
     "https://api.example.com/stock/balances?belowMinimum=true",
     "https://api.example.com/orders?status=PAID&status=PICKING",
+    "https://api.example.com/payments?method=PIX",
   ]);
   expect(
     fetch.mock.calls.map(([, init]) =>
       new Headers(init?.headers).get("Authorization"),
     ),
-  ).toEqual(Array(4).fill("Bearer token-da-sessao"));
+  ).toEqual(Array(5).fill("Bearer token-da-sessao"));
 });
 
 it("uses /api when the build names no address", async () => {

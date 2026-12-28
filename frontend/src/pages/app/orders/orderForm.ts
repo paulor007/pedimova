@@ -1,5 +1,8 @@
+import type { PaymentMethod } from "../../../domain/payment";
+import { isTestCard } from "../../../domain/testCards";
 import { onlyDigits } from "../../../lib/masks";
 import { ORDER_ITEM_RULES, ORDER_RULES } from "../../../services/orderService";
+import type { CardInput } from "../../../services/paymentService";
 import type { ProductSummary } from "../../../services/productService";
 import type { FieldProblem } from "../../../services/serviceCall";
 
@@ -9,15 +12,34 @@ export type OrderLine = Readonly<{
   quantity: string;
 }>;
 
+/** How the order will be paid; the card only counts when it is by card. */
+export type PaymentChoice = Readonly<{
+  method: PaymentMethod;
+  card: CardInput;
+}>;
+
+export type CardErrors = Readonly<Partial<Record<keyof CardInput, string>>>;
+
 /** What is wrong in the form, each one next to where it is fixed. */
 export type OrderErrors = Readonly<{
   customer?: string;
   items?: string;
   /** By the id of the product */
   quantities: Readonly<Record<string, string>>;
+  card: CardErrors;
 }>;
 
-export const NO_ERRORS: OrderErrors = { quantities: {} };
+export const NO_ERRORS: OrderErrors = { quantities: {}, card: {} };
+export const EMPTY_CARD: CardInput = { number: "", expiry: "", holder: "" };
+/** The names of the fields in a card, for the focus. */
+export const CARD_FIELD: Record<keyof CardInput, string> = {
+  number: "cartao-numero",
+  expiry: "cartao-validade",
+  holder: "cartao-nome",
+};
+
+/** The most the provider keeps of a name. */
+export const MAX_HOLDER = 100;
 
 const { minimum: MIN_UNITS, maximum: MAX_UNITS } = ORDER_ITEM_RULES.quantity;
 export const MAX_LINES = ORDER_RULES.items.maxItems;
@@ -66,12 +88,41 @@ export function withProduct(
     : [...lines, { product, quantity: "1" }];
 }
 
+const CARD_REFUSED: Record<keyof CardInput, string> = {
+  number: "Use um dos números de teste da lista.",
+  expiry: "Informe um mês que ainda não passou, como 09/30.",
+  holder: "Informe o nome escrito no cartão.",
+};
+
+/**
+ * What is wrong in a card. The number is compared here with the ones of the
+ * tests, and not only at the provider: one that is not on the list goes
+ * nowhere.
+ */
+function validateCard(card: CardInput, now: Date): CardErrors {
+  const [month, year] = card.expiry.split("/").map(Number);
+  // The month counts whole: a card of this month can still be used.
+  const inTime =
+    /^\d{2}\/\d{2}$/.test(card.expiry) &&
+    month >= 1 &&
+    month <= 12 &&
+    (2000 + year) * 12 + month > now.getFullYear() * 12 + now.getMonth();
+  return {
+    ...(!isTestCard(card.number) && { number: CARD_REFUSED.number }),
+    ...(!inTime && { expiry: CARD_REFUSED.expiry }),
+    ...(card.holder.trim() === "" && { holder: CARD_REFUSED.holder }),
+  };
+}
+
 /** What is missing, as the API would say it (RN01). */
 export function validateOrder(
   customer: unknown,
   lines: readonly OrderLine[],
+  payment: PaymentChoice,
+  now = new Date(),
 ): OrderErrors {
   return {
+    card: payment.method === "CARD" ? validateCard(payment.card, now) : {},
     ...(customer === null && { customer: "Escolha o cliente do pedido." }),
     ...(lines.length === 0 && { items: "Inclua pelo menos um produto." }),
     quantities: Object.fromEntries(
@@ -91,18 +142,23 @@ export function hasErrors(errors: OrderErrors): boolean {
   return (
     errors.customer !== undefined ||
     errors.items !== undefined ||
-    Object.keys(errors.quantities).length > 0
+    Object.keys(errors.quantities).length > 0 ||
+    Object.keys(errors.card).length > 0
   );
 }
 
-/** Places what the API refused in the form (RN01, RN02). */
+/** Places what the API, or the provider, refused in the form (RN01, RN02). */
 export function orderErrorsFromApi(
   problems: readonly FieldProblem[],
   lines: readonly OrderLine[],
 ): OrderErrors {
   const quantities: Record<string, string> = {};
+  const card: Partial<Record<keyof CardInput, string>> = {};
   let customer: string | undefined;
   for (const { field } of problems) {
+    if (field === "number" || field === "expiry" || field === "holder") {
+      card[field] = CARD_REFUSED[field];
+    }
     const [first, which, what] = field.split(".");
     if (first === "customerId") {
       customer = CUSTOMER_GONE;
@@ -118,5 +174,5 @@ export function orderErrorsFromApi(
       quantities[at.product.id] = "Confira a quantidade.";
     }
   }
-  return { ...(customer && { customer }), quantities };
+  return { ...(customer && { customer }), quantities, card };
 }

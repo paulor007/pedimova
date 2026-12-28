@@ -72,7 +72,7 @@ class OrderCreationConcurrencyTests {
 			return new OrderRecords(new CustomerCopy(customer, "Ana", "ana@example.com"),
 					Map.of(product, new ProductCopy(product, "ESC-010", "Caderno", 2590)));
 		});
-		OrderDraft draft = new OrderDraft(customer, List.of(new Line(product, 2)), PaymentMethod.PIX);
+		OrderDraft draft = new OrderDraft(customer, List.of(new Line(product, 2)), PaymentMethod.PIX, null);
 		Account account = new Account("someone", "Bruno", AccessProfile.ATTENDANT);
 		UUID key = UUID.randomUUID();
 

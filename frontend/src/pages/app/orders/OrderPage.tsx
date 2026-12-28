@@ -13,15 +13,12 @@ import { Card } from "../../../components/ui/Card";
 import { ExternalLink } from "../../../components/ui/ExternalLink";
 import { Skeleton } from "../../../components/ui/Skeleton";
 import { StateMessage } from "../../../components/ui/StateMessage";
-import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { TextLink } from "../../../components/ui/TextLink";
 import { useToast } from "../../../components/ui/toast/useToast";
 import { orderTracesUrl } from "../../../config/traces";
 import { CANCELLATION_REASON, type OrderItem } from "../../../domain/order";
 import { allowedActions } from "../../../domain/orderRules";
 import { ORDER_STATUS } from "../../../domain/orderStatus";
-import { PAYMENT_METHOD } from "../../../domain/payment";
-import { PAYMENT_STATUS } from "../../../domain/paymentStatus";
 import { can } from "../../../domain/permissions";
 import { formatCount } from "../../../lib/count";
 import { formatDateTime } from "../../../lib/dates";
@@ -31,6 +28,7 @@ import { BackToList } from "../records/BackToList";
 import { errorMessage } from "../records/errorMessage";
 import { useListReturn } from "../records/listReturn";
 import { CancelOrderDialog } from "./CancelOrderDialog";
+import { OrderPaymentCard } from "./OrderPaymentCard";
 import { OrderStatusBadge } from "./OrderStatusBadge";
 import { OrderTimeline } from "./OrderTimeline";
 import { ORDERS_PATH } from "./orderPaths";
@@ -49,7 +47,10 @@ function readNumber(text: string | undefined): number | null {
 export function OrderPage() {
   const number = readNumber(useParams().numero);
   const back = useListReturn(ORDERS_PATH);
-  const { detail, error, following, reload, accept } = useLiveOrder(number);
+  // The Estoquista sees the orders, but not their payments.
+  const withPayment = can(useSession().profile, "payments:view");
+  const live = useLiveOrder(number, { withPayment });
+  const { detail, error, reload } = live;
 
   if (detail === null) {
     return (
@@ -69,14 +70,7 @@ export function OrderPage() {
       <BackToList path={ORDERS_PATH}>Voltar para pedidos</BackToList>
 
       {detail ? (
-        <OrderContent
-          key={detail.order.id}
-          detail={detail}
-          error={error}
-          following={following}
-          reload={reload}
-          accept={accept}
-        />
+        <OrderContent {...live} key={detail.order.id} detail={detail} />
       ) : error ? (
         <Card>
           <StateMessage
@@ -110,19 +104,20 @@ export function OrderPage() {
   );
 }
 
-type OrderContentProps = Pick<
-  ReturnType<typeof useLiveOrder>,
-  "error" | "following" | "reload" | "accept"
-> & { detail: OrderDetail };
+type OrderContentProps = ReturnType<typeof useLiveOrder> & {
+  detail: OrderDetail;
+};
 
 function OrderContent({
   detail,
+  payment,
+  paymentFailed,
   error,
   following,
   reload,
   accept,
 }: OrderContentProps) {
-  const { order, payment } = detail;
+  const { order } = detail;
   const session = useSession();
   const toast = useToast();
   const [cancelling, setCancelling] = useState(false);
@@ -231,34 +226,13 @@ function OrderContent({
             </p>
           </Card>
 
-          <Card className="grid gap-3">
-            <h2 className="text-lg font-semibold">Pagamento</h2>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              <dt className="text-fg-muted">Forma</dt>
-              <dd className="text-right">
-                {PAYMENT_METHOD[order.paymentMethod].label}
-              </dd>
-              <dt className="text-fg-muted">Valor</dt>
-              <dd className="text-right font-semibold tabular-nums">
-                {formatCents(order.totalCents)}
-              </dd>
-              {payment && (
-                <>
-                  <dt className="text-fg-muted">Situação</dt>
-                  <dd className="text-right">
-                    <StatusBadge tone={PAYMENT_STATUS[payment.status].tone}>
-                      {PAYMENT_STATUS[payment.status].label}
-                    </StatusBadge>
-                  </dd>
-                </>
-              )}
-            </dl>
-            {payment === null && order.status !== "CANCELLED" && (
-              <p className="text-sm text-fg-muted">
-                A cobrança ainda não foi criada.
-              </p>
-            )}
-          </Card>
+          <OrderPaymentCard
+            order={order}
+            payment={payment}
+            failed={paymentFailed}
+            profile={session.profile}
+            onAsked={reload}
+          />
 
           {session.profile === "ADMIN" && (
             <Card className="grid gap-2">

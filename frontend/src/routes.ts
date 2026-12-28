@@ -29,9 +29,10 @@ import { InventoryPage } from "./pages/app/inventory/InventoryPage";
 import { NewOrderPage } from "./pages/app/orders/NewOrderPage";
 import { OrderPage } from "./pages/app/orders/OrderPage";
 import { OrdersPage } from "./pages/app/orders/OrdersPage";
+import { PaymentPage } from "./pages/app/payments/PaymentPage";
+import { PaymentsPage } from "./pages/app/payments/PaymentsPage";
 import { NewProductPage, ProductPage } from "./pages/app/products/ProductPage";
 import { ProductsPage } from "./pages/app/products/ProductsPage";
-import { UpcomingModulePage } from "./pages/app/UpcomingModulePage";
 import { AccessPage } from "./pages/AccessPage";
 import { AuthPendingPage } from "./pages/AuthPendingPage";
 import { DesignSystemPage } from "./pages/DesignSystemPage";
@@ -184,8 +185,13 @@ export const routes: RouteObject[] = [
           },
           {
             path: "pagamentos",
-            Component: UpcomingModulePage,
+            Component: PaymentsPage,
             ...moduleScreen("payments"),
+          },
+          {
+            path: "pagamentos/:id",
+            Component: PaymentPage,
+            ...recordScreen("payments", "Pagamento"),
           },
           {
             path: "*",

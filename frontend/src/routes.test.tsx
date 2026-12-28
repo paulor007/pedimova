@@ -8,6 +8,7 @@ import { allowed, fakeAuthClient } from "./auth/fakeAuthClient";
 import { ToastProvider } from "./components/ui/toast/ToastProvider";
 import type { ProductId } from "./domain/ids";
 import type { UserProfile } from "./domain/userProfile";
+import { paymentsApi, pixOf } from "./pages/app/payments/fakePayments";
 import { servicesWith } from "./pages/app/records/screenHarness";
 import type { CustomerService } from "./services/customerService";
 import type { InventoryService } from "./services/inventoryService";
@@ -105,6 +106,7 @@ async function openApp(path: string, profile: UserProfile) {
         products: someProducts(),
         customers: someCustomers(),
         inventory: someStock(),
+        payments: paymentsApi([pixOf(1042)]).service,
       })}
     >
       <ToastProvider>
@@ -246,4 +248,33 @@ describe("the route of the stock", () => {
       .element(page.getByText("Seu perfil não tem acesso a esta área"))
       .toBeVisible();
   });
+});
+
+describe("the routes of the payments", () => {
+  it.each<UserProfile>(["ADMIN", "ATTENDANT", "FINANCE"])(
+    "open to %s, the list and each one",
+    async (profile) => {
+      const router = await openApp("/app/pagamentos", profile);
+      await expect
+        .element(page.getByRole("heading", { level: 1, name: "Pagamentos" }))
+        .toBeVisible();
+
+      await router.navigate(`/app/pagamentos/${pixOf(1042).id}`);
+      await expect
+        .element(page.getByRole("heading", { level: 1, name: "Pagamento" }))
+        .toBeVisible();
+      await expect.element(page.getByText("ch_1042")).toBeVisible();
+    },
+  );
+
+  it.each(["/app/pagamentos", `/app/pagamentos/${pixOf(1042).id}`])(
+    "refuse STOCK_CLERK at %s",
+    async (path) => {
+      await openApp(path, "STOCK_CLERK");
+
+      await expect
+        .element(page.getByText("Seu perfil não tem acesso a esta área"))
+        .toBeVisible();
+    },
+  );
 });
