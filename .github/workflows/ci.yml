@@ -211,6 +211,10 @@ jobs:
         run: npm run e2e
         working-directory: frontend
 
+      - name: Stock
+        run: npm run e2e:estoque
+        working-directory: frontend
+
       - name: Access and profiles
         run: npm run e2e:acesso
         working-directory: frontend

@@ -12,44 +12,13 @@
  * needs a stack of its own, and never runs without the name of one.
  */
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { connect } from "node:net";
 import { describe, it } from "node:test";
-import { promisify } from "node:util";
 
 import { chromium } from "playwright";
 
 import { API_URL, APP_URL, apiAs, signIn, tokensOf } from "./auth.ts";
-
-const PROJECT = process.env.E2E_COMPOSE_PROJECT ?? "";
-assert.ok(PROJECT, "E2E_COMPOSE_PROJECT names the stack this test may change");
-
-const run = promisify(execFile);
-
-async function compose(...args: string[]): Promise<string> {
-  const { stdout, stderr } = await run(
-    "docker",
-    ["compose", "-p", PROJECT, ...args],
-    { cwd: new URL("../..", import.meta.url), maxBuffer: 64 * 1024 * 1024 },
-  );
-  return stdout + stderr;
-}
-
-type Container = Readonly<{
-  Service: string;
-  Health: string;
-  Publishers: { URL: string; PublishedPort: number }[] | null;
-}>;
-
-async function containers(): Promise<Container[]> {
-  const { stdout } = await run("docker", [
-    ...["compose", "-p", PROJECT, "ps", "--format", "json"],
-  ]);
-  return stdout
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line) as Container);
-}
+import { PROJECT, compose, containers, run } from "./stack.ts";
 
 /** Whether something on this computer answers on the port. */
 function answersOn(port: number): Promise<boolean> {
