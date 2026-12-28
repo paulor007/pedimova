@@ -17,6 +17,7 @@
     "e2e": "node --test --test-concurrency=1 e2e/masterdata.e2e.ts",
     "e2e:acesso": "node --test --test-concurrency=1 e2e/acesso.e2e.ts",
     "e2e:inatividade": "node --test --test-concurrency=1 e2e/inatividade.e2e.ts",
+    "e2e:estoque": "node --test --test-concurrency=1 e2e/estoque.e2e.ts",
     "e2e:plataforma": "node --test --test-concurrency=1 e2e/plataforma.e2e.ts"
   },
   "dependencies": {
