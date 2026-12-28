@@ -127,7 +127,7 @@ const STATUS_OPTIONS = ORDER_STATUSES.map((status) => ({
   label: ORDER_STATUS[status].label,
 }));
 
-/** Order choices for phones, where there are no table headers to click. */
+/** Order choices for the cards, which have no headers to click. */
 const SORT_OPTIONS = [
   { value: "createdAt desc", label: "Mais recentes" },
   { value: "createdAt asc", label: "Mais antigos" },
@@ -338,7 +338,7 @@ export function OrdersPage() {
                 />
               </div>
             )}
-            <div className="w-full sm:w-44 lg:hidden">
+            <div className="w-full sm:w-44 xl:hidden">
               <SelectField
                 label="Ordenar por"
                 name="ordem"
@@ -442,9 +442,10 @@ export function OrdersPage() {
 
           {page && page.total > 0 && (
             <>
-              <div className="hidden lg:block">
+              <div className="hidden xl:block">
                 <DataTable
                   caption="Pedidos"
+                  dense
                   columns={COLUMNS}
                   rows={page.items}
                   getRowKey={(order) => order.id}
@@ -454,7 +455,7 @@ export function OrdersPage() {
                   onSortChange={sortBy}
                 />
               </div>
-              <div className="lg:hidden">
+              <div className="xl:hidden">
                 <CardList
                   label="Pedidos"
                   rows={page.items}
