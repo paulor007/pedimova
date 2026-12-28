@@ -164,6 +164,33 @@ jobs:
       - name: Build and tests
         run: ./mvnw -B -ntp verify
 
+  # The service of the payments and the provider it is tried out with, each a
+  # Maven project of its own.
+  payment:
+    name: Payment service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: |
+            backend/payment-service/pom.xml
+            backend/payment-provider/pom.xml
+
+      - name: Build and tests
+        run: ./mvnw -B -ntp verify
+        working-directory: backend/payment-service
+
+      - name: Build and tests of the simulated provider
+        run: ./mvnw -B -ntp verify
+        working-directory: backend/payment-provider
+
   # The gateway, a Maven project of its own.
   gateway:
     name: Gateway
