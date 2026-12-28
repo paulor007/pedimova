@@ -71,6 +71,17 @@ class ApiRoutes {
 			.build();
 	}
 
+	@Bean
+	RouterFunction<ServerResponse> notificationRoutes(ServiceAddresses services) {
+		return route("notifications")
+			.route(RequestPredicates.path("/api/notifications/**").and(withoutDotSegments()), http())
+			.before(uri(services.notifications()))
+			.before(stripPrefix(1))
+			.onError(ResourceAccessException.class,
+					(failure, request) -> ServiceFailure.of((ResourceAccessException) failure).answer("notifications"))
+			.build();
+	}
+
 	/**
 	 * The exchange of a card for a token (ADR 0025). With a real provider the page would
 	 * call its address; the simulated one has none that a browser knows. The token of the

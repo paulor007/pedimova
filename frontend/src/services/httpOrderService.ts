@@ -158,7 +158,6 @@ function timelineOf(model: OrderModel): OrderTimelineEntry[] {
       ];
 }
 
-// The e-mails come with their own service (E6).
 function detailOf(model: OrderModel, etag: string | null): OrderDetail {
   return {
     order: {
@@ -173,7 +172,6 @@ function detailOf(model: OrderModel, etag: string | null): OrderDetail {
       updatedAt: model.updatedAt,
       version: versionOf(etag),
     },
-    notifications: [],
   };
 }
 

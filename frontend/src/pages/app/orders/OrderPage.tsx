@@ -39,6 +39,7 @@ import { errorMessage } from "../records/errorMessage";
 import { useListReturn } from "../records/listReturn";
 import { CancelOrderDialog } from "./CancelOrderDialog";
 import { DeliveryStepDialog } from "./DeliveryStepDialog";
+import { OrderNotificationsCard } from "./OrderNotificationsCard";
 import { OrderPaymentCard } from "./OrderPaymentCard";
 import { OrderStatusBadge } from "./OrderStatusBadge";
 import { OrderTimeline } from "./OrderTimeline";
@@ -322,6 +323,8 @@ function OrderContent({
             profile={session.profile}
             onAsked={reload}
           />
+
+          <OrderNotificationsCard order={order} />
 
           {session.profile === "ADMIN" && (
             <Card className="grid gap-2">

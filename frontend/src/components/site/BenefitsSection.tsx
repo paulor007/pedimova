@@ -44,7 +44,7 @@ const benefits: Benefit[] = [
     icon: MailCheck,
     title: "Avisos aos clientes",
     description:
-      "A plataforma prevê avisos por e-mail quando o pedido for pago, enviado, entregue ou cancelado, com registro de cada envio.",
+      "O cliente recebe um e-mail quando o pedido é pago, enviado, entregue ou cancelado, e cada envio fica registrado no pedido.",
     tags: "pago · enviado · entregue · cancelado",
   },
   {

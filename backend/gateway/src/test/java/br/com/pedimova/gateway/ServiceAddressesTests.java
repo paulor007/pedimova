@@ -20,16 +20,20 @@ class ServiceAddressesTests {
 
 	private static final URI PAYMENTS = URI.create("http://payment-service:8084");
 
+	private static final URI NOTIFICATIONS = URI.create("http://notification-service:8086");
+
 	private static final URI PROVIDER = URI.create("http://payment-provider:8085");
 
 	@Test
 	void takesTheAddressesOfTheContainers() {
-		ServiceAddresses addresses = new ServiceAddresses(MASTERDATA, INVENTORY, ORDERS, PAYMENTS, PROVIDER);
+		ServiceAddresses addresses = new ServiceAddresses(MASTERDATA, INVENTORY, ORDERS, PAYMENTS, NOTIFICATIONS,
+				PROVIDER);
 
 		assertThat(addresses.masterdata().getPort()).isEqualTo(8081);
 		assertThat(addresses.inventory().getPort()).isEqualTo(8082);
 		assertThat(addresses.orders().getPort()).isEqualTo(8083);
 		assertThat(addresses.payments().getPort()).isEqualTo(8084);
+		assertThat(addresses.notifications().getPort()).isEqualTo(8086);
 		assertThat(addresses.provider().getPort()).isEqualTo(8085);
 	}
 
@@ -39,19 +43,22 @@ class ServiceAddressesTests {
 	@ValueSource(strings = { "", "masterdata-service:8081", "/masterdata" })
 	void refusesWhatIsNoAddress(URI address) {
 		assertThatIllegalArgumentException()
-			.isThrownBy(() -> new ServiceAddresses(address, INVENTORY, ORDERS, PAYMENTS, PROVIDER))
+			.isThrownBy(() -> new ServiceAddresses(address, INVENTORY, ORDERS, PAYMENTS, NOTIFICATIONS, PROVIDER))
 			.withMessageContaining("pedimova.services.masterdata");
 		assertThatIllegalArgumentException()
-			.isThrownBy(() -> new ServiceAddresses(MASTERDATA, address, ORDERS, PAYMENTS, PROVIDER))
+			.isThrownBy(() -> new ServiceAddresses(MASTERDATA, address, ORDERS, PAYMENTS, NOTIFICATIONS, PROVIDER))
 			.withMessageContaining("pedimova.services.inventory");
 		assertThatIllegalArgumentException()
-			.isThrownBy(() -> new ServiceAddresses(MASTERDATA, INVENTORY, address, PAYMENTS, PROVIDER))
+			.isThrownBy(() -> new ServiceAddresses(MASTERDATA, INVENTORY, address, PAYMENTS, NOTIFICATIONS, PROVIDER))
 			.withMessageContaining("pedimova.services.orders");
 		assertThatIllegalArgumentException()
-			.isThrownBy(() -> new ServiceAddresses(MASTERDATA, INVENTORY, ORDERS, address, PROVIDER))
+			.isThrownBy(() -> new ServiceAddresses(MASTERDATA, INVENTORY, ORDERS, address, NOTIFICATIONS, PROVIDER))
 			.withMessageContaining("pedimova.services.payments");
 		assertThatIllegalArgumentException()
-			.isThrownBy(() -> new ServiceAddresses(MASTERDATA, INVENTORY, ORDERS, PAYMENTS, address))
+			.isThrownBy(() -> new ServiceAddresses(MASTERDATA, INVENTORY, ORDERS, PAYMENTS, address, PROVIDER))
+			.withMessageContaining("pedimova.services.notifications");
+		assertThatIllegalArgumentException()
+			.isThrownBy(() -> new ServiceAddresses(MASTERDATA, INVENTORY, ORDERS, PAYMENTS, NOTIFICATIONS, address))
 			.withMessageContaining("pedimova.services.provider");
 	}
 

@@ -8,6 +8,7 @@ import { ServiceError } from "../../../services/serviceCall";
 import { paymentsApi, pixOf } from "../payments/fakePayments";
 import { renderScreen } from "../records/screenHarness";
 import { OrderPage } from "./OrderPage";
+import { mailOf, notificationsApi } from "./fakeNotifications";
 import { orderOf, ordersApi } from "./fakeOrders";
 
 /** Longer than the pause between two reads of a Pending order. */
@@ -16,19 +17,24 @@ const NEXT_READ = { timeout: 5_000 };
 async function showOrder({
   api = ordersApi([orderOf(1042)]),
   payments = paymentsApi(),
+  notifications = notificationsApi(),
   path = "/app/pedidos/1042",
   profile = "ATTENDANT" as UserProfile,
 } = {}) {
   const { router } = await renderScreen({
     path,
     profile,
-    services: { orders: api.service, payments: payments.service },
+    services: {
+      orders: api.service,
+      payments: payments.service,
+      notifications: notifications.service,
+    },
     routes: [
       { path: "pedidos", element: <h1>Lista de pedidos</h1> },
       { path: "pedidos/:numero", Component: OrderPage },
     ],
   });
-  return { api, payments, router };
+  return { api, payments, notifications, router };
 }
 
 const heading = () => page.getByRole("heading", { name: "Pedido 1042" });
@@ -514,6 +520,124 @@ describe("the way of a paid order to the customer (RF15)", () => {
 
     await expect.element(button("Iniciar separação")).toBeInViewport();
     await expect.element(cancelButton()).toBeInViewport();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+  });
+});
+
+describe("the e-mails to the customer (RF25)", () => {
+  const card = () => page.getByRole("group", { name: "Notificações" });
+  const orderIn = (status: OrderStatus) =>
+    ordersApi([orderOf(1042, { status })]);
+
+  it("says when there will be one, while there is none", async () => {
+    const { notifications } = await showOrder({ api: orderIn("PENDING") });
+
+    await expect.element(card()).toMatchTextContent(/Nenhum e-mail até agora/);
+    expect(notifications.service.ofOrder).toHaveBeenCalledOnce();
+  });
+
+  it("shows how each one went", async () => {
+    await showOrder({
+      api: orderIn("DELIVERED"),
+      notifications: notificationsApi([
+        mailOf("ORDER_PAID"),
+        mailOf("ORDER_SHIPPED", { attempts: 3 }),
+        mailOf("ORDER_DELIVERED", { status: "FAILED", attempts: 5 }),
+      ]),
+      profile: "STOCK_CLERK",
+    });
+
+    await expect.element(card().getByRole("listitem").nth(2)).toBeVisible();
+    expect(
+      card()
+        .getByRole("listitem")
+        .elements()
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Pedido confirmadoEnviadoE-mail enviado em 28/12/2026, 11:31.",
+      "Pedido enviadoEnviadoE-mail enviado em 28/12/2026, 11:31, na 3ª tentativa.",
+      "Pedido entregueNão enviadoO e-mail não saiu depois de 5 tentativas. O pedido segue normalmente.",
+    ]);
+  });
+
+  // The change is here at once, and its e-mail a moment later.
+  it("shows by itself the e-mail of a change made here", async () => {
+    const { notifications } = await showOrder({
+      api: orderIn("SHIPPED"),
+      notifications: notificationsApi([mailOf("ORDER_SHIPPED")]),
+      profile: "STOCK_CLERK",
+    });
+    await expect.element(card()).toMatchTextContent(/Pedido enviado/);
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Confirmar entrega" }),
+    );
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Confirmar entrega" }),
+    );
+    await expect
+      .element(page.getByText("Situação do pedido: Entregue"))
+      .toBeInTheDocument();
+    notifications.put(mailOf("ORDER_DELIVERED"));
+
+    await expect
+      .element(card(), NEXT_READ)
+      .toMatchTextContent(/Pedido entregueEnviado/);
+  });
+
+  it("follows an e-mail that is tried again until it is sent", async () => {
+    const { notifications } = await showOrder({
+      api: orderIn("PAID"),
+      notifications: notificationsApi([
+        mailOf("ORDER_PAID", {
+          status: "RETRYING",
+          nextTryAt: "2026-12-28T14:31:10Z",
+        }),
+      ]),
+    });
+    await expect
+      .element(card())
+      .toMatchTextContent(
+        /Em nova tentativaTentativa 1 de 5 sem sucesso\. A próxima é em 28\/12\/2026, 11:31\./,
+      );
+
+    notifications.put(mailOf("ORDER_PAID", { attempts: 2 }));
+
+    await expect
+      .element(card(), { timeout: 8_000 })
+      .toMatchTextContent(/enviado em 28\/12\/2026, 11:31, na 2ª tentativa/);
+    const reads = notifications.service.ofOrder.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 2_500));
+    expect(notifications.service.ofOrder).toHaveBeenCalledTimes(reads);
+  });
+
+  it("does not take the order with them when the service is down", async () => {
+    const notifications = notificationsApi();
+    notifications.service.ofOrder.mockRejectedValue(
+      new ServiceError("UNAVAILABLE", "Parado."),
+    );
+    await showOrder({ notifications });
+
+    await expect.element(heading()).toBeVisible();
+    await expect
+      .element(card())
+      .toMatchTextContent(/não puderam ser carregadas agora/);
+  });
+
+  it("fits the narrowest phone", async () => {
+    await page.viewport(320, 740);
+    await showOrder({
+      api: orderIn("PAID"),
+      notifications: notificationsApi([
+        mailOf("ORDER_PAID", {
+          status: "RETRYING",
+          attempts: 4,
+          nextTryAt: "2026-12-28T14:36:10Z",
+        }),
+      ]),
+    });
+
+    await expect.element(card()).toMatchTextContent(/Tentativa 4 de 5/);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
   });
 });

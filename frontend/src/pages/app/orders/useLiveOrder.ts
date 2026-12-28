@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import type { OrderDetail } from "../../../services/orderService";
 import type { PaymentRecord } from "../../../services/paymentService";
 import { useServices } from "../../../services/servicesContext";
+import { readAfter } from "../records/readAfter";
 
 /** While the platform is working: the next answer comes in a moment. */
 const QUICK_MS = 2_000;
@@ -138,21 +139,8 @@ export function useLiveOrder(
     if (pause === undefined) {
       return;
     }
-    const controller = new AbortController();
-    const readIfSeen = () => {
-      if (!document.hidden) {
-        clearTimeout(timer);
-        read(controller.signal);
-      }
-    };
-    const timer = setTimeout(readIfSeen, pause);
     // Back to the page, the order is asked at once.
-    document.addEventListener("visibilitychange", readIfSeen);
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", readIfSeen);
-    };
+    return readAfter(pause, (signal) => read(signal));
   }, [live, pause]);
 
   return {

@@ -354,6 +354,7 @@ for (const browserName of CHOSEN) {
       assert.deepEqual([claims.aud].flat().sort(), [
         "pedimova-inventory",
         "pedimova-masterdata",
+        "pedimova-notifications",
         "pedimova-orders",
         "pedimova-payments",
       ]);

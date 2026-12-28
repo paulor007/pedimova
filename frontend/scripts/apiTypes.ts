@@ -59,7 +59,8 @@ export interface OpenApiDescription {
 /** A service whose API the screens call. */
 export interface ApiService {
   /** Its name, which the generated names start with, as in MasterdataPaths */
-  readonly name: "masterdata" | "inventory" | "order" | "payment";
+  readonly name:
+    "masterdata" | "inventory" | "order" | "payment" | "notification";
   /** The contract in the repository and the file generated from it. */
   readonly contract: URL;
   readonly output: URL;
@@ -70,6 +71,7 @@ export const API_SERVICES = [
   apiService("inventory"),
   apiService("order"),
   apiService("payment"),
+  apiService("notification"),
 ] as const;
 
 function apiService(name: ApiService["name"]): ApiService {

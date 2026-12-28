@@ -50,6 +50,8 @@ class ApiRoutesTests {
 
 	private static final RecordingService payments = RecordingService.start();
 
+	private static final RecordingService notifications = RecordingService.start();
+
 	private static final RecordingService provider = RecordingService.start();
 
 	private final HttpClient client = HttpClient.newHttpClient();
@@ -66,6 +68,7 @@ class ApiRoutesTests {
 		registry.add("pedimova.services.inventory", inventory::address);
 		registry.add("pedimova.services.orders", orders::address);
 		registry.add("pedimova.services.payments", payments::address);
+		registry.add("pedimova.services.notifications", notifications::address);
 		registry.add("pedimova.services.provider", provider::address);
 		TestIdentityProvider.register(registry);
 	}
@@ -76,6 +79,7 @@ class ApiRoutesTests {
 		inventory.close();
 		orders.close();
 		payments.close();
+		notifications.close();
 		provider.close();
 	}
 
@@ -85,6 +89,7 @@ class ApiRoutesTests {
 		inventory.answers(Answer.of(200, Map.of("Content-Type", "application/json"), "{}"));
 		orders.answers(Answer.of(200, Map.of("Content-Type", "application/json"), "{}"));
 		payments.answers(Answer.of(200, Map.of("Content-Type", "application/json"), "{}"));
+		notifications.answers(Answer.of(200, Map.of("Content-Type", "application/json"), "[]"));
 		provider.answers(Answer.of(201, Map.of("Content-Type", "application/json"), "{}"));
 	}
 
@@ -127,6 +132,16 @@ class ApiRoutesTests {
 		assertThat(payments.received()).singleElement().extracting(Received::address).isEqualTo(route);
 		assertThat(orders.received()).isEmpty();
 		assertThat(provider.received()).isEmpty();
+	}
+
+	@Test
+	void passesTheNotificationsOnToTheirOwnService() throws Exception {
+		assertThat(send(request("/api/notifications/orders/1042")).statusCode()).isEqualTo(200);
+
+		assertThat(notifications.received()).singleElement()
+			.extracting(Received::address)
+			.isEqualTo("/notifications/orders/1042");
+		assertThat(orders.received()).isEmpty();
 	}
 
 	// The card goes only to the provider, which gets nothing that opens Pedimova.
@@ -252,7 +267,7 @@ class ApiRoutesTests {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "/api", "/api/", "/api/actuator/health", "/api/v3/api-docs", "/api/swagger-ui.html",
-			"/api/paymentsx", "/api/card-tokens", "/api/card-tokens/1", "/api/charges/" + ID,
+			"/api/paymentsx", "/api/notificationsx", "/api/card-tokens", "/api/card-tokens/1", "/api/charges/" + ID,
 			"/api/simulation/charges/" + ID + "/payment", "/api/webhooks/provider", "/webhooks/provider",
 			"/api/ordersx", "/orders", "/api/productsx", "/api/stockx", "/stock/balances",
 			"/api/internal/products/" + ID + "/use", "/api/internal/order-records",
@@ -268,6 +283,7 @@ class ApiRoutesTests {
 		assertThat(inventory.received()).isEmpty();
 		assertThat(orders.received()).isEmpty();
 		assertThat(payments.received()).isEmpty();
+		assertThat(notifications.received()).isEmpty();
 		assertThat(provider.received()).isEmpty();
 	}
 

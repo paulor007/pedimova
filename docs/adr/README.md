@@ -33,6 +33,8 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0025](0025-servico-de-pagamentos-e-provedor-simulado.md) | Serviço de pagamentos e provedor simulado | Aceita |
 | [0026](0026-pagamento-e-estorno-por-eventos.md) | Pagamento e estorno por eventos | Aceita |
 | [0027](0027-entrega-do-pedido-e-baixa-do-estoque.md) | Entrega do pedido e baixa do estoque | Aceita |
+| [0028](0028-servico-de-notificacoes-e-emails-de-teste.md) | Serviço de notificações e e-mails de teste | Aceita |
+| [0029](0029-novas-tentativas-espacadas-de-email.md) | Novas tentativas espaçadas de e-mail | Aceita |
 
 ## Modelo
 

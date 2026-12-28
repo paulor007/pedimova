@@ -184,23 +184,34 @@ class StockAnswerServiceTests {
 		assertThat(events()).containsExactly("order.created " + number);
 	}
 
-	// What goes out of here: the products and how many, and nobody's data.
+	// What goes out of here. Only the news that the customer is told say who that is, and
+	// nothing more than the name and the e-mail.
 	@Test
-	void tellsTheOthersNothingAboutTheCustomer() {
+	void tellsTheOthersWhoTheCustomerIsOnlyWhereAnEmailIsDue() {
+		order("DELIVERED");
 		order("CANCELLED");
-		order("AWAITING_PAYMENT");
 
 		assertThat(this.jdbc
 			.sql("""
-					SELECT DISTINCT keys FROM outbox_event,
+					SELECT DISTINCT type || ' ' || keys FROM outbox_event,
 					    LATERAL (SELECT string_agg(key, ',' ORDER BY key) AS keys FROM jsonb_object_keys(order_state) AS key)
 					""")
 			.query(String.class)
-			.list()).containsExactlyInAnyOrder("id,items,number", "id,items,number,paid",
-					"cardToken,id,number,paymentMethod,totalCents");
-		assertThat(this.jdbc.sql("SELECT order_state #>> '{items}' FROM outbox_event LIMIT 1")
+			.list()).containsExactlyInAnyOrder("order.created id,items,number",
+					"payment.requested cardToken,id,number,paymentMethod,totalCents",
+					"order.paid cancellationReason,customer,id,items,number,totalCents,trackingCode",
+					"order.shipped cancellationReason,customer,id,items,number,totalCents,trackingCode",
+					"order.delivered cancellationReason,customer,id,items,number,totalCents,trackingCode",
+					"order.cancelled cancellationReason,customer,id,items,number,paid,totalCents,trackingCode");
+		assertThat(this.jdbc
+			.sql("SELECT DISTINCT (order_state -> 'customer')::text FROM outbox_event WHERE type = 'order.paid'")
 			.query(String.class)
-			.single()).matches("\\[\\{\"quantity\": 2, \"productId\": \"[0-9a-f-]{36}\"}]");
+			.single()).matches("\\{\"name\": \"Ana Lima\", \"email\": \"[^\"]+\"}");
+		assertThat(
+				this.jdbc.sql("SELECT order_state #>> '{items}' FROM outbox_event WHERE type = 'order.created' LIMIT 1")
+					.query(String.class)
+					.single())
+			.matches("\\[\\{\"quantity\": 2, \"productId\": \"[0-9a-f-]{36}\"}]");
 	}
 
 	private long order(String status) {
