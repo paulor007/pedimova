@@ -69,6 +69,28 @@ describe("the types of the API", () => {
     expect(types).toContain('export type Direction = "IN" | "OUT" | null;');
   });
 
+  it("write an object that may be null", async () => {
+    const types = await generateApiTypes(
+      description({
+        Refund: { type: "object", properties: {}, required: [] },
+        Payment: {
+          type: "object",
+          properties: {
+            refund: {
+              anyOf: [
+                { $ref: "#/components/schemas/Refund" },
+                { type: "null" },
+              ],
+            },
+          },
+          required: ["refund"],
+        },
+      }),
+    );
+
+    expect(types).toContain("refund: Refund | null;");
+  });
+
   it("write enumerations, lists and references", async () => {
     const types = await generateApiTypes(
       description({
