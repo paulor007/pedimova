@@ -149,7 +149,12 @@ describe("A plataforma com um comando", () => {
 
   it("só deixa passar uma chamada com token, e a leva ao serviço", async () => {
     for (const base of [`${APP_URL}/api`, API_URL]) {
-      for (const path of ["/products", "/stock/balances", "/orders"]) {
+      for (const path of [
+        "/products",
+        "/stock/balances",
+        "/orders",
+        "/payments",
+      ]) {
         const refused = await fetch(`${base}${path}`);
         assert.equal(refused.status, 401);
         assert.match(
@@ -163,6 +168,7 @@ describe("A plataforma com um comando", () => {
     assert.equal((await api.get("/products")).status(), 200);
     assert.equal((await api.get("/stock/balances")).status(), 200);
     assert.equal((await api.get("/orders")).status(), 200);
+    assert.equal((await api.get("/payments")).status(), 200);
     await api.dispose();
   });
 
@@ -184,7 +190,14 @@ describe("A plataforma com um comando", () => {
     const { access_token } = await tokensOf("Administrador");
     const headers = { Authorization: `Bearer ${access_token}` };
     for (const base of [`${APP_URL}/api`, API_URL]) {
-      for (const path of ["/actuator/health", "/v3/api-docs", "/payments"]) {
+      // Among them, what the payment provider calls and what only it does.
+      for (const path of [
+        "/actuator/health",
+        "/v3/api-docs",
+        "/shipments",
+        "/webhooks/provider",
+        "/simulation/charges/1/payment",
+      ]) {
         const url = `${base}${path}`;
         assert.equal((await fetch(url)).status, 401, url);
         assert.equal((await fetch(url, { headers })).status, 404, url);
