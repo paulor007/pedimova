@@ -63,11 +63,15 @@
       },
       {
         "name": "STOCK_CLERK",
-        "description": "Estoquista: vê produtos; não vê clientes"
+        "description": "Estoquista: vê produtos e ajusta o estoque; não vê clientes"
       },
       {
         "name": "FINANCE",
         "description": "Financeiro: vê produtos e clientes, sem alterar"
+      },
+      {
+        "name": "RECORD_USE",
+        "description": "Serviço que registra o uso de um cadastro antes de gravar sobre ele (RN17). Nunca de uma pessoa"
       }
     ]
   },
@@ -83,6 +87,42 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "inventory-service",
+      "name": "Serviço de estoque",
+      "description": "O serviço de estoque, com identidade própria, para registrar no cadastros o uso de um produto. Nenhuma pessoa entra por aqui. O segredo é só de desenvolvimento, como as senhas dos bancos",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "inventory-service",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "attributes": {
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false",
+        "client_credentials.use_refresh_token": "false"
+      },
+      "defaultClientScopes": ["basic", "roles"],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "audience: masterdata service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "pedimova-masterdata",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     },
     {
       "clientId": "pedimova-web",
@@ -162,6 +202,10 @@
     {
       "client": "pedimova-web",
       "roles": ["ADMIN", "ATTENDANT", "STOCK_CLERK", "FINANCE"]
+    },
+    {
+      "client": "inventory-service",
+      "roles": ["RECORD_USE"]
     }
   ],
   "users": [
@@ -212,6 +256,12 @@
         { "type": "password", "value": "Financa#Pedimova26", "temporary": false }
       ],
       "realmRoles": ["default-roles-pedimova", "FINANCE"]
+    },
+    {
+      "username": "service-account-inventory-service",
+      "enabled": true,
+      "serviceAccountClientId": "inventory-service",
+      "realmRoles": ["RECORD_USE"]
     }
   ]
 }
