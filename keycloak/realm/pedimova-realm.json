@@ -73,6 +73,18 @@
   },
   "clients": [
     {
+      "clientId": "admin-cli",
+      "name": "Admin CLI",
+      "description": "O Keycloak cria este cliente em todo realm, com entrada por usuário e senha fora da página de acesso. Declarado aqui para ficar desligado",
+      "enabled": false,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
       "clientId": "pedimova-web",
       "name": "Pedimova",
       "description": "Telas da Pedimova no navegador: cliente público, só com o código de autorização e PKCE S256",

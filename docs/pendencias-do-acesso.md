@@ -2,18 +2,16 @@
 
 O que ainda falta no acesso descrito no registro [0014](adr/0014-acesso-com-keycloak.md): o risco de cada item, a proposta de correção e a atividade em que ela entra.
 
-O item N0 foi resolvido pela AS.2, descrita no registro [0015](adr/0015-fim-da-sessao-por-inatividade.md), o N4, pela E1.8, descrita no [0018](adr/0018-gateway-e-a-plataforma-com-um-comando.md), e os itens N1 e N2, pela E2.2, descrita no [0019](adr/0019-token-conferido-no-gateway.md). Os itens N3 e N5 continuam pendentes. Nenhum deles impede o uso local da plataforma. A proposta é resolver o N3, ou aceitá-lo por decisão registrada, antes de qualquer ambiente acessível por outras pessoas.
+O item N0 foi resolvido pela AS.2, descrita no registro [0015](adr/0015-fim-da-sessao-por-inatividade.md), o N4, pela E1.8, descrita no [0018](adr/0018-gateway-e-a-plataforma-com-um-comando.md), os itens N1 e N2, pela E2.2, descrita no [0019](adr/0019-token-conferido-no-gateway.md), e o N3, pela E2.5. Só o N5 continua pendente: é uma ação no ambiente local, sem mudança no código.
 
 | Item | Pendência                                                                       | Atividade                |
 | ---- | ------------------------------------------------------------------------------- | ------------------------ |
 | N0   | A sessão não terminava por falta de interação da pessoa                         | AS.2 (resolvido)         |
 | N1   | Um token copiado antes da saída continuava aceito por cerca de 6 minutos        | E2.2 (resolvido)         |
 | N2   | A tolerância de relógio da API era o padrão de 60 segundos, sem decisão própria | E2.2 (resolvido)         |
-| N3   | O cliente `admin-cli` do realm aceita usuário e senha fora da página de entrada | E2.5 (proposta)          |
+| N3   | O cliente `admin-cli` do realm aceitava usuário e senha fora da página          | E2.5 (resolvido)         |
 | N4   | O serviço de cadastros escutava em todas as interfaces de rede                  | E1.8 (resolvido)         |
 | N5   | O banco local de desenvolvimento tem um cadastro com aparência de dados reais   | No ambiente local        |
-
-Para os itens pendentes, a atividade é uma proposta, a confirmar quando a etapa for autorizada.
 
 ## N0 — Expiração por inatividade (AS.2, resolvido)
 
@@ -37,13 +35,11 @@ Para os itens pendentes, a atividade é uma proposta, a confirmar quando a etapa
 
 **Como ficou:** a tolerância é de 15 segundos, declarada em `SecurityConfiguration` no gateway e no serviço, com testes dos dois lados do limite em cada um.
 
-## N3 — Cliente `admin-cli` do realm
+## N3 — Cliente `admin-cli` do realm (E2.5, resolvido)
 
-**Como funciona hoje:** o Keycloak cria o cliente `admin-cli` em todo realm, e ele aceita usuário e senha direto no endereço de tokens, sem a página de entrada e sem PKCE. A API recusa esses tokens com 401, porque não levam a audiência `pedimova-masterdata`. O cliente das telas, `pedimova-web`, não aceita esse fluxo.
+**Como era:** o Keycloak cria o cliente `admin-cli` em todo realm, e ele aceitava usuário e senha direto no endereço de tokens, sem a página de entrada e sem PKCE. A API recusava esses tokens com 401, porque não levam a audiência `pedimova-masterdata`, mas o caminho servia para testar senhas. O bloqueio por tentativas contava as falhas feitas por ele.
 
-**Risco:** é um segundo caminho para testar senhas. Ainda não foi verificado se o bloqueio por tentativas conta as falhas feitas por ele.
-
-**Proposta:** desativar esse fluxo, ou o próprio cliente, no arquivo do realm, com um teste de que o pedido é recusado. Deve estar pronto até a E2.5, que fecha a versão 0.2.0.
+**Como ficou:** o arquivo do realm declara o cliente, desligado. O pedido recebe 401, com a senha certa ou errada, e não conta como tentativa. Nenhum dos outros clientes do realm aceita usuário e senha direto. Um teste confere o arquivo, e outro faz o pedido a cada cliente no Keycloak de verdade.
 
 ## N4 — Endereço de rede do serviço de cadastros (E1.8, resolvido)
 

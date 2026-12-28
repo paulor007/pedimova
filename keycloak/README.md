@@ -47,7 +47,7 @@ O console fica em http://localhost:8180/admin. Essa conta é temporária e local
 
 ## O que o realm garante
 
-- **Fluxo de entrada:** o cliente das telas, `pedimova-web`, aceita só o código de autorização com PKCE S256. Ele é público, sem segredo no navegador; os endereços de retorno e de saída aceitos são somente os da aplicação. O cliente `admin-cli`, que o Keycloak cria em todo realm, ainda aceita usuário e senha direto; a API recusa os tokens dele (item N3 das [pendências](../docs/pendencias-do-acesso.md)).
+- **Fluxo de entrada:** o cliente das telas, `pedimova-web`, aceita só o código de autorização com PKCE S256. Ele é público, sem segredo no navegador; os endereços de retorno e de saída aceitos são somente os da aplicação. O cliente `admin-cli`, que o Keycloak cria em todo realm para receber usuário e senha direto, está no arquivo só para ficar desligado. O console de administração não depende dele: usa o realm `master`.
 - **Senhas:** ficam no Keycloak, que guarda apenas o hash. Usuário ou senha errados recebem a mesma mensagem, sem dizer qual dos dois errou.
 - **Tentativas:** depois de 5 senhas erradas, a conta espera 1 minuto antes de tentar de novo; a espera cresce até 15 minutos.
 - **Sessão:** o token de acesso vale 2 minutos e é renovado em segundo plano enquanto a pessoa usa a plataforma. Cada renovação troca o token de renovação, e o anterior deixa de valer. Os limites da sessão estão em [Limites da sessão](#limites-da-sessão).

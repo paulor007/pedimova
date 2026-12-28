@@ -4,6 +4,7 @@
 - Data: 2026-12-16
 - Complementado pelo registro [0015](0015-fim-da-sessao-por-inatividade.md), que encerra a sessão por inatividade e muda a renovação dos tokens.
 - Complementado pelo registro [0019](0019-token-conferido-no-gateway.md): o gateway também confere o token, que passa a valer 2 minutos, com 15 segundos de tolerância de relógio.
+- Desde a E2.5, o realm desliga o cliente `admin-cli` do Keycloak: a senha só entra pela página de entrada (item N3 das [pendências](../pendencias-do-acesso.md)).
 
 ## Contexto
 

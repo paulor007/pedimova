@@ -15,6 +15,24 @@ describe("the accounts of the realm", () => {
   );
 });
 
+// A password goes only to the login page (ADR 0014). Keycloak gives every
+// realm an admin-cli that takes one straight at the address of the tokens:
+// only declaring it here turns it off.
+describe("the clients of the realm", () => {
+  it.each(realm.clients.map((client) => [client.clientId, client]))(
+    "%s takes no password outside the login page",
+    (_clientId, client) => {
+      expect(client.directAccessGrantsEnabled).toBe(false);
+      expect(client.implicitFlowEnabled).toBe(false);
+    },
+  );
+
+  it("leave out the admin-cli of Keycloak", () => {
+    const cli = realm.clients.find((client) => client.clientId === "admin-cli");
+    expect(cli?.enabled).toBe(false);
+  });
+});
+
 // The API does not ask the provider about each token, so a copy of one is
 // accepted until it expires: that has to come soon (ADR 0019).
 it("gives access tokens of two minutes at most", () => {
