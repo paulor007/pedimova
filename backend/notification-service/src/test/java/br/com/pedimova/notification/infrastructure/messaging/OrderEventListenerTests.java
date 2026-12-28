@@ -144,6 +144,23 @@ class OrderEventListenerTests {
 		assertThat(this.attempts).extracting(OrderNews::orderId).containsExactly(this.order, another, this.order);
 	}
 
+	// Until RabbitMQ says that it keeps the copy, the message that came is not let go.
+	@Test
+	void losesNothingWhenTheMessageCannotWait() throws Exception {
+		this.failures = 1;
+		this.rabbit.execInContainer("rabbitmqctl", "set_policy", "-p", "pedimova", "--apply-to", "queues", "full",
+				"^notifications\\.orders\\.retry-1$", "{\"max-length\":0,\"overflow\":\"reject-publish\"}");
+		try {
+			send("order.paid", news("order.paid", this.order));
+
+			eventually("SENT 2");
+			assertThat(this.attempts).hasSize(2);
+		}
+		finally {
+			this.rabbit.execInContainer("rabbitmqctl", "clear_policy", "-p", "pedimova", "full");
+		}
+	}
+
 	// RN18: after the last attempt the message goes to the dead letter queue, whole. Put
 	// back in its queue, it is sent.
 	@Test
