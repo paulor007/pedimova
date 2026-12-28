@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está em andamento: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. As demais áreas ainda mostram dados ilustrativos.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está concluída, na versão 0.2.0: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. As demais áreas ainda mostram dados ilustrativos.
 
 ## O que é
 
@@ -57,7 +57,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | Entrega                | O que passa a funcionar                                             | Situação     |
 | ---------------------- | ------------------------------------------------------------------- | ------------ |
 | E1 — Cadastros         | Cadastrar, editar, desativar e excluir produtos e clientes          | Concluída    |
-| E2 — Acesso e perfis   | Entrar com os quatro perfis e ver só o permitido                    | Em andamento |
+| E2 — Acesso e perfis   | Entrar com os quatro perfis e ver só o permitido                    | Concluída    |
 | E3 — Estoque           | Ajustar o estoque e ver as movimentações                            | Planejada    |
 | E4 — Pedidos e reserva | Criar pedidos que reservam estoque ou são cancelados por falta dele | Planejada    |
 | E5 — Pagamentos        | Pagar com PIX ou cartão; expirar, recusar, cancelar com estorno     | Planejada    |
@@ -67,7 +67,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada    |
 | E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Planejada    |
 
-**Mudança de ordem:** a E2 começou antes do fim da E1. A E1 está completa e, da E2, já foram feitas a E2.1 (Keycloak com os quatro perfis), a E2.2 (o token conferido também no gateway, no registro [0019](docs/adr/0019-token-conferido-no-gateway.md)), a E2.3 (permissões conferidas no serviço, com 401 e 403) e a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado). Falta a E2.5 (versão 0.2.0). O motivo está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)). A R2 põe as ações secundárias de um cadastro num menu ao lado da situação. A R3 permite ao Administrador excluir de vez um cadastro que nunca foi usado (registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md)). A E1.8 põe o gateway na frente do serviço e a plataforma inteira num comando (registro [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md)), e a E1.9 fecha a entrega com o [roteiro de verificação](#roteiro-de-verificação-da-e1).
+**Mudança de ordem:** a E2 começou antes do fim da E1. As duas estão completas. Da E2 fazem parte a E2.1 (Keycloak com os quatro perfis), a E2.2 (o token conferido também no gateway, no registro [0019](docs/adr/0019-token-conferido-no-gateway.md)), a E2.3 (permissões conferidas no serviço, com 401 e 403), a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado) e a E2.5 (a senha só pela página de entrada, o [roteiro de verificação](#roteiro-de-verificação-da-e2) e a versão 0.2.0). Segue a E3. O motivo da mudança está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)). A R2 põe as ações secundárias de um cadastro num menu ao lado da situação. A R3 permite ao Administrador excluir de vez um cadastro que nunca foi usado (registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md)). A E1.8 põe o gateway na frente do serviço e a plataforma inteira num comando (registro [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md)), e a E1.9 fecha a entrega com o [roteiro de verificação](#roteiro-de-verificação-da-e1).
 
 A E7 fecha o primeiro marco (o fluxo de negócio completo) e a E10, o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -278,6 +278,8 @@ docker compose down       # para tudo e guarda os dados
 
 `docker compose down -v` também apaga o banco, com todos os cadastros.
 
+Depois de baixar uma versão nova, recrie os contêineres com `docker compose up -d --build --wait --force-recreate`. O banco guarda os cadastros; o Keycloak, que lê o realm só ao ser criado, passa a usar o arquivo novo.
+
 #### Para desenvolver
 
 Pré-requisitos: Node.js 24 LTS, para as telas, e Java 25, para os serviços.
@@ -314,11 +316,34 @@ Da pasta do projeto, com só o Docker instalado:
 8. Procure o CPF no log do banco, com `docker compose logs masterdata-db`: a recusa aparece com o nome da restrição, `customer_document_unique`, e o CPF não aparece.
 9. Busque o cliente pelo CPF ou CNPJ, com ou sem pontuação, e desative-o. Depois, nos três pontos, use **Excluir definitivamente**: o botão da janela só acende com o documento dele, e a lista volta sem o cliente. O mesmo documento pode ser cadastrado de novo.
 10. Saia e entre como **Financeiro**: o cliente aparece só para consulta, e **Novo cliente** não existe.
-11. Chame a API sem token, com `curl -i http://localhost:8080/api/customers`: 401, em `application/problem+json`. A resposta é do gateway, e a chamada não chega ao serviço. O mesmo acontece com qualquer outro endereço, como `http://localhost:8080/api/actuator/health`.
+11. Chame a API sem token, com `curl -i http://localhost:8080/api/customers` (no PowerShell do Windows, `curl.exe`): 401, em `application/problem+json`. A resposta é do gateway, e a chamada não chega ao serviço. O mesmo acontece com qualquer outro endereço, como `http://localhost:8080/api/actuator/health`.
 12. Rode `docker compose stop masterdata-service` e recarregue a lista: ela diz que não conseguiu carregar. Rode `docker compose up -d --wait masterdata-service` e use **Tentar de novo**: a lista volta.
 13. Rode `docker compose down` e, depois, `docker compose up -d --wait`: os cadastros continuam lá.
 
-O acesso tem um roteiro próprio, em [Roteiro de verificação do acesso](#roteiro-de-verificação-do-acesso).
+### Roteiro de verificação da E2
+
+Com a plataforma de pé. No PowerShell do Windows, use `curl.exe` no lugar de `curl`.
+
+**Cada perfil vê só o seu**
+
+1. Abra `http://localhost:5173/app/clientes` sem ter entrado: a página de acesso pede um perfil e, depois de entrar, volta a esse endereço.
+2. Escolha **Estoquista**: a página de entrada do Keycloak mostra o perfil, com a cor dele. Digite uma senha errada: "Usuário ou senha incorretos.". Entre com a conta do estoquista.
+3. Olhe o menu: Clientes não aparece. Abra `http://localhost:5173/app/clientes`: a página diz que o perfil não tem acesso a essa área. Em **Produtos**, não há **Novo produto**.
+4. Saia, escolha **Administrador** e entre com a conta do estoquista: a página de acesso diz que a conta não tem esse perfil, e nada abre.
+5. Entre com cada um dos outros três perfis: o **Atendente** cadastra e edita clientes e só consulta produtos; o **Financeiro** só consulta os dois; o **Administrador** faz tudo. A matriz está em [Acesso e segurança](#acesso-e-segurança).
+
+**A sessão**
+
+6. Como **Administrador**, recarregue a página: a sessão continua. Abra as ferramentas do navegador: o `localStorage` não tem token; do acesso, tem só a chave `pedimova.ultimaInteracao`, com o momento da última interação.
+7. Abra a plataforma em outra aba: ela entra sem pedir a senha. Saia em uma delas: as duas deixam a área interna, e `/app` pede a senha de novo.
+8. Entre e deixe a página parada: aos 28 minutos aparece "Sua sessão vai terminar", e aos 30 a sessão termina em todas as abas.
+
+**A API e a senha**
+
+9. Chame a API sem token, com `curl -i http://localhost:8080/api/customers`: 401, em `application/problem+json`. A chamada para no gateway.
+10. Chame com um token inventado, com `curl -i -H "Authorization: Bearer abc" http://localhost:8080/api/customers`: 401, com `error="invalid_token"`.
+11. Tente entrar sem a página, direto no Keycloak, com `curl -i -d grant_type=password -d client_id=admin-cli -d username=estoquista -d password=qualquer http://localhost:8180/realms/pedimova/protocol/openid-connect/token`: 401, com `invalid_client`. Com a senha certa, a resposta é a mesma.
+12. Pare o Keycloak, com `docker compose stop keycloak`, e tente entrar: a página diz que o serviço de acesso não respondeu. Uma aba em que você já tinha entrado volta à página de acesso em até 2 minutos, com "Sua sessão expirou. Entre de novo.". Suba-o de novo com `docker compose up -d --wait keycloak`.
 
 ### Scripts disponíveis
 
@@ -449,7 +474,7 @@ Com o serviço rodando direto no computador, a descrição completa da API fica 
 
 O acesso segue os registros [0014](docs/adr/0014-acesso-com-keycloak.md) e [0019](docs/adr/0019-token-conferido-no-gateway.md):
 
-- **Entrada.** O Keycloak confere usuário e senha e guarda as senhas com hash. A entrada usa o fluxo de código de autorização com PKCE S256, e cada entrada pela página de acesso pede a senha. Usuário inexistente, senha errada e conta bloqueada recebem a mesma mensagem. Depois de 5 senhas erradas, a conta fica bloqueada por 1 minuto, com espera crescente até 15 minutos.
+- **Entrada.** O Keycloak confere usuário e senha e guarda as senhas com hash. A entrada usa o fluxo de código de autorização com PKCE S256, e cada entrada pela página de acesso pede a senha. Não há outro caminho: o realm recusa usuário e senha enviados direto. Usuário inexistente, senha errada e conta bloqueada recebem a mesma mensagem. Depois de 5 senhas erradas, a conta fica bloqueada por 1 minuto, com espera crescente até 15 minutos.
 - **Sessão.** O token de acesso vale 2 minutos e é renovado em segundo plano enquanto a pessoa usa a plataforma. Depois de 30 minutos sem interação, em qualquer aba, a sessão termina nas telas e no Keycloak, com um aviso 2 minutos antes. Sair encerra a sessão no Keycloak e nas outras abas do navegador. Os prazos e os limites estão em [Sessão e tokens](#sessão-e-tokens).
 - **Perfis.** O perfil vem dos papéis da conta no Keycloak, nunca da escolha na página de acesso nem do navegador. Cada conta tem exatamente um perfil: uma conta com mais de um não entra nas telas, e a API não lhe concede nada.
 - **API.** O gateway confere a assinatura, o emissor, a audiência (`pedimova-masterdata`) e a validade de cada token, e o serviço confere tudo de novo e aplica a matriz de permissões. Sem token, ou com um token inválido, a resposta é 401, e a chamada nem chega ao serviço; um perfil sem permissão recebe 403 do serviço; quando as chaves do Keycloak não podem ser lidas para conferir o token, 503. As respostas seguem a RFC 9457, e nem elas nem o log repetem o token.
@@ -510,19 +535,6 @@ Quando a plataforma for publicada, haverá dois ambientes separados:
 
 - **Demonstração pública.** Cada visitante recebe dados próprios e temporários, isolados dos de outros visitantes, apagados depois de um prazo. As contas de cada perfil não têm senha conhecida, e nenhum dado real entra nesse ambiente.
 - **Ambiente real.** As contas são pessoais, criadas por quem administra o ambiente, fora do repositório, com senha forte e, de preferência, um segundo fator. O realm sai do arquivo de demonstração, as senhas e os segredos ficam num cofre, e tudo passa por HTTPS: o perfil `production` do serviço recusa emissor e origens sem HTTPS e envia o HSTS, e o Keycloak sobe em modo de produção, com banco próprio e nome de host fixo.
-
-#### Roteiro de verificação do acesso
-
-Com a plataforma de pé:
-
-1. Abra `http://localhost:5173/app/clientes` sem ter entrado: a página de acesso pede um perfil e, depois de entrar, volta a esse endereço.
-2. Escolha **Estoquista**: a página de entrada do Keycloak mostra o perfil, com a cor dele. Digite uma senha errada: "Usuário ou senha incorretos.". Entre com a conta do estoquista.
-3. Abra `http://localhost:5173/app/clientes`: o estoquista vê a página de acesso negado, e o menu não mostra Clientes.
-4. Saia, escolha **Administrador** e entre com a conta do estoquista: a página de acesso diz que a conta não tem esse perfil, e nada abre.
-5. Entre como **Administrador**, com a conta dele, e recarregue a página: a sessão continua. Abra as ferramentas do navegador: o `localStorage` não tem token; do acesso, tem só a chave `pedimova.ultimaInteracao`, com o momento da última interação.
-6. Chame a API sem token, por exemplo `curl -i http://localhost:8080/api/customers`: 401, em `application/problem+json`.
-7. Saia: a página inicial volta, e `/app` pede para entrar de novo, com a senha.
-8. Pare o Keycloak (`docker compose stop keycloak`) e tente entrar: a página diz que o serviço de acesso não respondeu. Uma aba em que você já tinha entrado volta à página de acesso em até 2 minutos, com "Sua sessão expirou. Entre de novo.". Suba-o de novo com `docker compose start keycloak`.
 
 O código do serviço é organizado em camadas: `api` (entrada HTTP), `domain` (regras e acesso ao banco) e `core` (configuração e apoio técnico), mais `infrastructure` quando houver um adaptador técnico. Um teste de arquitetura confere as regras entre elas a cada build.
 
