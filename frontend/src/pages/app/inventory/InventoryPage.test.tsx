@@ -147,18 +147,14 @@ describe("the balances (T11)", () => {
     const rows = balances().getByRole("row");
     await expect
       .element(rows.nth(1))
-      .toHaveTextContent(
-        "Garrafa térmica 1 LCOZ-0014224010NormalAjustarHistórico",
-      );
+      .toHaveTextContent("Garrafa térmica 1 LCOZ-0014224010NormalAjustar");
     await expect
       .element(rows.nth(2))
-      .toHaveTextContent(
-        "Liquidificador 900 WELE-0020004Sem estoqueAjustarHistórico",
-      );
+      .toHaveTextContent("Liquidificador 900 WELE-0020004Sem estoqueAjustar");
     await expect
       .element(rows.nth(3))
       .toHaveTextContent(
-        "Detergente 5 L (inativo)LIM-0036335Abaixo do mínimoAjustarHistórico",
+        "Detergente 5 L (inativo)LIM-0036335Abaixo do mínimoAjustar",
       );
     await expect
       .element(page.getByText("Mostrando 1–3 de 3 produtos"))
@@ -222,6 +218,15 @@ describe("the balances (T11)", () => {
     await userEvent.click(page.getByRole("button", { name: "Tentar de novo" }));
 
     await expect.element(balances()).toBeVisible();
+  });
+
+  it("fit a small computer, with the actions in sight", async () => {
+    await page.viewport(1280, 800);
+    await openStock(stockWith([BOTTLE, BLENDER, DETERGENT]));
+    await expect.element(balances()).toBeVisible();
+
+    const frame = balances().element().parentElement!;
+    expect(frame.scrollWidth).toBe(frame.clientWidth);
   });
 
   it("are cards on a phone, with the same actions", async () => {

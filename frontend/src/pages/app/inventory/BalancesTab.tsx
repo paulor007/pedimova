@@ -6,7 +6,8 @@ import {
   SearchX,
   SlidersHorizontal,
 } from "lucide-react";
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
+import { Link } from "react-router";
 
 import { useSession } from "../../../auth/useSession";
 import { Alert } from "../../../components/ui/Alert";
@@ -221,17 +222,23 @@ export function BalancesTab() {
 
   const productHref = (row: StockRow) => `/app/produtos/${row.productId}`;
 
-  const actions = (row: StockRow) => (
+  const adjustButton = (row: StockRow, icon?: ReactNode) =>
+    canAdjust && (
+      <Button
+        variant="secondary"
+        aria-label={`Ajustar estoque de ${row.sku}`}
+        onClick={() => setAdjusting(row.productId)}
+      >
+        {icon}
+        Ajustar
+      </Button>
+    );
+
+  const cardActions = (row: StockRow) => (
     <>
-      {canAdjust && (
-        <Button
-          variant="secondary"
-          aria-label={`Ajustar estoque de ${row.sku}`}
-          onClick={() => setAdjusting(row.productId)}
-        >
-          <SlidersHorizontal aria-hidden="true" className="size-4" />
-          Ajustar
-        </Button>
+      {adjustButton(
+        row,
+        <SlidersHorizontal aria-hidden="true" className="size-4" />,
       )}
       <ButtonLink
         variant="ghost"
@@ -244,12 +251,28 @@ export function BalancesTab() {
     </>
   );
 
+  // Eight columns: the history is only its icon here, so the actions stay in
+  // sight without scrolling the table sideways.
+  const rowActions = (row: StockRow) => (
+    <div className="flex gap-1">
+      {adjustButton(row)}
+      <Link
+        to={movementsPath(row.productId)}
+        aria-label={`Histórico de ${row.sku}`}
+        title="Histórico"
+        className="inline-flex size-10 shrink-0 items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-surface-raised hover:text-fg"
+      >
+        <History aria-hidden="true" className="size-4" />
+      </Link>
+    </div>
+  );
+
   const columns: readonly Column<StockRow>[] = [
     {
       id: "product",
       header: "Produto",
       cell: (row) => (
-        <span className="block max-w-72 min-w-40 whitespace-normal wrap-anywhere">
+        <span className="block max-w-72 min-w-32 whitespace-normal wrap-anywhere">
           {row.name}
           {!row.active && <Inactive />}
         </span>
@@ -294,7 +317,7 @@ export function BalancesTab() {
     {
       id: "actions",
       header: "Ações",
-      cell: (row) => <div className="flex gap-1">{actions(row)}</div>,
+      cell: rowActions,
     },
   ];
 
@@ -340,7 +363,7 @@ export function BalancesTab() {
               update({ belowMinimum: selected.length > 0 })
             }
           />
-          <div className="w-full sm:w-60 lg:hidden">
+          <div className="w-full sm:w-60 xl:hidden">
             <SelectField
               label="Ordenar por"
               name="ordem"
@@ -402,9 +425,10 @@ export function BalancesTab() {
 
           {page && page.total > 0 && (
             <>
-              <div className="hidden lg:block">
+              <div className="hidden xl:block">
                 <DataTable
                   caption="Saldos"
+                  dense
                   columns={columns}
                   rows={page.items}
                   getRowKey={(row) => row.productId}
@@ -416,14 +440,14 @@ export function BalancesTab() {
                   onSortChange={handleSortChange}
                 />
               </div>
-              <div className="lg:hidden">
+              <div className="xl:hidden">
                 <CardList
                   label="Saldos"
                   rows={page.items}
                   getRowKey={(row) => row.productId}
                   getRowHref={productHref}
                   renderCard={(row) => <BalanceCard row={row} />}
-                  renderActions={actions}
+                  renderActions={cardActions}
                 />
               </div>
             </>

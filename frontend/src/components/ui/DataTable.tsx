@@ -34,6 +34,8 @@ type DataTableProps<T> = {
   linkColumnId?: string;
   /** Kept in the history entry of the detail, such as the way back here */
   rowState?: unknown;
+  /** Less space between the columns, for a table with many of them */
+  dense?: boolean;
   /** Keeps the scroll when the address changes inside the same page */
   preventScrollReset?: boolean;
   sort: SortState;
@@ -75,10 +77,13 @@ export function DataTable<T>({
   getRowHref,
   linkColumnId = columns[0]?.id,
   rowState,
+  dense = false,
   preventScrollReset,
   sort,
   onSortChange,
 }: DataTableProps<T>) {
+  const cellSpace = dense ? "px-3" : "px-4";
+
   function toggleSort(columnId: string) {
     const direction =
       sort.columnId === columnId && sort.direction === "asc" ? "desc" : "asc";
@@ -114,7 +119,8 @@ export function DataTable<T>({
                       : undefined
                   }
                   className={cn(
-                    "h-11 px-4 font-medium whitespace-nowrap",
+                    "h-11 font-medium whitespace-nowrap",
+                    cellSpace,
                     ALIGN_CLASSES[align],
                   )}
                 >
@@ -152,7 +158,8 @@ export function DataTable<T>({
                 <td
                   key={column.id}
                   className={cn(
-                    "px-4 py-3 whitespace-nowrap",
+                    "py-3 whitespace-nowrap",
+                    cellSpace,
                     ALIGN_CLASSES[column.align ?? "start"],
                   )}
                 >
