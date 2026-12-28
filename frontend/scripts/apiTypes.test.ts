@@ -2,8 +2,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 
 import {
-  CONTRACT,
-  OUTPUT,
+  API_SERVICES,
   generateApiTypes,
   type JsonSchema,
   type OpenApiDescription,
@@ -24,15 +23,21 @@ function description(
 describe("the types of the API", () => {
   // The contract is the description of the Java code (a test of the service
   // checks it); this checks that the file the screens use is its translation.
-  it("match the contract of the masterdata service", async () => {
-    const contract = JSON.parse(await readFile(CONTRACT, "utf8"));
-    const committed = (await readFile(OUTPUT, "utf8")).replaceAll("\r\n", "\n");
+  it.each(API_SERVICES)(
+    "match the contract of the $name service",
+    async (service) => {
+      const contract = JSON.parse(await readFile(service.contract, "utf8"));
+      const committed = (await readFile(service.output, "utf8")).replaceAll(
+        "\r\n",
+        "\n",
+      );
 
-    expect(
-      committed,
-      "src/services/masterdataApi.ts is out of date: run npm run api:types",
-    ).toBe(await generateApiTypes(contract));
-  });
+      expect(
+        committed,
+        `src/services/${service.name}Api.ts is out of date: run npm run api:types`,
+      ).toBe(await generateApiTypes(contract, service));
+    },
+  );
 
   it("make optional only what the schema does not require", async () => {
     const types = await generateApiTypes(

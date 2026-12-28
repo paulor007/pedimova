@@ -8,8 +8,11 @@ import { ServiceError, type FieldProblem } from "./serviceCall";
  * errors). No screen calls fetch, and no screen sees the token.
  */
 
-/** A value of the query string; undefined and "" are left out. */
-type QueryValue = string | number | boolean | undefined;
+/**
+ * A value of the query string; undefined and "" are left out, and a list
+ * repeats its name, once for each value.
+ */
+type QueryValue = string | number | boolean | readonly string[] | undefined;
 
 export type HttpRequest = Readonly<{
   method: "GET" | "POST" | "PUT" | "DELETE";
@@ -138,8 +141,11 @@ function urlOf(
 ): string {
   const parameters = new URLSearchParams();
   for (const [name, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== "") {
-      parameters.set(name, String(value));
+    const values = Array.isArray(value) ? value : [value];
+    for (const one of values) {
+      if (one !== undefined && one !== "") {
+        parameters.append(name, String(one));
+      }
     }
   }
   const search = parameters.toString();
@@ -171,8 +177,12 @@ export type CallMessages = Readonly<{
   notFound?: string;
   /** When the record was already used, and cannot be deleted */
   inUse?: string;
-  /** When the confirmation of a deletion is not the code of the record */
+  /** When a rule refuses it, such as a deletion confirmed with another code */
   unconfirmed?: string;
+  /** When the key of the request already made something else */
+  alreadyRecorded?: string;
+  /** When the masterdata service did not register the use of the product */
+  useNotRegistered?: string;
 }>;
 
 const INVALID = "Confira os campos destacados.";
@@ -183,11 +193,17 @@ const OUTDATED =
 const NOT_FOUND = "Este cadastro não existe mais.";
 const IN_USE =
   "Este cadastro já foi usado e não pode ser excluído. Você pode desativá-lo.";
+const ALREADY_RECORDED =
+  "Uma tentativa anterior já foi registrada. Confira antes de repetir.";
 const UNCONFIRMED =
   "O que você digitou não é o código deste cadastro. Nada foi excluído.";
 
 /** The type the API gives the problem of deleting a record already used. */
 const RECORD_IN_USE = "urn:pedimova:problem:record-in-use";
+/** The type of a key that belongs to a request with other values. */
+const IDEMPOTENCY_KEY_REUSED = "urn:pedimova:problem:idempotency-key-reused";
+/** The type of a movement refused for its product not being marked as used. */
+const USE_NOT_REGISTERED = "urn:pedimova:problem:use-not-registered";
 
 /**
  * Turns an answer that is not the success of the call into a ServiceError
@@ -197,7 +213,8 @@ const RECORD_IN_USE = "urn:pedimova:problem:record-in-use";
  * - 409 with the type of a record in use: IN_USE;
  * - 412 (another version), 428 (no version) and any other 409 (two changes
  *   at the same moment): OUTDATED;
- * - 422 (a deletion confirmed with something else): UNCONFIRMED;
+ * - 422 with the type of a key already used: ALREADY_RECORDED;
+ * - any other 422 (a deletion confirmed with something else): UNCONFIRMED;
  * - 404: NOT_FOUND;
  * - 401 (no valid token): SESSION_ENDED; 403 (a profile without the
  *   permission): FORBIDDEN;
@@ -209,6 +226,7 @@ export function failureOf(
   messages: CallMessages,
 ): ServiceError {
   const fields = fieldsOf(answer.body);
+  const type = (answer.body as Partial<Problem> | null)?.type;
   const cause = new Error(`The API answered ${answer.status}`);
   switch (answer.status) {
     case 400:
@@ -217,7 +235,7 @@ export function failureOf(
         cause,
       });
     case 409:
-      if ((answer.body as Partial<Problem> | null)?.type === RECORD_IN_USE) {
+      if (type === RECORD_IN_USE) {
         return new ServiceError("IN_USE", messages.inUse ?? IN_USE, { cause });
       }
       return fields.length > 0
@@ -234,6 +252,13 @@ export function failureOf(
         cause,
       });
     case 422:
+      if (type === IDEMPOTENCY_KEY_REUSED) {
+        return new ServiceError(
+          "ALREADY_RECORDED",
+          messages.alreadyRecorded ?? ALREADY_RECORDED,
+          { cause },
+        );
+      }
       return new ServiceError(
         "UNCONFIRMED",
         messages.unconfirmed ?? UNCONFIRMED,
@@ -248,7 +273,12 @@ export function failureOf(
     case 403:
       return new ServiceError("FORBIDDEN", FORBIDDEN, { cause });
     default:
-      return new ServiceError("UNAVAILABLE", messages.unavailable, { cause });
+      return new ServiceError(
+        "UNAVAILABLE",
+        (type === USE_NOT_REGISTERED && messages.useNotRegistered) ||
+          messages.unavailable,
+        { cause },
+      );
   }
 }
 

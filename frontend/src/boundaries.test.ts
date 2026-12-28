@@ -32,6 +32,7 @@ describe("the layers of src", () => {
     ["src/pages/app/ProductsPage.tsx", "../../services/httpProductService"],
     ["src/pages/app/ProductsPage.tsx", "../../services/httpClient"],
     ["src/pages/app/ProductsPage.tsx", "../../services/masterdataApi"],
+    ["src/pages/app/ProductsPage.tsx", "../../services/inventoryApi"],
     ["src/pages/app/ProductsPage.tsx", "../../services/fakeApi"],
     // The screens of products and customers live one folder deeper.
     [

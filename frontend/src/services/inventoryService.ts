@@ -1,5 +1,6 @@
 import type { IsoDateTime } from "../domain/common";
 import type { ProductId, StockMovementId } from "../domain/ids";
+import { inventoryInputRules } from "./inventoryApi";
 import type {
   StockAdjustment,
   StockAlert,
@@ -19,6 +20,8 @@ export type BalanceQuery = ListQuery<BalanceSortColumn> &
     search?: string;
     /** Only the products that need stock: below the minimum or out of it */
     belowMinimum?: boolean;
+    /** Only these products, up to a page of them; none means all */
+    productIds?: readonly ProductId[];
   }>;
 
 /** A line of the balances tab of T11. */
@@ -56,18 +59,47 @@ export type MovementRow = Readonly<{
   adjustment: StockAdjustment | null;
   quantity: number;
   availableAfter: number;
+  /** Why it was made (RN09); null for the movements of an order */
+  reason: string | null;
   origin: MovementOrigin;
 }>;
 
-/** The stock as the screens see it; the backend will keep this contract. */
+/** What the person fills in to adjust the stock of a product (RF09). */
+export type AdjustmentDraft = Readonly<{
+  /**
+   * A UUID made for this adjustment, and kept while the person tries again:
+   * an attempt that was recorded, but whose answer never came, is not
+   * recorded a second time.
+   */
+  key: string;
+  productId: ProductId;
+  adjustment: StockAdjustment;
+  quantity: number;
+  reason: string;
+}>;
+
+/** The limits of the fields of an adjustment, as the API checks them. */
+export const ADJUSTMENT_FIELD_RULES = inventoryInputRules.AdjustmentInput;
+
+/** The stock as the screens see it. */
 export type InventoryService = Readonly<{
   balances: (
     query: BalanceQuery,
     options?: CallOptions,
   ) => Promise<Page<StockRow>>;
+  /**
+   * The balance of one product, or null when the stock does not know it: the
+   * product does not exist, or was saved a moment ago.
+   */
+  balance: (id: ProductId, options?: CallOptions) => Promise<StockRow | null>;
   /** Newest first, unless the query asks otherwise */
   movements: (
     query: MovementQuery,
     options?: CallOptions,
   ) => Promise<Page<MovementRow>>;
+  /** Changes the units of a product (RN09) and answers the movement made */
+  adjust: (
+    draft: AdjustmentDraft,
+    options?: CallOptions,
+  ) => Promise<MovementRow>;
 }>;

@@ -40,8 +40,11 @@ export type CreatedPeriod = Readonly<{
  * - NOT_FOUND: the record of the change no longer exists.
  * - IN_USE: an order or a stock movement already used the record, which can
  *   only be deactivated (RN17); asking again never works.
- * - UNCONFIRMED: what was typed to confirm a deletion is not the code of the
- *   record; nothing was deleted.
+ * - UNCONFIRMED: a rule refused what was asked for, such as a deletion
+ *   confirmed with something that is not the code of the record; nothing
+ *   changed.
+ * - ALREADY_RECORDED: an earlier attempt, whose answer never came, was
+ *   recorded with other values; nothing else was.
  * - FORBIDDEN: the profile of the session may not do this; the API refused
  *   it, whatever the screen showed.
  * - SESSION_ENDED: the API no longer accepts the session; entering again is
@@ -54,6 +57,7 @@ export type ServiceErrorKind =
   | "NOT_FOUND"
   | "IN_USE"
   | "UNCONFIRMED"
+  | "ALREADY_RECORDED"
   | "FORBIDDEN"
   | "SESSION_ENDED";
 

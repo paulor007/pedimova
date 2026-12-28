@@ -23,6 +23,7 @@ export interface JsonSchema {
   readonly maxLength?: number;
   readonly minLength?: number;
   readonly minimum?: number;
+  readonly maximum?: number;
   readonly default?: unknown;
 }
 
@@ -52,15 +53,31 @@ export interface OpenApiDescription {
   };
 }
 
-/** The contract in the repository and the file generated from it. */
-export const CONTRACT = new URL(
-  "../../contracts/masterdata-service.openapi.json",
-  import.meta.url,
-);
-export const OUTPUT = new URL(
-  "../src/services/masterdataApi.ts",
-  import.meta.url,
-);
+/** A service whose API the screens call. */
+export interface ApiService {
+  /** Its name, which the generated names start with, as in MasterdataPaths */
+  readonly name: "masterdata" | "inventory";
+  /** The contract in the repository and the file generated from it. */
+  readonly contract: URL;
+  readonly output: URL;
+}
+
+export const API_SERVICES = [
+  apiService("masterdata"),
+  apiService("inventory"),
+] as const;
+
+function apiService(name: ApiService["name"]): ApiService {
+  return {
+    name,
+    contract: new URL(`../../${contractPath(name)}`, import.meta.url),
+    output: new URL(`../src/services/${name}Api.ts`, import.meta.url),
+  };
+}
+
+function contractPath(name: ApiService["name"]) {
+  return `contracts/${name}-service.openapi.json`;
+}
 
 const METHODS = ["get", "post", "put", "delete"] as const;
 const PARAMETER_PLACES = { path: "path", query: "query", header: "header" };
@@ -69,26 +86,27 @@ const REFERENCE = "#/components/schemas/";
 /** The TypeScript of the whole description, formatted as the project is. */
 export async function generateApiTypes(
   description: OpenApiDescription,
+  { name, output }: ApiService = API_SERVICES[0],
 ): Promise<string> {
   const source = [
-    header(description),
+    header(description, name),
     ...Object.entries(description.components.schemas).map(([name, schema]) =>
       schemaType(name, schema),
     ),
-    pathsType(description),
-    inputRules(description),
+    pathsType(description, name),
+    inputRules(description, name),
   ].join("\n\n");
-  const options = await resolveConfig(OUTPUT);
+  const options = await resolveConfig(output);
 
   return format(source, { ...options, parser: "typescript" });
 }
 
-function header(description: OpenApiDescription) {
+function header(description: OpenApiDescription, name: ApiService["name"]) {
   return [
     "/*",
     ` * ${description.info.title}, version ${description.info.version}.`,
     " *",
-    " * Generated from contracts/masterdata-service.openapi.json by",
+    ` * Generated from ${contractPath(name)} by`,
     " * `npm run api:types`. Do not edit: change the API, update the contract",
     " * and generate this file again.",
     " */",
@@ -164,7 +182,8 @@ function wrapUnion(type: string) {
  * where they go, the body and the answers by status. An answer without a
  * body, such as 204 or 304, is null.
  */
-function pathsType(description: OpenApiDescription) {
+function pathsType(description: OpenApiDescription, name: ApiService["name"]) {
+  const service = name.charAt(0).toUpperCase() + name.slice(1);
   const paths = Object.entries(description.paths).map(([path, item]) => {
     const operations = METHODS.filter((method) => item[method]).map(
       (method) => `${method}: ${operationType(item[method])};`,
@@ -173,7 +192,7 @@ function pathsType(description: OpenApiDescription) {
   });
   return [
     "/** The routes of the service, with what each one takes and answers. */",
-    `export interface MasterdataPaths {\n${paths.join("\n")}\n}`,
+    `export interface ${service}Paths {\n${paths.join("\n")}\n}`,
   ].join("\n");
 }
 
@@ -212,7 +231,10 @@ function contentType(content: Content | undefined) {
  * The limits of each field a client sends, as the API checks them: the
  * forms read them from here instead of writing them a second time.
  */
-function inputRules(description: OpenApiDescription) {
+function inputRules(
+  description: OpenApiDescription,
+  service: ApiService["name"],
+) {
   const inputs = Object.entries(description.components.schemas).filter(
     ([name]) => name.endsWith("Input"),
   );
@@ -224,6 +246,7 @@ function inputRules(description: OpenApiDescription) {
         if (value.minLength) rule.minLength = value.minLength;
         if (value.maxLength !== undefined) rule.maxLength = value.maxLength;
         if (value.minimum !== undefined) rule.minimum = value.minimum;
+        if (value.maximum !== undefined) rule.maximum = value.maximum;
         if (value.pattern !== undefined) rule.pattern = value.pattern;
         return `${propertyName(field)}: ${JSON.stringify(rule)},`;
       },
@@ -232,7 +255,7 @@ function inputRules(description: OpenApiDescription) {
   });
   return [
     "/** The limits of each field a client sends, as the API checks them. */",
-    `export const masterdataInputRules = {\n${entries.join("\n")}\n} as const;`,
+    `export const ${service}InputRules = {\n${entries.join("\n")}\n} as const;`,
   ].join("\n");
 }
 

@@ -11,6 +11,7 @@ import { demoPaymentService } from "./demoPaymentService";
 import { demoProductService } from "./demoProductService";
 import { apiBaseUrl, httpClient } from "./httpClient";
 import { httpCustomerService } from "./httpCustomerService";
+import { httpInventoryService } from "./httpInventoryService";
 import { httpProductService } from "./httpProductService";
 import type { InventoryService } from "./inventoryService";
 import type { OrderService } from "./orderService";
@@ -50,20 +51,21 @@ export type SessionAccess = Readonly<{
 
 /**
  * The services of this browser, and the only place that knows where each
- * area comes from (ADR 0002). Products and customers come from the API of
- * the masterdata service, which reads and writes them with the token of the
- * session; the areas whose service is still to come keep the demonstration,
- * which only reads.
+ * area comes from (ADR 0002). Products, customers and the stock come from
+ * the API, whose gateway passes each call on to its service with the token
+ * of the session; the areas whose service is still to come keep the
+ * demonstration, which only reads.
  */
 export function browserServices(
   session: SessionAccess,
   baseUrl: string = apiBaseUrl(),
 ): PlatformServices {
-  const masterdata = httpClient({ baseUrl, ...session });
+  const api = httpClient({ baseUrl, ...session });
 
   return {
     ...demoServices(browserPlatformStore(), DEFAULT_BACKEND),
-    customers: httpCustomerService(masterdata),
-    products: httpProductService(masterdata),
+    customers: httpCustomerService(api),
+    products: httpProductService(api),
+    inventory: httpInventoryService(api),
   };
 }

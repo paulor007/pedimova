@@ -46,7 +46,6 @@ describe("the product list (RF07)", () => {
       category: "KITCHEN",
       priceCents: 14900,
       // 8 in the warehouse, 2 reserved for #1043
-      available: 6,
       active: true,
     });
   });

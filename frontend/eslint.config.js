@@ -96,6 +96,7 @@ export default defineConfig([
         "services/demo\\w*",
         "services/http\\w*",
         "services/masterdataApi",
+        "services/inventoryApi",
         "services/fakeApi",
       ],
       "Screens get their data from the contracts in src/services, through useServices.",
