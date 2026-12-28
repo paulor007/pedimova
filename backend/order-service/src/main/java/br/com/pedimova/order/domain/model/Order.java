@@ -82,6 +82,8 @@ public class Order {
 	// Of the card, for the charge; it goes away once the charge was asked for.
 	private String cardToken;
 
+	private String trackingCode;
+
 	@Embedded
 	private Refund refund;
 
@@ -204,6 +206,29 @@ public class Order {
 		this.history.add(OrderChange.by(account, this, reason));
 	}
 
+	/** Someone starts to put the order together, in the warehouse (RF15). */
+	public void startPicking(Account account) {
+		moveTo(OrderStatus.PICKING, OrderStatus.PAID);
+		this.history.add(OrderChange.by(account, this, null));
+	}
+
+	/**
+	 * The order leaves, and from here on nobody cancels it (RN15). The stock hears of it
+	 * and lets go the units (RN08).
+	 * @param trackingCode of the carrier, or null when there is none
+	 */
+	public void ship(Account account, String trackingCode) {
+		moveTo(OrderStatus.SHIPPED, OrderStatus.PICKING);
+		this.trackingCode = trackingCode;
+		this.history.add(OrderChange.by(account, this, null));
+	}
+
+	/** The customer has it, and the order ends. */
+	public void confirmDelivery(Account account) {
+		moveTo(OrderStatus.DELIVERED, OrderStatus.SHIPPED);
+		this.history.add(OrderChange.by(account, this, null));
+	}
+
 	// RN16: only from where the flow allows. The table refuses the rest too.
 	private void moveTo(OrderStatus next, OrderStatus... from) {
 		if (!List.of(from).contains(this.status)) {
@@ -261,6 +286,11 @@ public class Order {
 	/** Why it was cancelled; null while it was not. */
 	public CancellationReason getCancellationReason() {
 		return this.cancellationReason;
+	}
+
+	/** Of the carrier; null while the order is here, or when there is none. */
+	public String getTrackingCode() {
+		return this.trackingCode;
 	}
 
 	/** What went back to the customer; null when nothing did. */

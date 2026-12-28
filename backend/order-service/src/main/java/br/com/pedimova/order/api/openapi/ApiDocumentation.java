@@ -81,8 +81,10 @@ class ApiDocumentation {
 					schema.setRequired(new ArrayList<>(((Schema<?>) schema).getProperties().keySet()));
 				}
 			});
-			allowNull(openApi.getComponents().getSchemas().get("OrderModel"), "cancellationReason", "refund");
+			allowNull(openApi.getComponents().getSchemas().get("OrderModel"), "cancellationReason", "trackingCode",
+					"refund");
 			allowNull(openApi.getComponents().getSchemas().get("OrderInput"), "cardToken");
+			allowNull(openApi.getComponents().getSchemas().get("ShipmentInput"), "trackingCode");
 			allowNull(openApi.getComponents().getSchemas().get("OrderChangeModel"), "accountName", "accountProfile",
 					"area", "note");
 		};
@@ -103,11 +105,14 @@ class ApiDocumentation {
 		if (path.endsWith("/{number}")) {
 			describeOneOrder(operation);
 		}
-		if (path.endsWith("/cancellation")) {
-			describeCancellation(operation);
+		if (path.startsWith("/orders/{number}/")) {
+			describeChange(operation);
 		}
 		else if (method == HttpMethod.POST) {
 			describeCreation(operation);
+		}
+		if (path.endsWith("/cancellation")) {
+			describeCancellation(operation);
 		}
 	}
 
@@ -148,23 +153,31 @@ class ApiDocumentation {
 						+ "checked"));
 	}
 
-	private static void describeCancellation(Operation operation) {
+	// What every change of an order has: the version it is made over, and the answers
+	// about it.
+	private static void describeChange(Operation operation) {
 		operation.getParameters()
 			.stream()
 			.filter((parameter) -> HttpHeaders.IF_MATCH.equals(parameter.getName()))
 			.forEach((parameter) -> parameter
-				.setDescription("The ETag of the read the cancellation starts from, exactly as it came"));
+				.setDescription("The ETag of the read the change starts from, exactly as it came"));
 		ApiResponses responses = operation.getResponses();
 		withVersion(responses.get("200"));
+		responses.addApiResponse("404", problem("There is no order with this number"));
+		responses.addApiResponse("409", problem("The order is not in the status this step starts from (type is "
+				+ "urn:pedimova:problem:transition-not-allowed)"));
+		responses.addApiResponse("412", problem("The order changed since the version in If-Match; read it again"));
+		responses.addApiResponse("428", problem("If-Match is missing"));
+	}
+
+	private static void describeCancellation(Operation operation) {
+		ApiResponses responses = operation.getResponses();
 		responses.addApiResponse("403",
 				problem("The profiles of the token do not allow this route (STOCK_CLERK), or not over this order: "
 						+ "ADMIN and ATTENDANT cancel one that is not paid, and ADMIN and FINANCE one that is (type is "
 						+ "urn:pedimova:problem:cancellation-not-allowed)"));
-		responses.addApiResponse("404", problem("There is no order with this number"));
 		responses.addApiResponse("409", problem("The order already left, or is already cancelled (type is "
 				+ "urn:pedimova:problem:transition-not-allowed)"));
-		responses.addApiResponse("412", problem("The order changed since the version in If-Match; read it again"));
-		responses.addApiResponse("428", problem("If-Match is missing"));
 	}
 
 	private static void withVersion(ApiResponse response) {

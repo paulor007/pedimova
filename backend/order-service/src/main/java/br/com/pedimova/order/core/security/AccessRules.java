@@ -20,7 +20,9 @@ import org.springframework.web.util.pattern.PathPatternParser;
  * <li>the four profiles read the orders;</li>
  * <li>only ADMIN and ATTENDANT create them;</li>
  * <li>they cancel one that is not paid, and ADMIN and FINANCE one that is: which of the
- * two depends on the order, and Order decides it.</li>
+ * two depends on the order, and Order decides it;</li>
+ * <li>only ADMIN and STOCK_CLERK put a paid one together, send it and say that it
+ * arrived.</li>
  * </ul>
  */
 public final class AccessRules {
@@ -32,7 +34,9 @@ public final class AccessRules {
 			Rule.reads(List.of("/orders", "/orders/*"), EnumSet.allOf(AccessProfile.class)),
 			Rule.creations(List.of("/orders"), EnumSet.of(AccessProfile.ADMIN, AccessProfile.ATTENDANT)),
 			Rule.creations(List.of("/orders/*/cancellation"),
-					EnumSet.of(AccessProfile.ADMIN, AccessProfile.ATTENDANT, AccessProfile.FINANCE)));
+					EnumSet.of(AccessProfile.ADMIN, AccessProfile.ATTENDANT, AccessProfile.FINANCE)),
+			Rule.creations(List.of("/orders/*/picking", "/orders/*/shipment", "/orders/*/delivery"),
+					EnumSet.of(AccessProfile.ADMIN, AccessProfile.STOCK_CLERK)));
 
 	private static final PathPatternParser PARSER = new PathPatternParser();
 
