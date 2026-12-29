@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import type { CustomerId, ProductId } from "../domain/ids";
 import { fakeApi, problem, type FakeAnswer } from "./fakeApi";
 import { httpOrderService } from "./httpOrderService";
-import type { OrderModel, OrderSummaryModel } from "./orderApi";
+import type {
+  OrderIndicatorsModel,
+  OrderModel,
+  OrderSummaryModel,
+} from "./orderApi";
 import type { OrderDraft } from "./orderService";
 
 const CUSTOMER_ID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f0101" as CustomerId;
@@ -132,6 +136,71 @@ describe("the orders over HTTP", () => {
       kind: "UNAVAILABLE",
       message: "Não foi possível carregar os pedidos agora.",
     });
+  });
+});
+
+describe("the numbers of the orders over HTTP", () => {
+  it("are asked for a period or a customer", async () => {
+    const body: OrderIndicatorsModel = {
+      createdOrders: 1,
+      paidOrders: 0,
+      paidCents: 0,
+      averageTicketCents: null,
+      byStatus: [{ status: "PENDING", orders: 1 }],
+    };
+    const { api, orders } = setup({ status: 200, body });
+
+    expect(
+      await orders.indicators({ createdFrom: "2026-12-28T00:00:00-03:00" }),
+    ).toEqual(body);
+    await orders.indicators({ customerId: CUSTOMER_ID });
+
+    expect(api.requests).toMatchObject([
+      {
+        method: "GET",
+        path: "/orders/indicators",
+        query: { createdFrom: "2026-12-28T00:00:00-03:00" },
+      },
+      { path: "/orders/indicators", query: { customerId: CUSTOMER_ID } },
+    ]);
+  });
+
+  it("count the orders of several customers in one call", async () => {
+    const other = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f0102" as CustomerId;
+    const { api, orders } = setup({
+      status: 200,
+      body: [
+        { customerId: CUSTOMER_ID, orders: 2 },
+        { customerId: other, orders: 0 },
+      ],
+    });
+
+    expect(await orders.countByCustomer([CUSTOMER_ID, other])).toEqual(
+      new Map([
+        [CUSTOMER_ID, 2],
+        [other, 0],
+      ]),
+    );
+    expect(api.requests).toMatchObject([
+      {
+        method: "GET",
+        path: "/orders/customers",
+        query: { customerId: [CUSTOMER_ID, other] },
+      },
+    ]);
+  });
+
+  it("say so when they cannot be loaded", async () => {
+    const failure = {
+      kind: "UNAVAILABLE",
+      message: "Não foi possível carregar os números dos pedidos agora.",
+    };
+    const { orders } = setup(problem(503));
+
+    await expect(orders.indicators({})).rejects.toMatchObject(failure);
+    await expect(orders.countByCustomer([CUSTOMER_ID])).rejects.toMatchObject(
+      failure,
+    );
   });
 });
 

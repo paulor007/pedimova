@@ -29,8 +29,6 @@ function matches(customer: Customer, query: CustomerQuery): boolean {
 
 const SORT_VALUES: SortValues<CustomerSummary, CustomerSortColumn> = {
   name: (row) => row.name,
-  // The demonstration always knows the orders of each customer.
-  orderCount: (row) => row.orderCount ?? 0,
 };
 
 function listCustomers(
@@ -47,8 +45,6 @@ function listCustomers(
       email: customer.email,
       phone: customer.phone,
       active: customer.active,
-      orderCount: data.orders.filter((o) => o.customer.id === customer.id)
-        .length,
     }));
   return pageOf(rows, query, SORT_VALUES, {
     sortColumn: "name",

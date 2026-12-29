@@ -21,7 +21,6 @@ const ANA: CustomerSummary = {
   email: "ana@exemplo.com.br",
   phone: "31987654321",
   active: true,
-  orderCount: null,
 };
 
 const ORDERS = [

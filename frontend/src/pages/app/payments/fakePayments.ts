@@ -28,6 +28,7 @@ export function pixOf(
     method: "PIX",
     amountCents: 26970,
     status: "AWAITING_PAYMENT",
+    expiresAt: "2026-12-28T14:45:02Z",
     createdAt,
     updatedAt: createdAt,
     charge: {

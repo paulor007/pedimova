@@ -3,6 +3,9 @@ import type { ProductId } from "../../../domain/ids";
 /** The addresses of T11, which other screens also link to. */
 export const INVENTORY_PATH = "/app/estoque";
 
+/** The balances of the products that need stock. */
+export const BELOW_MINIMUM_PATH = `${INVENTORY_PATH}?abaixo=sim`;
+
 const TAB = "aba";
 const MOVEMENTS = "movimentacoes";
 

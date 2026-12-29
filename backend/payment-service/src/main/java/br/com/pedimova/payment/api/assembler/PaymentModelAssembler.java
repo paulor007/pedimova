@@ -21,8 +21,8 @@ public class PaymentModelAssembler {
 
 	public PaymentSummaryModel toSummary(Payment payment) {
 		return new PaymentSummaryModel(payment.getId(), payment.getShortId(), payment.getOrderNumber(),
-				payment.getMethod(), payment.getAmountCents(), payment.getStatus(), payment.getCreatedAt(),
-				payment.getUpdatedAt());
+				payment.getMethod(), payment.getAmountCents(), payment.getStatus(), payment.getExpiresAt(),
+				payment.getCreatedAt(), payment.getUpdatedAt());
 	}
 
 	public PaymentModel toModel(Payment payment) {

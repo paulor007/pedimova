@@ -17,7 +17,7 @@ import org.springframework.web.util.pattern.PathPatternParser;
  * to everyone.
  *
  * <ul>
- * <li>the four profiles read the orders;</li>
+ * <li>the four profiles read the orders and their indicators;</li>
  * <li>only ADMIN and ATTENDANT create them;</li>
  * <li>they cancel one that is not paid, and ADMIN and FINANCE one that is: which of the
  * two depends on the order, and Order decides it;</li>

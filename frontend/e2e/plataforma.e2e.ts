@@ -1,9 +1,9 @@
 /*
  * The platform as one command brings it up (compose.yaml): what answers on
  * this computer and what does not, the way of a call from the screens to the
- * service, a service that stops, and no personal data in any log. The
- * screens themselves are in the other end-to-end tests. The stack runs
- * apart, as the README tells:
+ * service, a service that stops, the metrics of all of them, and no personal
+ * data in any log. The screens themselves are in the other end-to-end tests.
+ * The stack runs apart, as the README tells:
  *
  *   E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:plataforma
  *
@@ -18,7 +18,10 @@ import { describe, it } from "node:test";
 import { chromium } from "playwright";
 
 import { API_URL, APP_URL, apiAs, signIn, tokensOf } from "./auth.ts";
-import { PROJECT, compose, containers, run } from "./stack.ts";
+import { PROJECT, compose, containers, eventually, run } from "./stack.ts";
+
+const METRICS_URL = process.env.E2E_METRICS_URL ?? "http://127.0.0.1:9090";
+const GRAFANA_URL = process.env.E2E_GRAFANA_URL ?? "http://127.0.0.1:3000";
 
 /** Whether something on this computer answers on the port. */
 function answersOn(port: number): Promise<boolean> {
@@ -67,12 +70,30 @@ function customer(document: string, mark: string) {
   };
 }
 
+type Panel = {
+  title: string;
+  targets: { refId: string; expr: string }[];
+};
+
+/** What Prometheus answers to a question about the metrics. */
+async function metrics(query: string) {
+  const answer = await fetch(
+    `${METRICS_URL}/api/v1/query?query=${encodeURIComponent(query)}`,
+  );
+  assert.equal(answer.status, 200, query);
+  const { data } = (await answer.json()) as {
+    data: { result: { metric: Record<string, string> }[] };
+  };
+  return data.result;
+}
+
 describe("A plataforma com um comando", () => {
   it("está pronta por inteiro, e só responde neste computador", async () => {
     const all = await containers();
     assert.deepEqual(all.map((c) => `${c.Service} ${c.Health}`).sort(), [
       "frontend healthy",
       "gateway healthy",
+      "grafana healthy",
       "inventory-db healthy",
       "inventory-service healthy",
       "jaeger healthy",
@@ -88,6 +109,7 @@ describe("A plataforma com um comando", () => {
       "payment-provider healthy",
       "payment-provider-db healthy",
       "payment-service healthy",
+      "prometheus healthy",
       "rabbitmq healthy",
     ]);
 
@@ -99,6 +121,7 @@ describe("A plataforma com um comando", () => {
     assert.deepEqual(published.sort(), [
       "frontend 127.0.0.1:5173",
       "gateway 127.0.0.1:8080",
+      "grafana 127.0.0.1:3000",
       "inventory-db 127.0.0.1:5434",
       "jaeger 127.0.0.1:16686",
       "jaeger 127.0.0.1:4318",
@@ -111,6 +134,7 @@ describe("A plataforma com um comando", () => {
       "payment-db 127.0.0.1:5436",
       "payment-provider 127.0.0.1:8085",
       "payment-provider-db 127.0.0.1:5437",
+      "prometheus 127.0.0.1:9090",
       "rabbitmq 127.0.0.1:5672",
     ]);
     assert.equal(await answersOn(8080), true);
@@ -273,6 +297,101 @@ describe("A plataforma com um comando", () => {
       await run("docker", ["rm", "--force", inTheOldAddress]);
       await compose("up", "-d", "--no-build", "--wait", "gateway");
     }
+  });
+
+  it("leva as métricas de todos ao Grafana, sem ninguém dentro delas", async () => {
+    const document = newCpf();
+    const mark = `medida${Date.now()}`;
+    const api = apiAs("Administrador");
+    const created = await api.post("/customers", {
+      data: customer(document, mark),
+    });
+    const { id } = (await created.json()) as { id: string };
+    await api.get(`/customers?search=${document}`);
+    await api.get(`/customers/${id}`);
+    // A message for the stock, so that there is one to count.
+    const product = await api.post("/products", {
+      data: {
+        sku: `MED-${Date.now()}`,
+        name: "Produto medido",
+        description: "",
+        category: "KITCHEN",
+        priceCents: 1990,
+        minimumStock: 0,
+      },
+    });
+    assert.equal(product.status(), 201);
+    await api.dispose();
+
+    // Each program sends its own, every 15 seconds.
+    const all = [
+      "gateway",
+      "inventory-service",
+      "masterdata-service",
+      "notification-service",
+      "order-service",
+      "payment-provider",
+      "payment-service",
+    ];
+    const jobs = async (metric: string) =>
+      (await metrics(`count by (job) (${metric})`))
+        .map(({ metric: labels }) => labels.job)
+        .sort();
+    await eventually("the metrics of every program", async () =>
+      (await jobs("jvm_threads_live")).join() === all.join() ? all : undefined,
+    );
+    await eventually("the reading of the customer in the metrics", async () => {
+      const read = await metrics(
+        'http_server_requests_seconds_count{job="masterdata-service",uri="/customers/{id}",method="GET",status="200"}',
+      );
+      return read.length > 0 ? read : undefined;
+    });
+    const series = await (
+      await fetch(`${METRICS_URL}/api/v1/series?match[]={__name__=~".%2B"}`)
+    ).text();
+    assert.match(series, /customers\/\{id\}/);
+    for (const personal of [document, mark, id]) {
+      assert.ok(!series.includes(personal), "the metrics tell the person");
+    }
+
+    // The page of Grafana, for who only looks: each of its charts answers.
+    const dashboard = await fetch(`${GRAFANA_URL}/api/dashboards/uid/pedimova`);
+    assert.equal(dashboard.status, 200);
+    const { panels } = (
+      (await dashboard.json()) as { dashboard: { panels: Panel[] } }
+    ).dashboard;
+    assert.ok(panels.length > 10);
+    for (const { title, targets } of panels) {
+      const query = {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: "now-15m",
+          to: "now",
+          queries: targets.map((target) => ({
+            ...target,
+            datasource: { uid: "prometheus" },
+            intervalMs: 15000,
+            maxDataPoints: 100,
+          })),
+        }),
+      };
+      // What is counted by the second needs two readings to show something.
+      await eventually(`something in "${title}"`, async () => {
+        const answer = await fetch(`${GRAFANA_URL}/api/ds/query`, query);
+        assert.equal(answer.status, 200, title);
+        const { results } = (await answer.json()) as {
+          results: Record<string, { frames: { data: { values: [] } }[] }>;
+        };
+        return Object.values(results).every(({ frames }) =>
+          frames.some(({ data }) => data.values.length > 0),
+        )
+          ? results
+          : undefined;
+      });
+    }
+    const administration = await fetch(`${GRAFANA_URL}/api/admin/settings`);
+    assert.equal(administration.status, 403);
   });
 
   // The refusal of a repeated document is an error of the database, with the

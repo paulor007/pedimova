@@ -15,6 +15,7 @@
 #   payment-service <-> payment-provider: the charges, and what came of them
 #   order-service -> rabbitmq -> notification-service -> mailpit: the e-mails to the customers
 #   browser -> keycloak (8180)
+#   every service -> jaeger (16686) and prometheus (9090) <- grafana (3000)
 name: pedimova
 
 # How a service in Java says it is ready: by its own readiness, which is not the
@@ -57,9 +58,11 @@ services:
     environment:
       # Every address of the container; the port below limits who reaches it.
       SERVER_ADDRESS: 0.0.0.0
-      # Not among the dependencies below, here and in the services: without
-      # Jaeger only the traces are lost.
+      # Neither one is among the dependencies below, here and in the services:
+      # without Jaeger only the traces are lost, and without Prometheus only the
+      # metrics.
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
       PEDIMOVA_SERVICES_MASTERDATA: http://masterdata-service:8081
       PEDIMOVA_SERVICES_INVENTORY: http://inventory-service:8082
       PEDIMOVA_SERVICES_ORDERS: http://order-service:8083
@@ -102,6 +105,7 @@ services:
     environment:
       SERVER_ADDRESS: 0.0.0.0
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
       SPRING_DATASOURCE_URL: jdbc:postgresql://masterdata-db:5432/masterdata
       # Not among the dependencies below: without RabbitMQ the service works,
       # and the events wait in its database.
@@ -175,6 +179,7 @@ services:
     environment:
       SERVER_ADDRESS: 0.0.0.0
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
       SPRING_DATASOURCE_URL: jdbc:postgresql://inventory-db:5432/inventory
       # Straight to the service: the gateway does not open the route that
       # registers the use of a product. The token of this call comes from
@@ -236,6 +241,7 @@ services:
     environment:
       SERVER_ADDRESS: 0.0.0.0
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
       SPRING_DATASOURCE_URL: jdbc:postgresql://order-db:5432/orders
       # Straight to the service, as from the stock: the gateway does not open
       # the route that confirms the customer and the products of an order.
@@ -302,6 +308,7 @@ services:
     environment:
       SERVER_ADDRESS: 0.0.0.0
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
       SPRING_DATASOURCE_URL: jdbc:postgresql://payment-db:5432/payments
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
       # Neither one is among the dependencies below. Without RabbitMQ the news of
@@ -362,6 +369,7 @@ services:
     environment:
       SERVER_ADDRESS: 0.0.0.0
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
       SPRING_DATASOURCE_URL: jdbc:postgresql://payment-provider-db:5432/provider
       # Where it says that a PIX was paid.
       PEDIMOVA_PROVIDER_WEBHOOK_ADDRESS: http://payment-service:8084/webhooks/provider
@@ -417,6 +425,7 @@ services:
     environment:
       SERVER_ADDRESS: 0.0.0.0
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
       SPRING_DATASOURCE_URL: jdbc:postgresql://notification-db:5432/notifications
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pedimova/protocol/openid-connect/certs
       # Neither one is among the dependencies below. Without RabbitMQ the news of
@@ -524,6 +533,62 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # The metrics of the services, which send them here, and of RabbitMQ, where
+  # Prometheus fetches them (ADR 0031). They live in the memory of the container
+  # for a day, and a new one starts empty. As in Jaeger, no page of it asks who is
+  # there: it is open to this computer only, and has no data of customers.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=1d
+      - --web.enable-otlp-receiver
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    tmpfs:
+      - /prometheus:mode=1777
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # The metrics as charts, at http://localhost:3000. The dashboard comes from the
+  # files in grafana/. Whoever opens the page may only look: there is no account,
+  # and what would ask the Internet for something is off.
+  grafana:
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_USERS_DEFAULT_LANGUAGE: pt-BR
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/pedimova.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_ANALYTICS_FEEDBACK_LINKS_ENABLED: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_UNIFIED_ALERTING_ENABLED: "false"
+      GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   # The identity provider (ADR 0014): the login page, the passwords and the
   # profiles of the accounts. The realm pedimova comes from the file in

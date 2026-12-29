@@ -13,8 +13,10 @@ import type {
   CustomerService,
   CustomerSummary,
 } from "../../../services/customerService";
+import type { OrderService } from "../../../services/orderService";
 import { ServiceError } from "../../../services/serviceCall";
 import { renderScreen } from "../records/screenHarness";
+import { orderOf, ordersApi } from "../orders/fakeOrders";
 import { CustomersPage } from "./CustomersPage";
 
 /** Fictitious customers; the documents only have valid check digits. */
@@ -33,7 +35,6 @@ function customer(
     email: `contato${n}@exemplo.com.br`,
     phone: "31987654321",
     active,
-    orderCount: null,
   };
 }
 
@@ -43,6 +44,14 @@ const CUSTOMERS: CustomerSummary[] = [
   customer(3, "Bruno Lima", "PERSON", "11144477735", false),
   customer(4, "Comércio Alfa Ltda", "COMPANY", "12ABC34501DE35"),
 ];
+
+/** Two orders of the first customer, and none of the others. */
+const ordersOfAna = () =>
+  ordersApi(
+    [1041, 1042].map((number) =>
+      orderOf(number, { customer: { id: CUSTOMERS[0].id, name: "Ana Souza" } }),
+    ),
+  );
 
 /**
  * A substitute of the contract, as the API answers it: the search looks in
@@ -83,12 +92,16 @@ function customersOver(rows: readonly CustomerSummary[]) {
 
 async function showCustomers(
   customers: CustomerService,
-  { path = "/app/clientes", profile = "ATTENDANT" as UserProfile } = {},
+  {
+    path = "/app/clientes",
+    profile = "ATTENDANT" as UserProfile,
+    orders = ordersOfAna().service as OrderService,
+  } = {},
 ) {
   return renderScreen({
     path,
     profile,
-    services: { customers },
+    services: { customers, orders },
     routes: [
       { path: "clientes", Component: CustomersPage },
       { path: "clientes/novo", element: <h1>Novo cliente</h1> },
@@ -105,7 +118,7 @@ beforeEach(async () => {
 });
 
 describe("the customer list (T07)", () => {
-  it("shows name, kind, document, e-mail, phone and situation, by name", async () => {
+  it("shows name, document, kind, e-mail, phone and situation, by name", async () => {
     await showCustomers(customersOver(CUSTOMERS).service);
 
     await expect.element(table()).toBeVisible();
@@ -114,31 +127,48 @@ describe("the customer list (T07)", () => {
         .getByRole("columnheader")
         .elements()
         .map((th) => th.textContent),
-    ).toEqual(["Nome", "Tipo", "Documento", "E-mail", "Telefone", "Situação"]);
+    ).toEqual(["Nome", "Documento", "Contato", "Situação", "Pedidos"]);
     const rows = table().getByRole("row");
     await expect
       .element(rows.nth(1))
       .toHaveTextContent(
-        "Ana SouzaPessoa física529.982.247-25contato1@exemplo.com.br(31) 98765-4321Ativo",
+        "Ana Souza529.982.247-25Pessoa físicacontato1@exemplo.com.br(31) 98765-4321Ativo2",
       );
     await expect
       .element(rows.nth(3))
       .toMatchTextContent(
-        /Comércio Alfa LtdaPessoa jurídica12\.ABC\.345\/01DE-35/,
+        /Comércio Alfa Ltda12\.ABC\.345\/01DE-35Pessoa jurídica/,
       );
   });
 
-  // The orders of a customer come with the order service (E4).
-  it("shows the orders column only when the service counts them", async () => {
-    const counted = CUSTOMERS.map((row, index) => ({
-      ...row,
-      orderCount: index * 2,
-    }));
-    await showCustomers(customersOver(counted).service);
+  // They are of the orders, which are asked once for the whole page.
+  it("shows how many orders each customer has", async () => {
+    const { service } = ordersOfAna();
+    await showCustomers(customersOver(CUSTOMERS).service, { orders: service });
+
+    const rows = table().getByRole("row");
+    await expect.element(rows.nth(1)).toMatchTextContent(/^Ana Souza.*Ativo2$/);
+    await expect.element(rows.nth(2)).toMatchTextContent(/^Bruno.*Inativo0$/);
+    expect(service.countByCustomer.mock.calls.map(([ids]) => ids)).toEqual([
+      expect.arrayContaining(CUSTOMERS.map((row) => row.id)),
+    ]);
+
+    await page.viewport(360, 740);
+    await expect
+      .element(page.getByRole("list", { name: "Clientes" }))
+      .toMatchTextContent(/Pedidos: 2/);
+  });
+
+  it("works without the orders, saying they are not available now", async () => {
+    const { service } = ordersApi();
+    service.countByCustomer.mockRejectedValue(
+      new ServiceError("UNAVAILABLE", "Não foi possível."),
+    );
+    await showCustomers(customersOver(CUSTOMERS).service, { orders: service });
 
     await expect
-      .element(table().getByRole("columnheader", { name: "Pedidos" }))
-      .toBeVisible();
+      .element(table().getByRole("row").nth(1))
+      .toMatchTextContent(/^Ana Souza.*Ativoindisponível agora$/);
   });
 
   it.each([

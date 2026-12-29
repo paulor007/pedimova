@@ -3,11 +3,13 @@ import { vi } from "vitest";
 import type { UserActor } from "../../../domain/common";
 import type { CustomerId, OrderId, ProductId } from "../../../domain/ids";
 import type { CancellationReason } from "../../../domain/order";
+import { orderIndicators } from "../../../domain/orderIndicators";
 import type { OrderStatus } from "../../../domain/orderStatus";
 import { paginate } from "../../../lib/pagination";
 import type {
   OrderDetail,
   OrderRecord,
+  OrderQuery,
   OrderService,
   OrderToChange,
 } from "../../../services/orderService";
@@ -156,21 +158,25 @@ export function ordersApi(initial: readonly OrderRecord[] = []) {
     return move(number, ...changes);
   }
 
+  /** The orders that pass the filters of the list. */
+  function counted(query: OrderQuery): OrderRecord[] {
+    return [...saved.values()]
+      .map(({ order }) => order)
+      .filter(
+        (order) =>
+          (!query.search || String(order.number).includes(query.search)) &&
+          (!query.statuses || query.statuses.includes(order.status)) &&
+          (!query.customerId || order.customer.id === query.customerId) &&
+          (!query.createdFrom ||
+            Date.parse(order.createdAt) >= Date.parse(query.createdFrom)) &&
+          (!query.createdBefore ||
+            Date.parse(order.createdAt) < Date.parse(query.createdBefore)),
+      );
+  }
+
   const service = {
     list: vi.fn<OrderService["list"]>(async (query) => {
-      const rows = [...saved.values()]
-        .map(({ order }) => order)
-        .filter(
-          (order) =>
-            (!query.search || String(order.number).includes(query.search)) &&
-            (!query.statuses || query.statuses.includes(order.status)) &&
-            (!query.customerId || order.customer.id === query.customerId) &&
-            (!query.createdFrom ||
-              Date.parse(order.createdAt) >= Date.parse(query.createdFrom)) &&
-            (!query.createdBefore ||
-              Date.parse(order.createdAt) < Date.parse(query.createdBefore)),
-        )
-        .toSorted((a, b) => b.number - a.number);
+      const rows = counted(query).toSorted((a, b) => b.number - a.number);
       return paginate(rows, query.page ?? 1, 20);
     }),
     get: vi.fn<OrderService["get"]>(async (number, { known } = {}) => {
@@ -205,6 +211,18 @@ export function ordersApi(initial: readonly OrderRecord[] = []) {
         note: reason,
         reason: "USER_REQUEST",
       }),
+    ),
+    indicators: vi.fn<OrderService["indicators"]>(async (which) =>
+      orderIndicators(counted(which)),
+    ),
+    countByCustomer: vi.fn<OrderService["countByCustomer"]>(
+      async (customers) =>
+        new Map(
+          customers.map((customerId) => [
+            customerId,
+            counted({ customerId }).length,
+          ]),
+        ),
     ),
   } satisfies OrderService;
 

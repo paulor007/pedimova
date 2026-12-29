@@ -120,7 +120,7 @@ class ApiSecurityTests {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "/orders", "/orders/1001" })
+	@ValueSource(strings = { "/orders", "/orders/1001", "/orders/indicators", "/orders/customers?customerId=" })
 	void refusesARequestWithoutAToken(String path) {
 		MvcTestResult result = this.mvc.get().uri(path).exchange();
 

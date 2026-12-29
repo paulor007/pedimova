@@ -51,6 +51,7 @@ describe("the payment list (RF23)", () => {
         method: "CARD",
         amountCents: 65800,
         status: "REFUNDED",
+        expiresAt: null,
         createdAt: "2026-10-17T15:05:00-03:00",
         updatedAt: "2026-10-18T09:30:00-03:00",
       },
@@ -90,6 +91,25 @@ describe("the payment list (RF23)", () => {
     expect(orders(page.items)).toEqual([
       1036, 1044, 1041, 1043, 1039, 1038, 1037, 1040, 1042,
     ]);
+  });
+});
+
+describe("the PIX that wait to be paid", () => {
+  it("come by their deadline, what never expires last", async () => {
+    const waiting = await setup().list({
+      statuses: ["AWAITING_PAYMENT"],
+      sortColumn: "expiresAt",
+      direction: "asc",
+    });
+    expect(waiting.items.map((r) => [r.orderNumber, r.expiresAt])).toEqual([
+      [1043, "2026-10-19T14:33:00-03:00"],
+    ]);
+
+    const all = await setup().list({
+      sortColumn: "expiresAt",
+      direction: "asc",
+    });
+    expect(all.items.at(-1)?.method).toBe("CARD");
   });
 });
 

@@ -109,21 +109,9 @@ describe("the customer list over HTTP", () => {
         email: "maria@example.com",
         phone: "31998765432",
         active: true,
-        orderCount: null,
       },
     ]);
     expect(page.total).toBe(1);
-  });
-
-  // The orders come with the order service (E4): asking the API to sort
-  // by them is a mistake of the code, not a request to send.
-  it("refuses to sort by orders, which the API does not know", async () => {
-    const { api, customers } = setup({ status: 200, body: {} });
-
-    await expect(customers.list({ sortColumn: "orderCount" })).rejects.toThrow(
-      "sorts by name only",
-    );
-    expect(api.requests).toEqual([]);
   });
 
   it("says it could not load the customers when the API fails", async () => {

@@ -46,6 +46,9 @@ const SORT_COLUMN: Record<
 const LIST: CallMessages = {
   unavailable: "Não foi possível carregar os pedidos agora.",
 };
+const INDICATORS: CallMessages = {
+  unavailable: "Não foi possível carregar os números dos pedidos agora.",
+};
 const DETAIL: CallMessages = {
   unavailable: "Não foi possível carregar o pedido agora.",
 };
@@ -235,6 +238,49 @@ export function httpOrderService(client: HttpClient): OrderService {
         ...body,
         items: body.items.map(summaryOf),
       } satisfies Page<OrderSummary>;
+    },
+    indicators: async (which, { signal } = {}) => {
+      const { body } = await call<
+        OrderPaths["/orders/indicators"]["get"]["responses"][200]
+      >(
+        client,
+        {
+          method: "GET",
+          path: "/orders/indicators",
+          query: {
+            customerId: which.customerId,
+            createdFrom: which.createdFrom,
+            createdBefore: which.createdBefore,
+          } satisfies OrderPaths["/orders/indicators"]["get"]["query"],
+          signal,
+        },
+        200,
+        INDICATORS,
+      );
+      return body;
+    },
+    countByCustomer: async (customers, { signal } = {}) => {
+      const { body } = await call<
+        OrderPaths["/orders/customers"]["get"]["responses"][200]
+      >(
+        client,
+        {
+          method: "GET",
+          path: "/orders/customers",
+          query: {
+            customerId: [...customers],
+          } satisfies OrderPaths["/orders/customers"]["get"]["query"],
+          signal,
+        },
+        200,
+        INDICATORS,
+      );
+      return new Map(
+        body.map(({ customerId, orders }) => [
+          customerId as CustomerId,
+          orders,
+        ]),
+      );
     },
     get: async (number, { signal, known } = {}) => {
       try {

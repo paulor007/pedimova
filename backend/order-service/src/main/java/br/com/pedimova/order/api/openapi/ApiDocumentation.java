@@ -83,6 +83,7 @@ class ApiDocumentation {
 			});
 			allowNull(openApi.getComponents().getSchemas().get("OrderModel"), "cancellationReason", "trackingCode",
 					"refund");
+			allowNull(openApi.getComponents().getSchemas().get("OrderIndicatorsModel"), "averageTicketCents");
 			allowNull(openApi.getComponents().getSchemas().get("OrderInput"), "cardToken");
 			allowNull(openApi.getComponents().getSchemas().get("ShipmentInput"), "trackingCode");
 			allowNull(openApi.getComponents().getSchemas().get("OrderChangeModel"), "accountName", "accountProfile",

@@ -5,6 +5,7 @@ import type {
   OrderItem,
   OrderTimelineEntry,
 } from "../domain/order";
+import type { OrderIndicators } from "../domain/orderIndicators";
 import type { OrderStatus } from "../domain/orderStatus";
 import type { PaymentMethod } from "../domain/payment";
 import type { Page } from "../lib/pagination";
@@ -79,6 +80,10 @@ export type OrderDraft = Readonly<{
     | Readonly<{ paymentMethod: "CARD"; cardToken: string }>
   );
 
+/** The orders to count: those of a period, of a customer, or all of them. */
+export type OrdersToCount = CreatedPeriod &
+  Readonly<{ customerId?: CustomerId }>;
+
 /** The limits of an order and of its cancellation, as the API checks them. */
 export const ORDER_RULES = orderInputRules.OrderInput;
 export const ORDER_ITEM_RULES = orderInputRules.OrderItemInput;
@@ -109,6 +114,16 @@ export type OrderService = Readonly<{
     query: OrderQuery,
     options?: CallOptions,
   ) => Promise<Page<OrderSummary>>;
+  /** The numbers of a group of orders: the same the list would show */
+  indicators: (
+    which: OrdersToCount,
+    options?: CallOptions,
+  ) => Promise<OrderIndicators>;
+  /** How many orders each customer has; as many as fit in a page of them */
+  countByCustomer: (
+    customers: readonly CustomerId[],
+    options?: CallOptions,
+  ) => Promise<ReadonlyMap<CustomerId, number>>;
   /** The order with that number, or null when there is none */
   get: (
     number: number,

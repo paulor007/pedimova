@@ -23,9 +23,9 @@ export function OperationOverviewSection() {
           <p className="mt-4 text-lg text-fg-muted">
             O painel da Pedimova reúne, em uma única visão, os principais
             indicadores da operação: pedidos criados, pagamentos pendentes,
-            faturamento e ticket médio (valor médio dos pedidos pagos). O
-            histórico de cada pedido e os alertas ajudam a identificar o que
-            exige atenção. Os dados da demonstração abaixo são ilustrativos.
+            faturamento e ticket médio (valor médio dos pedidos pagos). Os
+            alertas mostram o que exige atenção, e cada pedido guarda o próprio
+            histórico. Os dados do exemplo abaixo são ilustrativos.
           </p>
         </ScrollReveal>
 

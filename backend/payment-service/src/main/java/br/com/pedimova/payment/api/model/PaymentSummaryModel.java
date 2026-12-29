@@ -9,7 +9,10 @@ import br.com.pedimova.payment.domain.model.PaymentStatus;
 /**
  * A line of the list of payments (T12): the PaymentSummary type of the frontend, field by
  * field.
+ *
+ * @param expiresAt until when a PIX can be paid; null for a card, and while there is no
+ * charge
  */
 public record PaymentSummaryModel(UUID id, String shortId, long orderNumber, PaymentMethod method, long amountCents,
-		PaymentStatus status, Instant createdAt, Instant updatedAt) {
+		PaymentStatus status, Instant expiresAt, Instant createdAt, Instant updatedAt) {
 }

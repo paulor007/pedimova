@@ -11,7 +11,11 @@ import type { PaymentStatus } from "../domain/paymentStatus";
 import type { Page } from "../lib/pagination";
 import type { CallOptions, CreatedPeriod, ListQuery } from "./serviceCall";
 
-export const PAYMENT_SORT_COLUMNS = ["createdAt", "amount"] as const;
+export const PAYMENT_SORT_COLUMNS = [
+  "createdAt",
+  "amount",
+  "expiresAt",
+] as const;
 
 export type PaymentSortColumn = (typeof PAYMENT_SORT_COLUMNS)[number];
 
@@ -37,6 +41,8 @@ export type PaymentSummary = Readonly<{
   method: PaymentMethod;
   amountCents: number;
   status: PaymentStatus;
+  /** Until when a PIX can be paid; null for a card, or without a charge */
+  expiresAt: IsoDateTime | null;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
 }>;

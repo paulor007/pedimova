@@ -17,8 +17,8 @@ export type AppModule = {
 };
 
 /**
- * Planned content of each module, from the functional specification
- * (requirements in the comments). Screens that are not built yet show it.
+ * What each module is for, from the functional specification (requirements in
+ * the comments): the cards of the panel and the access page show it.
  */
 export const APP_MODULES: Record<AppModuleId, AppModule> = {
   // RF26

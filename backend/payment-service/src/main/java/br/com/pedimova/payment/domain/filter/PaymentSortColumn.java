@@ -8,7 +8,13 @@ import org.springframework.data.domain.Sort;
  */
 public enum PaymentSortColumn {
 
-	CREATED_AT("createdAt"), AMOUNT("amountCents");
+	CREATED_AT("createdAt"), AMOUNT("amountCents"),
+
+	/**
+	 * Until when a PIX can be paid, for the panel (T03). It is asked together with the
+	 * status AWAITING_PAYMENT: the payments in any other one may not have it.
+	 */
+	EXPIRES_AT("expiresAt");
 
 	private final String property;
 

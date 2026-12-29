@@ -2,6 +2,7 @@
 
 - Situação: Aceita
 - Data: 2026-12-28
+- Complementado pelo registro [0031](0031-metricas-com-prometheus-e-grafana.md), que trata das métricas.
 
 ## Contexto
 
@@ -22,7 +23,7 @@ Um pedido passa pelo gateway, pelos serviços de pedidos, de cadastros e de esto
 
 - Cada transação de escrita faz uma consulta curta a mais, para deixar o identificador no banco.
 - O gateway aceita o `traceparent` de quem o chama. Numa publicação aberta, isso precisa ser revisto, assim como a parcela de chamadas guardada.
-- As métricas vêm no mesmo iniciador e estão desligadas: ainda não há quem as receba.
+- As métricas vêm no mesmo iniciador. Até a E7, ficaram desligadas, porque não havia quem as recebesse; desde então, vão ao Prometheus (registro [0031](0031-metricas-com-prometheus-e-grafana.md)).
 
 ## Alternativas consideradas
 

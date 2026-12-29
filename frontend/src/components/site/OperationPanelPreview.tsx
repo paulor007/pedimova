@@ -1,11 +1,15 @@
-import { ORDER_STATUS, type OrderStatus } from "../../domain/orderStatus";
+import {
+  ORDER_STATUS,
+  PAID_ORDER_STATUSES,
+  type OrderStatus,
+} from "../../domain/orderStatus";
 import { PAYMENT_STATUS } from "../../domain/paymentStatus";
 import { cn } from "../../lib/cn";
 import { StatusBadge, type StatusTone } from "../ui/StatusBadge";
 
 /**
  * Illustrative data for the public landing page.
- * Derived indicators follow the formulas used by the operation panel.
+ * Derived indicators follow the formulas of the panel (T03).
  */
 
 const ordersByStatus: Record<OrderStatus, number> = {
@@ -18,14 +22,6 @@ const ordersByStatus: Record<OrderStatus, number> = {
   CANCELLED: 3,
 };
 
-// Situations reached after payment approval.
-const PAID_STATUSES: OrderStatus[] = [
-  "PAID",
-  "PICKING",
-  "SHIPPED",
-  "DELIVERED",
-];
-
 // Orders #1038, #1039, #1041 and #1042.
 // Order #1040 was refunded and does not count.
 const paidRevenue = 2485.5;
@@ -37,7 +33,7 @@ const createdOrders = statuses.reduce(
   0,
 );
 
-const paidOrders = PAID_STATUSES.reduce(
+const paidOrders = PAID_ORDER_STATUSES.reduce(
   (total, status) => total + ordersByStatus[status],
   0,
 );
@@ -113,8 +109,8 @@ const attention: {
   tone: StatusTone;
 }[] = [
   {
-    text: "Cobrança PIX do pedido #1043",
-    detail: "vence em 3 min",
+    text: "PIX do pedido #1043",
+    detail: "vence em 03:12",
     tone: "warning",
   },
   {
@@ -258,7 +254,7 @@ export function OperationPanelPreview() {
           ))}
         </div>
 
-        <div className="grid gap-px bg-line lg:grid-cols-[1.3fr_1fr]">
+        <div className="grid grid-cols-1 gap-px bg-line lg:grid-cols-[1.3fr_1fr]">
           {/* Orders by status and latest orders. */}
           <div className="space-y-8 bg-surface p-5 md:p-6">
             <div>

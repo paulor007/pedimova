@@ -103,8 +103,12 @@ class ApiDocumentationTests {
 		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
 			.extractingPath("$.components.schemas.PaymentSummaryModel.required")
 			.asArray()
-			.containsExactlyInAnyOrder("id", "shortId", "orderNumber", "method", "amountCents", "status", "createdAt",
-					"updatedAt");
+			.containsExactlyInAnyOrder("id", "shortId", "orderNumber", "method", "amountCents", "status", "expiresAt",
+					"createdAt", "updatedAt");
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.PaymentSummaryModel.properties.expiresAt.type")
+			.asArray()
+			.containsExactlyInAnyOrder("string", "null");
 		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
 			.extractingPath("$.components.schemas.PaymentModel.properties.declineReason.type")
 			.asArray()

@@ -257,6 +257,13 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "id" : {
             "format" : "uuid",
             "type" : "string"
@@ -295,6 +302,7 @@
         "required" : [
           "amountCents",
           "createdAt",
+          "expiresAt",
           "id",
           "method",
           "orderNumber",
@@ -471,7 +479,8 @@
               "default" : "CREATED_AT",
               "enum" : [
                 "CREATED_AT",
-                "AMOUNT"
+                "AMOUNT",
+                "EXPIRES_AT"
               ],
               "type" : "string"
             }

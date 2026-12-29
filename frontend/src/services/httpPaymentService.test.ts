@@ -14,19 +14,22 @@ const SUMMARY: PaymentSummaryModel = {
   method: "PIX",
   amountCents: 26970,
   status: "AWAITING_PAYMENT",
+  expiresAt: "2026-12-28T14:45:02Z",
   createdAt: "2026-12-28T14:30:01Z",
   updatedAt: "2026-12-28T14:30:02Z",
 };
 
+const { expiresAt, ...PAYMENT } = SUMMARY;
+
 const MODEL: PaymentModel = {
-  ...SUMMARY,
+  ...PAYMENT,
   orderId: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f0901",
   declineReason: null,
   nextAttemptAt: null,
   charge: {
     providerChargeId: "ch_1",
     pixCode: "00020126PEDIMOVA",
-    expiresAt: "2026-12-28T14:45:02Z",
+    expiresAt,
     cardLastDigits: null,
   },
   attempts: [
@@ -59,7 +62,7 @@ describe("the payments over HTTP", () => {
       statuses: ["AWAITING_PAYMENT", "EXPIRED"],
       methods: ["PIX"],
       createdFrom: "2026-12-28T00:00:00-03:00",
-      sortColumn: "amount",
+      sortColumn: "expiresAt",
       direction: "asc",
     });
 
@@ -71,7 +74,7 @@ describe("the payments over HTTP", () => {
         status: ["AWAITING_PAYMENT", "EXPIRED"],
         method: "PIX",
         createdFrom: "2026-12-28T00:00:00-03:00",
-        sortColumn: "AMOUNT",
+        sortColumn: "EXPIRES_AT",
         direction: "ASC",
       },
     });
@@ -93,6 +96,7 @@ describe("the payments over HTTP", () => {
 
     expect(await read(found)).toMatchObject({
       shortId: "pay_3c91e0",
+      expiresAt,
       charge: { pixCode: "00020126PEDIMOVA" },
       attempts: [{ outcome: "CREATED", responseTimeMs: 84 }],
     });

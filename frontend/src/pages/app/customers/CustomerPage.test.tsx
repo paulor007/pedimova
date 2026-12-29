@@ -419,6 +419,49 @@ describe("a customer already saved (T08)", () => {
     expect(router.state.location.pathname).toBe("/app/pedidos/1046");
   });
 
+  // RF05: only what was paid, and stayed paid, was bought.
+  it("shows how much the customer bought", async () => {
+    const { service } = ordersApi([
+      orderOf(1041, { status: "DELIVERED", totalCents: 10_000 }),
+      orderOf(1042, { status: "PAID", totalCents: 2_550 }),
+      orderOf(1043, { status: "CANCELLED", totalCents: 90_000 }),
+      orderOf(1044, { status: "AWAITING_PAYMENT", totalCents: 70_000 }),
+    ]);
+    await openCustomer(
+      customersApi().service,
+      `/app/clientes/${ANA_ID}`,
+      "ATTENDANT",
+      service,
+    );
+
+    await expect
+      .element(page.getByText(/^Total comprado:/))
+      .toMatchTextContent(/^Total comprado: R\$\s125,50 em 2 pedidos pagos$/);
+    expect(service.indicators.mock.lastCall?.[0]).toEqual({
+      customerId: ANA_ID,
+    });
+  });
+
+  it("shows the orders without the total, when it cannot be read", async () => {
+    const { service } = ordersApi([orderOf(1044)]);
+    service.indicators.mockRejectedValue(
+      new ServiceError("UNAVAILABLE", "Não foi possível."),
+    );
+    await openCustomer(
+      customersApi().service,
+      `/app/clientes/${ANA_ID}`,
+      "ATTENDANT",
+      service,
+    );
+
+    await expect
+      .element(page.getByText(/^Total comprado:/))
+      .toMatchTextContent(/^Total comprado: indisponível agora$/);
+    await expect
+      .element(page.getByRole("link", { name: "Pedido 1044" }))
+      .toBeVisible();
+  });
+
   it("goes on without the orders, when they cannot be read", async () => {
     const { service } = ordersApi();
     service.list.mockRejectedValueOnce(

@@ -19,7 +19,7 @@ import { AppLayout } from "./layouts/AppLayout";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { AppErrorPage } from "./pages/app/AppErrorPage";
 import { AppNotFoundPage } from "./pages/app/AppNotFoundPage";
-import { DashboardPage } from "./pages/app/DashboardPage";
+import { DashboardPage } from "./pages/app/dashboard/DashboardPage";
 import {
   CustomerPage,
   NewCustomerPage,

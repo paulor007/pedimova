@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DEMO_SEED, REFERENCE_MOMENT } from "../demo/scenario";
 import type { UserActor } from "../domain/common";
-import type { OrderId } from "../domain/ids";
+import type { CustomerId, OrderId } from "../domain/ids";
 import { createOrder } from "../domain/orderRules";
 import { valueOrThrow } from "../domain/rule";
 import { addMinutes } from "../lib/dates";
@@ -207,6 +207,41 @@ describe("the order list (RF13)", () => {
     const page = await setup().list({ page: 3 });
 
     expect(page).toMatchObject({ page: 1, first: 1, last: 9 });
+  });
+});
+
+// Worked out by hand from the briefing (section 11).
+describe("the numbers of the orders (RF26)", () => {
+  it("are those of the orders the list would show", async () => {
+    const service = setup();
+
+    const week = await service.indicators({
+      createdFrom: "2026-10-13T00:00:00-03:00",
+    });
+
+    expect(week).toMatchObject({
+      createdOrders: 9,
+      paidOrders: 4,
+      paidCents: 248550,
+      averageTicketCents: 62138,
+    });
+    for (const { status, orders } of week.byStatus) {
+      const { total } = await service.list({ statuses: [status] });
+      expect([status, orders]).toEqual([status, total]);
+    }
+  });
+
+  it("count the orders of each customer", async () => {
+    const service = setup();
+    const [{ customer }] = (await service.list({})).items;
+    const stranger = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f9999" as CustomerId;
+
+    expect(await service.countByCustomer([stranger, customer.id])).toEqual(
+      new Map([
+        [stranger, 0],
+        [customer.id, 2],
+      ]),
+    );
   });
 });
 

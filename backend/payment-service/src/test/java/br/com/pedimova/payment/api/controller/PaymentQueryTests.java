@@ -85,7 +85,12 @@ class PaymentQueryTests {
 			.containsEntry("method", "PIX")
 			.containsEntry("amountCents", 200)
 			.containsEntry("status", "AWAITING_PAYMENT")
+			.containsEntry("expiresAt", "2026-12-20T15:15:00Z")
 			.containsEntry("createdAt", "2026-12-20T15:00:00Z");
+		assertThat(this.mvc.get().uri("/payments?method=CARD")).bodyJson()
+			.extractingPath("$.items[*].expiresAt")
+			.asArray()
+			.containsExactly(null, null);
 	}
 
 	@Test
@@ -101,6 +106,23 @@ class PaymentQueryTests {
 	@Test
 	void sortsByAmount() {
 		assertThat(orders("/payments?sortColumn=AMOUNT&direction=ASC")).containsExactly(1002, 1004, 1001, 1003);
+	}
+
+	// The panel shows first what is about to expire, which is not what came first: a
+	// charge that the provider was late to make expires later.
+	@Test
+	void sortsWhatWaitsByItsDeadline() {
+		UUID late = this.payments.payment(1005, "PIX", 300, "AWAITING_PAYMENT", DAY.plusSeconds(10_000));
+		this.payments.payment(1006, "PIX", 300, "AWAITING_PROVIDER", DAY);
+		assertThat(orders("/payments?status=AWAITING_PAYMENT&sortColumn=EXPIRES_AT&direction=ASC"))
+			.containsExactly(1005, 1004);
+
+		this.jdbc.sql("UPDATE payment SET expires_at = expires_at + interval '1 hour' WHERE id = ?")
+			.param(late)
+			.update();
+
+		assertThat(orders("/payments?status=AWAITING_PAYMENT&sortColumn=EXPIRES_AT&direction=ASC"))
+			.containsExactly(1004, 1005);
 	}
 
 	@Test
