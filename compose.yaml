@@ -499,13 +499,14 @@ services:
       SPRING_RABBITMQ_HOST: rabbitmq
       # Where it asks how each program is, itself included, and reads the metrics
       # (ADR 0034). None of them is among the dependencies below either: to say who
-      # is out is what these are for.
+      # is out is what these are for. The name of a program has no underscore here,
+      # which would separate it in two.
       PEDIMOVA_MONITORING_PROGRAMS_GATEWAY: http://gateway:8080
       PEDIMOVA_MONITORING_PROGRAMS_MASTERDATA: http://masterdata-service:8081
       PEDIMOVA_MONITORING_PROGRAMS_INVENTORY: http://inventory-service:8082
       PEDIMOVA_MONITORING_PROGRAMS_ORDERS: http://order-service:8083
       PEDIMOVA_MONITORING_PROGRAMS_PAYMENTS: http://payment-service:8084
-      PEDIMOVA_MONITORING_PROGRAMS_PAYMENT_PROVIDER: http://payment-provider:8085
+      PEDIMOVA_MONITORING_PROGRAMS_PAYMENTPROVIDER: http://payment-provider:8085
       PEDIMOVA_MONITORING_PROGRAMS_NOTIFICATIONS: http://notification-service:8086
       PEDIMOVA_MONITORING_PROGRAMS_OPS: http://127.0.0.1:8087
       PEDIMOVA_MONITORING_PROMETHEUS: http://prometheus:9090
