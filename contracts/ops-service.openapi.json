@@ -952,7 +952,7 @@
                 }
               }
             },
-            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it; or the message is of a session of the lab that is open, and X-Lab-Session is not its key (type is urn:pedimova:problem:another-lab-session)"
           },
           "404" : {
             "content" : {
@@ -1033,7 +1033,7 @@
                 }
               }
             },
-            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it; or the message is of a session of the lab that is open, and X-Lab-Session is not its key (type is urn:pedimova:problem:another-lab-session)"
           },
           "404" : {
             "content" : {

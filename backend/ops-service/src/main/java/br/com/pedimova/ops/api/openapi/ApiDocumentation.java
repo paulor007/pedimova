@@ -96,7 +96,10 @@ class ApiDocumentation {
 				+ "issuer, audience or validity. WWW-Authenticate says which"));
 		AccessRules.ruleFor(org.springframework.http.HttpMethod.valueOf(method.name()), path)
 			.ifPresent((rule) -> responses.addApiResponse("403", problem("The profiles of the token do not "
-					+ "allow this route; only " + String.join(", ", rule.profileNames()) + " may call it")));
+					+ "allow this route; only " + String.join(", ", rule.profileNames()) + " may call it"
+					+ (path.startsWith("/ops/dead-letters/{") ? "; or the message is of a session of the lab that is "
+							+ "open, and X-Lab-Session is not its key (type is urn:pedimova:problem:another-lab-session)"
+							: ""))));
 		if (path.startsWith("/ops/lab/")) {
 			responses.addApiResponse("409",
 					problem(path.endsWith("/sessions")
