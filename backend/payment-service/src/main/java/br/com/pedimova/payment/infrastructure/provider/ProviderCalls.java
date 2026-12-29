@@ -37,12 +37,15 @@ class ProviderCalls {
 		this.outboxTrace = outboxTrace;
 	}
 
-	/** Makes every call whose time has come. One that fails waits for its next time. */
-	void makeWaiting() {
-		for (Optional<ProviderCall> next = this.providerCallService.next(); next
-			.isPresent(); next = this.providerCallService.next()) {
+	/**
+	 * Makes every call whose time has come. One that fails waits for its next time.
+	 * @param labSession the session of the lab to call for; null for the shop
+	 */
+	void makeWaiting(String labSession) {
+		for (Optional<ProviderCall> next = this.providerCallService.next(labSession); next
+			.isPresent(); next = this.providerCallService.next(labSession)) {
 			ProviderCall call = next.get();
-			try (Scope trace = this.outboxTrace.of(call.traceParent())) {
+			try (Scope trace = this.outboxTrace.of(call.traceParent(), call.labSession())) {
 				make(call);
 			}
 			catch (RuntimeException ex) {

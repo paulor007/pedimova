@@ -14,9 +14,11 @@ import br.com.pedimova.payment.domain.model.PaymentStatus;
  * @param createdFrom created at this moment or later; null does not filter
  * @param createdBefore created before this moment, so that one period follows another;
  * null does not filter
+ * @param lab only the payments of the lab, or only the others; null means both
+ * @param labSession the payments of one session of the lab; null does not filter
  */
 public record PaymentFilter(Set<PaymentStatus> statuses, Set<PaymentMethod> methods, Instant createdFrom,
-		Instant createdBefore) {
+		Instant createdBefore, Boolean lab, String labSession) {
 
 	public PaymentFilter {
 		statuses = (statuses != null) ? Set.copyOf(statuses) : Set.of();

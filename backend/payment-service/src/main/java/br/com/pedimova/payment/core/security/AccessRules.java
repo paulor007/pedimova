@@ -18,7 +18,7 @@ import org.springframework.web.util.pattern.PathPatternParser;
  *
  * <ul>
  * <li>all but STOCK_CLERK read the payments;</li>
- * <li>only ADMIN pays in the simulated provider, for a demonstration.</li>
+ * <li>only ADMIN plays the customer in the simulated provider, for a demonstration.</li>
  * </ul>
  */
 public final class AccessRules {
@@ -29,7 +29,8 @@ public final class AccessRules {
 	public static final List<Rule> RULES = List.of(
 			Rule.reads(List.of("/payments", "/payments/*", "/payments/orders/*"),
 					EnumSet.of(AccessProfile.ADMIN, AccessProfile.ATTENDANT, AccessProfile.FINANCE)),
-			Rule.creations(List.of("/payments/*/simulated-payment"), EnumSet.of(AccessProfile.ADMIN)));
+			Rule.creations(List.of("/payments/*/simulated-payment", "/payments/*/simulated-refusal",
+					"/payments/*/simulated-confirmation"), EnumSet.of(AccessProfile.ADMIN)));
 
 	private static final PathPatternParser PARSER = new PathPatternParser();
 

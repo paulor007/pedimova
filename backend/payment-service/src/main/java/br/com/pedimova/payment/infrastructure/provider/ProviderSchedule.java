@@ -16,13 +16,21 @@ class ProviderSchedule {
 
 	private final ProviderCalls providerCalls;
 
-	ProviderSchedule(ProviderCalls providerCalls) {
+	private final LabLanes labLanes;
+
+	ProviderSchedule(ProviderCalls providerCalls, LabLanes labLanes) {
 		this.providerCalls = providerCalls;
+		this.labLanes = labLanes;
 	}
 
 	@Scheduled(fixedDelayString = "${pedimova.provider.pause}")
 	void call() {
-		this.providerCalls.makeWaiting();
+		this.providerCalls.makeWaiting(null);
+	}
+
+	@Scheduled(fixedDelayString = "${pedimova.provider.pause}")
+	void callForTheLab() {
+		this.labLanes.start();
 	}
 
 }

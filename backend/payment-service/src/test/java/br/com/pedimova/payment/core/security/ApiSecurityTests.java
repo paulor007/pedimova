@@ -71,6 +71,8 @@ class ApiSecurityTests {
 				route(HttpMethod.GET, "/payments/orders/999999", 404, 404, 403, 404),
 				// Only ADMIN plays the person who pays, in a demonstration.
 				route(HttpMethod.POST, "/payments/" + UNKNOWN + "/simulated-payment", 404, 403, 403, 403),
+				route(HttpMethod.POST, "/payments/" + UNKNOWN + "/simulated-refusal", 404, 403, 403, 403),
+				route(HttpMethod.POST, "/payments/" + UNKNOWN + "/simulated-confirmation", 404, 403, 403, 403),
 				// Nobody makes, rewrites or erases a payment: it comes with its order.
 				route(HttpMethod.POST, "/payments", 403, 403, 403, 403),
 				route(HttpMethod.PUT, "/payments/" + UNKNOWN, 403, 403, 403, 403),

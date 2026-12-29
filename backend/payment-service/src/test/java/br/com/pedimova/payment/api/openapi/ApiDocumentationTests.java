@@ -66,7 +66,8 @@ class ApiDocumentationTests {
 	@Test
 	void describesWhoMayCallEachRoute() {
 		assertThat(forbiddenOf("/payments", "get")).endsWith("only ADMIN, ATTENDANT, FINANCE may call it");
-		assertThat(forbiddenOf("/payments/{id}/simulated-payment", "post")).endsWith("only ADMIN may call it");
+		assertThat(forbiddenOf("/payments/{id}/simulated-payment", "post"))
+			.startsWith("Only ADMIN may call this route");
 	}
 
 	// The whole API asks for a bearer token, and says which.
@@ -104,7 +105,7 @@ class ApiDocumentationTests {
 			.extractingPath("$.components.schemas.PaymentSummaryModel.required")
 			.asArray()
 			.containsExactlyInAnyOrder("id", "shortId", "orderNumber", "method", "amountCents", "status", "expiresAt",
-					"createdAt", "updatedAt");
+					"createdAt", "updatedAt", "labSession");
 		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
 			.extractingPath("$.components.schemas.PaymentSummaryModel.properties.expiresAt.type")
 			.asArray()

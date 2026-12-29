@@ -31,10 +31,10 @@ record OrderEvent(UUID id, String type, Order order) {
 			Objects.requireNonNull(number, "order.number");
 		}
 
-		PaymentRequest toRequest() {
+		PaymentRequest toRequest(String labSession) {
 			return new PaymentRequest(this.id, this.number,
 					Objects.requireNonNull(this.paymentMethod, "order.paymentMethod"),
-					Objects.requireNonNull(this.totalCents, "order.totalCents"), this.cardToken);
+					Objects.requireNonNull(this.totalCents, "order.totalCents"), this.cardToken, labSession);
 		}
 
 		boolean wasPaid() {

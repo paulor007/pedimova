@@ -78,8 +78,8 @@ class ApiDocumentation {
 				}
 			});
 			Map<String, Schema> schemas = openApi.getComponents().getSchemas();
-			allowNull(schemas.get("PaymentSummaryModel"), "expiresAt");
-			allowNull(schemas.get("PaymentModel"), "declineReason", "nextAttemptAt", "charge", "refund");
+			allowNull(schemas.get("PaymentSummaryModel"), "expiresAt", "labSession");
+			allowNull(schemas.get("PaymentModel"), "declineReason", "nextAttemptAt", "charge", "refund", "labSession");
 			allowNull(schemas.get("ChargeModel"), "pixCode", "expiresAt", "cardLastDigits");
 			allowNull(schemas.get("ProviderAttemptModel"), "responseTimeMs");
 		};
@@ -101,6 +101,10 @@ class ApiDocumentation {
 			responses.addApiResponse("404", problem("There is no such payment"));
 		}
 		if (method == HttpMethod.POST) {
+			responses.addApiResponse("403",
+					problem("Only ADMIN may call this route; and, for a payment of the lab, only from the session that "
+							+ "created its order, with the header X-Lab-Session (type is "
+							+ "urn:pedimova:problem:another-lab-session)"));
 			responses.addApiResponse("409", problem("The payment is not waiting to be paid (type is "
 					+ "urn:pedimova:problem:not-waiting-for-payment)"));
 			responses.addApiResponse("503", problem("The payment provider does not answer (type is "

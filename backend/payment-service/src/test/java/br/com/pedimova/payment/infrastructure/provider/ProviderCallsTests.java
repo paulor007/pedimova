@@ -113,7 +113,7 @@ class ProviderCallsTests {
 			assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
 			return pix(State.PENDING);
 		});
-		this.providerCalls.makeWaiting();
+		this.providerCalls.makeWaiting(null);
 
 		Payment payment = payment();
 		assertThat(payment.getStatus()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
@@ -131,7 +131,7 @@ class ProviderCallsTests {
 			return card(State.PAID);
 		});
 
-		this.providerCalls.makeWaiting();
+		this.providerCalls.makeWaiting(null);
 
 		Payment payment = payment();
 		assertThat(payment.getStatus()).isEqualTo(PaymentStatus.APPROVED);
@@ -148,7 +148,7 @@ class ProviderCallsTests {
 		requested(PaymentMethod.CARD);
 		answers((call) -> card(State.DECLINED));
 
-		this.providerCalls.makeWaiting();
+		this.providerCalls.makeWaiting(null);
 		pass(Duration.ofHours(1));
 
 		assertThat(payment().getStatus()).isEqualTo(PaymentStatus.DECLINED);
@@ -413,12 +413,12 @@ class ProviderCallsTests {
 		answers((call) -> {
 			throw silence();
 		});
-		this.providerCalls.makeWaiting();
+		this.providerCalls.makeWaiting(null);
 		this.orderNews.orderCancelled(UUID.randomUUID(), this.order, false);
 		assertThat(payment().getStatus()).isEqualTo(PaymentStatus.CANCELLED);
 
 		answers((call) -> card((call.step() == ProviderStep.REFUND) ? State.REFUNDED : State.PAID));
-		this.providerCalls.makeWaiting();
+		this.providerCalls.makeWaiting(null);
 
 		assertThat(steps()).containsExactly(ProviderStep.CHARGE, ProviderStep.CLOSE, ProviderStep.REFUND);
 		assertThat(payment().getStatus()).isEqualTo(PaymentStatus.REFUNDED);
@@ -432,14 +432,14 @@ class ProviderCallsTests {
 		answers((call) -> {
 			if (call.step() == ProviderStep.CHARGE) {
 				this.orderNews.orderCancelled(UUID.randomUUID(), this.order, false);
-				this.providerCalls.makeWaiting();
+				this.providerCalls.makeWaiting(null);
 				verify(this.provider).make(any());
 				return card(State.PAID);
 			}
 			return card((call.step() == ProviderStep.REFUND) ? State.REFUNDED : State.PAID);
 		});
 
-		this.providerCalls.makeWaiting();
+		this.providerCalls.makeWaiting(null);
 
 		assertThat(steps()).containsExactly(ProviderStep.CHARGE, ProviderStep.CLOSE, ProviderStep.REFUND);
 		assertThat(payment().getStatus()).isEqualTo(PaymentStatus.REFUNDED);
@@ -453,7 +453,7 @@ class ProviderCallsTests {
 
 		this.orderNews.orderCancelled(UUID.randomUUID(), this.order, false);
 		assertThat(payment().getStatus()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
-		this.providerCalls.makeWaiting();
+		this.providerCalls.makeWaiting(null);
 
 		assertThat(payment().getStatus()).isEqualTo(PaymentStatus.CANCELLED);
 		assertThat(events()).isEmpty();
@@ -466,7 +466,7 @@ class ProviderCallsTests {
 		answers((call) -> pix((call.step() == ProviderStep.REFUND) ? State.REFUNDED : State.PAID));
 
 		this.orderNews.orderCancelled(UUID.randomUUID(), this.order, false);
-		this.providerCalls.makeWaiting();
+		this.providerCalls.makeWaiting(null);
 		confirm(TRANSACTION, Result.APPROVED);
 
 		assertThat(payment().getStatus()).isEqualTo(PaymentStatus.REFUNDED);
@@ -542,11 +542,11 @@ class ProviderCallsTests {
 		answers((call) -> {
 			throw new IllegalStateException("The service stops here");
 		});
-		this.providerCalls.makeWaiting();
+		this.providerCalls.makeWaiting(null);
 		assertThat(payment().getAttempts()).isEmpty();
 
 		answers((call) -> pix(State.PENDING));
-		this.providerCalls.makeWaiting();
+		this.providerCalls.makeWaiting(null);
 		assertThat(payment().getStatus()).isEqualTo(PaymentStatus.AWAITING_PROVIDER);
 		pass(Duration.ofSeconds(30));
 
@@ -560,7 +560,7 @@ class ProviderCallsTests {
 			throw new ProviderNotAnsweringException(Outcome.FAILED, "it answered 500");
 		});
 
-		this.providerCalls.makeWaiting();
+		this.providerCalls.makeWaiting(null);
 
 		assertThat(payment().getAttempts()).extracting(ProviderAttempt::outcome, (one) -> one.responseTimeMs() != null)
 			.containsExactly(tuple(Outcome.FAILED, true));
@@ -571,13 +571,14 @@ class ProviderCallsTests {
 	}
 
 	private PaymentRequest request(PaymentMethod method) {
-		return new PaymentRequest(this.order, 1042, method, 32880, (method == PaymentMethod.CARD) ? "card_1" : null);
+		return new PaymentRequest(this.order, 1042, method, 32880, (method == PaymentMethod.CARD) ? "card_1" : null,
+				null);
 	}
 
 	private void waitingToBePaid() {
 		requested(PaymentMethod.PIX);
 		answers((call) -> pix(State.PENDING));
-		this.providerCalls.makeWaiting();
+		this.providerCalls.makeWaiting(null);
 	}
 
 	private void paid(PaymentMethod method) {
@@ -588,7 +589,7 @@ class ProviderCallsTests {
 		else {
 			requested(method);
 			answers((call) -> card(State.PAID));
-			this.providerCalls.makeWaiting();
+			this.providerCalls.makeWaiting(null);
 		}
 	}
 
@@ -602,7 +603,7 @@ class ProviderCallsTests {
 
 	/** Lets the time go by, second by second, as the schedule sees it. */
 	private void pass(Duration time) {
-		this.providerCalls.makeWaiting();
+		this.providerCalls.makeWaiting(null);
 		long left = time.toSeconds();
 		while (left > 0) {
 			// Straight to the next call, when there is one: an hour has many seconds.
@@ -613,7 +614,7 @@ class ProviderCallsTests {
 			long jump = Math.clamp(next, 1, left);
 			this.clock.advance(Duration.ofSeconds(jump));
 			left -= jump;
-			this.providerCalls.makeWaiting();
+			this.providerCalls.makeWaiting(null);
 		}
 	}
 

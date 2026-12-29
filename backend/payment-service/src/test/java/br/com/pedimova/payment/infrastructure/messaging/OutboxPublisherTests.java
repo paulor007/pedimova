@@ -240,6 +240,24 @@ class OutboxPublisherTests {
 					(message) -> assertThat(message.getMessageProperties().getMessageId()).isEqualTo(event.toString()));
 	}
 
+	// The faults of the lab are simulated for who is in this header, and for nobody else.
+	@Test
+	void saysTheSessionOfTheLabOfAPayment() {
+		inTheTrail();
+		UUID event = waiting("payment.approved", 1042);
+		this.jdbc.sql("UPDATE outbox_event SET lab_session = 'lab-7f3kq2m5xw4tb6ha' WHERE id = ?")
+			.param(event)
+			.update();
+		waiting("payment.approved", 1043);
+
+		this.outboxPublisher.publishWaiting();
+
+		for (List<Message> messages : List.of(received(), inTheTrail())) {
+			assertThat(messages).extracting((message) -> message.getMessageProperties().<String>getHeader("baggage"))
+				.containsExactly("pedimova.lab=lab-7f3kq2m5xw4tb6ha", null);
+		}
+	}
+
 	// Two copies of the service: what one is sending, the other leaves alone.
 	@Test
 	void leavesAloneWhatAnotherCopyOfTheServiceIsSending() throws Exception {

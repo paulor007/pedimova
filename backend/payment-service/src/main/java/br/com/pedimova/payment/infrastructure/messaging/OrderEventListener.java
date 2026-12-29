@@ -1,5 +1,6 @@
 package br.com.pedimova.payment.infrastructure.messaging;
 
+import br.com.pedimova.payment.core.tracing.LabSession;
 import br.com.pedimova.payment.domain.service.OrderNewsService;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -31,7 +32,9 @@ class OrderEventListener {
 	void receive(Message message) {
 		OrderEvent event = this.jsonMapper.readValue(message.getBody(), OrderEvent.class);
 		switch (event.type()) {
-			case "payment.requested" -> this.orderNewsService.paymentRequested(event.id(), event.order().toRequest());
+			// The session of the lab comes at the side of the trace (ADR 0035).
+			case "payment.requested" ->
+				this.orderNewsService.paymentRequested(event.id(), event.order().toRequest(LabSession.current()));
 			case "order.cancelled" ->
 				this.orderNewsService.orderCancelled(event.id(), event.order().id(), event.order().wasPaid());
 			default -> throw new IllegalArgumentException("Unknown type of event");

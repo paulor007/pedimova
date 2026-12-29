@@ -19,7 +19,8 @@ public final class PaymentSpecs {
 
 	public static Specification<Payment> usingFilter(PaymentFilter filter) {
 		return Specification.allOf(anyOf("status", filter.statuses()), anyOf("method", filter.methods()),
-				createdFrom(filter.createdFrom()), createdBefore(filter.createdBefore()));
+				createdFrom(filter.createdFrom()), createdBefore(filter.createdBefore()), ofTheLab(filter.lab()),
+				ofLabSession(filter.labSession()));
 	}
 
 	private static Specification<Payment> anyOf(String field, Set<?> values) {
@@ -41,6 +42,20 @@ public final class PaymentSpecs {
 			return Specification.unrestricted();
 		}
 		return (root, query, cb) -> cb.lessThan(root.<Instant>get("createdAt"), moment);
+	}
+
+	private static Specification<Payment> ofTheLab(Boolean lab) {
+		if (lab == null) {
+			return Specification.unrestricted();
+		}
+		return (root, query, cb) -> lab ? root.get("labSession").isNotNull() : root.get("labSession").isNull();
+	}
+
+	private static Specification<Payment> ofLabSession(String code) {
+		if (code == null) {
+			return Specification.unrestricted();
+		}
+		return (root, query, cb) -> cb.equal(root.get("labSession"), code);
 	}
 
 }

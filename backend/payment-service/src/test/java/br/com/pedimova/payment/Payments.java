@@ -23,17 +23,28 @@ public final class Payments {
 		this.transaction = transaction;
 	}
 
+	/** A PIX of a session of the lab, waiting to be paid; answers its id. */
+	public UUID ofTheLab(long orderNumber, String session, Instant createdAt) {
+		return payment(orderNumber, "PIX", 200, "AWAITING_PAYMENT", createdAt, session);
+	}
+
 	/** A payment in the status asked for, with nothing left to do; answers its id. */
 	public UUID payment(long orderNumber, String method, long amountCents, String status, Instant createdAt) {
+		return payment(orderNumber, method, amountCents, status, createdAt, null);
+	}
+
+	private UUID payment(long orderNumber, String method, long amountCents, String status, Instant createdAt,
+			String labSession) {
 		UUID id = UUID.randomUUID();
 		this.transaction.executeWithoutResult((transactionStatus) -> {
 			this.jdbc
 				.sql("""
-						INSERT INTO payment (id, order_id, order_number, method, amount_cents, status, created_at, updated_at)
-						VALUES (?, ?, ?, ?, ?, 'AWAITING_PROVIDER', ?, ?)
+						INSERT INTO payment (id, order_id, order_number, method, amount_cents, status, created_at, updated_at,
+						    lab_session)
+						VALUES (?, ?, ?, ?, ?, 'AWAITING_PROVIDER', ?, ?, ?)
 						""")
 				.params(id, UUID.randomUUID(), orderNumber, method, amountCents, createdAt.atOffset(ZoneOffset.UTC),
-						createdAt.atOffset(ZoneOffset.UTC))
+						createdAt.atOffset(ZoneOffset.UTC), labSession)
 				.update();
 			boolean pix = "PIX".equals(method);
 			if (!"AWAITING_PROVIDER".equals(status)) {

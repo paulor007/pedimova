@@ -22,7 +22,7 @@ public class PaymentModelAssembler {
 	public PaymentSummaryModel toSummary(Payment payment) {
 		return new PaymentSummaryModel(payment.getId(), payment.getShortId(), payment.getOrderNumber(),
 				payment.getMethod(), payment.getAmountCents(), payment.getStatus(), payment.getExpiresAt(),
-				payment.getCreatedAt(), payment.getUpdatedAt());
+				payment.getCreatedAt(), payment.getUpdatedAt(), payment.getLabSession());
 	}
 
 	public PaymentModel toModel(Payment payment) {
@@ -34,7 +34,7 @@ public class PaymentModelAssembler {
 				payment.getConfirmations().stream().map(PaymentModelAssembler::toModel).toList(),
 				(payment.getRefundedAt() != null) ? new RefundModel(payment.getRefundedAt(), payment.getRefundLate())
 						: null,
-				payment.getCreatedAt(), payment.getUpdatedAt());
+				payment.getCreatedAt(), payment.getUpdatedAt(), payment.getLabSession());
 	}
 
 	private static ChargeModel chargeOf(Payment payment) {

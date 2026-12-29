@@ -10,12 +10,15 @@ import br.com.pedimova.payment.SecurityTestConfiguration;
 import br.com.pedimova.payment.domain.exception.NotWaitingForPaymentException;
 import br.com.pedimova.payment.domain.exception.ProviderNotAnsweringException;
 import br.com.pedimova.payment.domain.model.ProviderAttempt;
+import br.com.pedimova.payment.domain.model.SimulatedAct;
 import br.com.pedimova.payment.domain.service.Provider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import org.mockito.InOrder;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,11 +27,14 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /*
@@ -39,6 +45,8 @@ import static org.mockito.Mockito.verify;
 @AutoConfigureMockMvc
 @Import({ PostgresTestConfiguration.class, SecurityTestConfiguration.class })
 class PaymentQueryTests {
+
+	private static final String SESSION = "lab-7f3kq2m5xw4tb6ha";
 
 	private static final Instant DAY = Instant.parse("2026-12-20T12:00:00Z");
 
@@ -181,12 +189,61 @@ class PaymentQueryTests {
 	void paysInTheSimulatedProvider() {
 		assertThat(this.mvc.post().uri("/payments/{id}/simulated-payment", this.waiting)).hasStatus(202);
 
-		verify(this.provider).simulatePayment(this.waiting);
+		verify(this.provider).play(this.waiting, SimulatedAct.PAY, null);
+	}
+
+	// The faults made on purpose stay in the lab.
+	@ParameterizedTest
+	@ValueSource(strings = { "simulated-refusal", "simulated-confirmation" })
+	void doesNothingElseOutOfTheLab(String act) {
+		assertThat(this.mvc.post().uri("/payments/{id}/" + act, this.waiting)).hasStatus(403)
+			.bodyJson()
+			.extractingPath("$.type")
+			.isEqualTo("urn:pedimova:problem:another-lab-session");
+		verify(this.provider, never()).play(any(), any(), any());
+	}
+
+	// The code of a session is on its orders, for everyone to see. It is not enough.
+	@Test
+	void playsTheCustomerOnlyForTheSessionOfTheOrder() {
+		UUID payment = this.payments.ofTheLab(1007, SESSION, DAY);
+
+		for (String baggage : new String[] { null, "pedimova.lab=lab-aaaaaaaaaaaaaaaa", "pedimova.lab=lab-7F3K" }) {
+			for (String act : List.of("simulated-payment", "simulated-refusal", "simulated-confirmation")) {
+				assertThat(play(payment, act, baggage)).hasStatus(403);
+			}
+		}
+		verify(this.provider, never()).play(any(), any(), any());
+
+		assertThat(play(payment, "simulated-payment", "pedimova.lab=" + SESSION)).hasStatus(202);
+		assertThat(play(payment, "simulated-refusal", "pedimova.lab=" + SESSION)).hasStatus(202);
+		assertThat(play(payment, "simulated-confirmation", "pedimova.lab=" + SESSION)).hasStatus(202);
+
+		InOrder inOrder = inOrder(this.provider);
+		for (SimulatedAct act : SimulatedAct.values()) {
+			inOrder.verify(this.provider).play(payment, act, SESSION);
+		}
+	}
+
+	@Test
+	void findsThePaymentsOfTheLabAndTheOthers() {
+		UUID payment = this.payments.ofTheLab(1007, SESSION, DAY.plusSeconds(20_000));
+		this.payments.ofTheLab(1008, "lab-aaaaaaaaaaaaaaaa", DAY.plusSeconds(30_000));
+
+		assertThat(orders("/payments?lab=true")).containsExactly(1008, 1007);
+		assertThat(orders("/payments?lab=false")).containsExactly(1004, 1003, 1002, 1001);
+		assertThat(orders("/payments?labSession=" + SESSION)).containsExactly(1007);
+		assertThat(this.mvc.get().uri("/payments?labSession=" + SESSION)).bodyJson()
+			.extractingPath("$.items[0].labSession")
+			.isEqualTo(SESSION);
+		assertThat(this.mvc.get().uri("/payments/{id}", payment)).bodyJson()
+			.extractingPath("$.labSession")
+			.isEqualTo(SESSION);
 	}
 
 	@Test
 	void saysWhyItCouldNotPay() {
-		willThrow(new NotWaitingForPaymentException(this.refunded)).given(this.provider).simulatePayment(any());
+		willThrow(new NotWaitingForPaymentException(this.refunded)).given(this.provider).play(any(), any(), any());
 		assertThat(this.mvc.post().uri("/payments/{id}/simulated-payment", this.refunded)).hasStatus(409)
 			.bodyJson()
 			.extractingPath("$.type")
@@ -194,11 +251,19 @@ class PaymentQueryTests {
 
 		willThrow(new ProviderNotAnsweringException(ProviderAttempt.Outcome.NOT_SENT, "the circuit is open"))
 			.given(this.provider)
-			.simulatePayment(any());
+			.play(any(), any(), any());
 		assertThat(this.mvc.post().uri("/payments/{id}/simulated-payment", this.waiting)).hasStatus(503)
 			.bodyJson()
 			.extractingPath("$.type")
 			.isEqualTo("urn:pedimova:problem:provider-unavailable");
+	}
+
+	private MvcTestResult play(UUID payment, String act, String baggage) {
+		return this.mvc.post().uri("/payments/{id}/" + act, payment).headers((headers) -> {
+			if (baggage != null) {
+				headers.set("baggage", baggage);
+			}
+		}).exchange();
 	}
 
 	private List<Integer> orders(String address) {

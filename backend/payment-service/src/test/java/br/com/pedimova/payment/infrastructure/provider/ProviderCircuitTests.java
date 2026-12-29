@@ -13,21 +13,21 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  */
 class ProviderCircuitTests {
 
-	private final ProviderCircuit circuit = new ProviderCircuit();
+	private final ProviderCircuit circuit = new ProviderCircuit(null);
 
 	@Test
 	void tellsHowTheLastCallsWent() {
 		this.circuit.make(() -> "answered");
 		fail(3);
 
-		assertThat(this.circuit.reading()).isEqualTo(new Reading("payment-provider", "CLOSED", 4, 3));
+		assertThat(this.circuit.reading()).isEqualTo(new Reading("payment-provider", null, "CLOSED", 4, 3));
 	}
 
 	@Test
 	void tellsThatItOpened() {
 		fail(5);
 
-		assertThat(this.circuit.reading()).isEqualTo(new Reading("payment-provider", "OPEN", 5, 5));
+		assertThat(this.circuit.reading()).isEqualTo(new Reading("payment-provider", null, "OPEN", 5, 5));
 	}
 
 	private void fail(int times) {

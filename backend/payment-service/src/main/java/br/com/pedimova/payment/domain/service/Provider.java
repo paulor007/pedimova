@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import br.com.pedimova.payment.domain.model.ProviderCall;
 import br.com.pedimova.payment.domain.model.ProviderCharge;
+import br.com.pedimova.payment.domain.model.SimulatedAct;
 
 /**
  * The payment provider, a company outside Pedimova (ADR 0025). Every method may take as
@@ -19,10 +20,12 @@ public interface Provider {
 	ProviderCharge make(ProviderCall call);
 
 	/**
-	 * Plays the person who pays a PIX (RF31). Only the simulated provider has this.
+	 * Plays the person with the code of a PIX (RF31). Only the simulated provider has
+	 * this.
+	 * @param labSession the session of the lab of the payment, or null
 	 * @throws br.com.pedimova.payment.domain.exception.NotWaitingForPaymentException when
-	 * the provider takes no payment for this charge
+	 * the provider takes no such thing for this charge
 	 */
-	void simulatePayment(UUID paymentId);
+	void play(UUID paymentId, SimulatedAct act, String labSession);
 
 }

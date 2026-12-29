@@ -11,6 +11,7 @@ import br.com.pedimova.payment.domain.model.PaymentMethod;
 import br.com.pedimova.payment.domain.model.ProviderAttempt;
 import br.com.pedimova.payment.domain.model.ProviderCall;
 import br.com.pedimova.payment.domain.model.ProviderCharge;
+import br.com.pedimova.payment.domain.model.SimulatedAct;
 import br.com.pedimova.payment.domain.service.PaymentProperties;
 import br.com.pedimova.payment.domain.service.Provider;
 import tools.jackson.core.JacksonException;
@@ -33,7 +34,7 @@ import org.springframework.web.client.RestClientException;
 @EnableConfigurationProperties({ ProviderProperties.class, PaymentProperties.class })
 class HttpProvider implements Provider {
 
-	private final ProviderCircuit circuit;
+	private final ProviderCircuits circuits;
 
 	private final RestClient provider;
 
@@ -42,12 +43,12 @@ class HttpProvider implements Provider {
 	private final PaymentProperties payments;
 
 	HttpProvider(RestClient.Builder builder, ProviderProperties properties, PaymentProperties payments,
-			ProviderCircuit circuit, JsonMapper jsonMapper) {
+			ProviderCircuits circuits, JsonMapper jsonMapper) {
 		this.provider = builder.baseUrl(properties.address().toString())
 			.defaultHeaders((headers) -> headers.setBearerAuth(properties.apiKey()))
 			.build();
 		this.payments = payments;
-		this.circuit = circuit;
+		this.circuits = circuits;
 		this.jsonMapper = jsonMapper;
 	}
 
@@ -55,33 +56,38 @@ class HttpProvider implements Provider {
 	public ProviderCharge make(ProviderCall call) {
 		UUID id = call.paymentId();
 		return switch (call.step()) {
-			case CHARGE -> ask(id,
+			case CHARGE -> ask(call,
 					(client) -> client.put()
 						.uri("/charges/{id}", id)
 						.contentType(MediaType.APPLICATION_JSON)
 						.body(new Request(call.method(), call.amountCents(), call.cardToken(), validityOf(call))));
-			case CLOSE -> ask(id, (client) -> client.put().uri("/charges/{id}/cancellation", id));
-			case REFUND -> ask(id, (client) -> client.put().uri("/charges/{id}/refund", id));
+			case CLOSE -> ask(call, (client) -> client.put().uri("/charges/{id}/cancellation", id));
+			case REFUND -> ask(call, (client) -> client.put().uri("/charges/{id}/refund", id));
 		};
 	}
 
 	@Override
-	public void simulatePayment(UUID paymentId) {
-		Answer answer = this.circuit.make(() -> send((client) -> client.post()
-			.uri("/simulation/charges/{id}/payment", paymentId)
-			.contentType(MediaType.APPLICATION_JSON)
-			.body(new Simulation(true))));
+	public void play(UUID paymentId, SimulatedAct act, String labSession) {
+		Answer answer = this.circuits.of(labSession).make(() -> send((client) -> switch (act) {
+			case PAY,
+					REFUSE ->
+				client.post()
+					.uri("/simulation/charges/{id}/payment", paymentId)
+					.contentType(MediaType.APPLICATION_JSON)
+					.body(new Simulation(act == SimulatedAct.PAY));
+			case CONFIRM_AGAIN -> client.post().uri("/simulation/charges/{id}/confirmation", paymentId);
+		}));
 		if (HttpStatus.CONFLICT.isSameCodeAs(answer.status()) || HttpStatus.NOT_FOUND.isSameCodeAs(answer.status())) {
 			throw new NotWaitingForPaymentException(paymentId);
 		}
 		requireOk(answer);
 	}
 
-	private ProviderCharge ask(UUID paymentId, Function<RestClient, RestClient.RequestHeadersSpec<?>> request) {
-		Answer answer = this.circuit.make(() -> send(request));
+	private ProviderCharge ask(ProviderCall call, Function<RestClient, RestClient.RequestHeadersSpec<?>> request) {
+		Answer answer = this.circuits.of(call.labSession()).make(() -> send(request));
 		requireOk(answer);
 		try {
-			return this.jsonMapper.readValue(answer.body(), Charge.class).toProviderCharge(paymentId);
+			return this.jsonMapper.readValue(answer.body(), Charge.class).toProviderCharge(call.paymentId());
 		}
 		catch (JacksonException | IllegalStateException | NullPointerException ex) {
 			throw new ProviderNotAnsweringException(ProviderAttempt.Outcome.FAILED,
@@ -119,7 +125,10 @@ class HttpProvider implements Provider {
 	}
 
 	private Long validityOf(ProviderCall call) {
-		return (call.method() == PaymentMethod.PIX) ? this.payments.pixValidity().toSeconds() : null;
+		if (call.method() != PaymentMethod.PIX) {
+			return null;
+		}
+		return ((call.labSession() != null) ? this.payments.labPixValidity() : this.payments.pixValidity()).toSeconds();
 	}
 
 	private record Request(PaymentMethod method, long amountCents, String cardToken, Long validitySeconds) {
