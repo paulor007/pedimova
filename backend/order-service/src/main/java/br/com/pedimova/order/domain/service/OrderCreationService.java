@@ -42,16 +42,17 @@ public class OrderCreationService {
 	/**
 	 * Creates the order, once for each key (RN12): asked again with the same key, it
 	 * answers the order already created, as it is now.
+	 * @param labSession the session of the lab it is created in (RN27), or null
 	 */
-	public Order create(UUID key, OrderDraft draft, Account account) {
+	public Order create(UUID key, OrderDraft draft, Account account, String labSession) {
 		Optional<Order> created = created(key, draft, account);
 		if (created.isPresent()) {
 			return created.get();
 		}
 		OrderRecords records = this.masterdata.take(draft.customerId(), draft.productIds());
 		try {
-			return this.transactionTemplate
-				.execute((status) -> this.orderRepository.saveAndFlush(new Order(draft, records, account, key)));
+			return this.transactionTemplate.execute(
+					(status) -> this.orderRepository.saveAndFlush(new Order(draft, records, account, key, labSession)));
 		}
 		catch (DataIntegrityViolationException ex) {
 			// The same request, sent twice at the same instant: the other one got here

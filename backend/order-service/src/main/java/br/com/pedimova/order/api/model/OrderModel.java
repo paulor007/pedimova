@@ -12,11 +12,14 @@ import br.com.pedimova.order.domain.model.PlatformArea;
 
 /**
  * Everything about an order (T06, RF14).
+ *
+ * @param labSession the session of the lab it was created in, by its code; null for the
+ * others (RN27)
  */
 public record OrderModel(UUID id, long number, Instant createdAt, Instant updatedAt, OrderCustomerModel customer,
 		List<OrderItemModel> items, int itemCount, long totalCents, PaymentMethod paymentMethod, OrderStatus status,
 		CancellationReason cancellationReason, List<OrderChangeModel> history, String trackingCode,
-		OrderRefundModel refund) {
+		OrderRefundModel refund, String labSession) {
 
 	/** A product, as it was when the order was created (RN03). */
 	public record OrderItemModel(UUID productId, String sku, String productName, int quantity, long unitPriceCents) {

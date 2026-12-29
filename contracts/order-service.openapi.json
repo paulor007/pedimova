@@ -303,6 +303,12 @@
             },
             "type" : "array"
           },
+          "labSession" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "number" : {
             "format" : "int64",
             "type" : "integer"
@@ -359,6 +365,7 @@
           "id",
           "itemCount",
           "items",
+          "labSession",
           "number",
           "paymentMethod",
           "refund",
@@ -407,6 +414,12 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "labSession" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "number" : {
             "format" : "int64",
             "type" : "integer"
@@ -440,6 +453,7 @@
           "customer",
           "id",
           "itemCount",
+          "labSession",
           "number",
           "paymentMethod",
           "status",
@@ -642,6 +656,22 @@
             "required" : false,
             "schema" : {
               "format" : "date-time",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "lab",
+            "required" : false,
+            "schema" : {
+              "type" : "boolean"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "labSession",
+            "required" : false,
+            "schema" : {
               "type" : "string"
             }
           },

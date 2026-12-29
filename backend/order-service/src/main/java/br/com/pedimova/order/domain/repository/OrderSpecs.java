@@ -21,7 +21,8 @@ public final class OrderSpecs {
 
 	public static Specification<Order> usingFilter(OrderFilter filter) {
 		return Specification.allOf(number(filter.search()), inAnyOf(filter.statuses()), ofCustomer(filter.customerId()),
-				createdFrom(filter.createdFrom()), createdBefore(filter.createdBefore()));
+				createdFrom(filter.createdFrom()), createdBefore(filter.createdBefore()), ofTheLab(filter.lab()),
+				ofLabSession(filter.labSession()));
 	}
 
 	// Part of the number, as people write it: #1042 or 1042. In LIKE, % and _ stand
@@ -63,6 +64,20 @@ public final class OrderSpecs {
 			return Specification.unrestricted();
 		}
 		return (root, query, cb) -> cb.lessThan(root.<Instant>get("createdAt"), moment);
+	}
+
+	private static Specification<Order> ofTheLab(Boolean lab) {
+		if (lab == null) {
+			return Specification.unrestricted();
+		}
+		return (root, query, cb) -> lab ? root.get("labSession").isNotNull() : root.get("labSession").isNull();
+	}
+
+	private static Specification<Order> ofLabSession(String code) {
+		if (code == null) {
+			return Specification.unrestricted();
+		}
+		return (root, query, cb) -> cb.equal(root.get("labSession"), code);
 	}
 
 }

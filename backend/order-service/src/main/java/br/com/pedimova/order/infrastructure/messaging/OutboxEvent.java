@@ -14,8 +14,10 @@ import com.fasterxml.jackson.annotation.JsonRawValue;
  * @param occurredAt when the change was made
  * @param order what the others need of the order, already in JSON
  * @param traceParent the trace of the change, which goes in a header; may be null
+ * @param labSession the session of the lab of the order, which goes in another; null for
+ * the others
  */
-record OutboxEvent(UUID id, String type, Instant occurredAt, @JsonRawValue String order,
-		@JsonIgnore String traceParent) {
+record OutboxEvent(UUID id, String type, Instant occurredAt, @JsonRawValue String order, @JsonIgnore String traceParent,
+		@JsonIgnore String labSession) {
 
 }

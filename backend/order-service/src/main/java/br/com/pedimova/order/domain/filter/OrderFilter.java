@@ -15,9 +15,11 @@ import br.com.pedimova.order.domain.model.OrderStatus;
  * @param createdFrom created at this moment or later; null does not filter
  * @param createdBefore created before this moment, so that one period follows another;
  * null does not filter
+ * @param lab only the orders of the lab, or only the others; null means both
+ * @param labSession the orders of one session of the lab; null does not filter
  */
 public record OrderFilter(String search, Set<OrderStatus> statuses, UUID customerId, Instant createdFrom,
-		Instant createdBefore) {
+		Instant createdBefore, Boolean lab, String labSession) {
 
 	public OrderFilter {
 		statuses = (statuses != null) ? Set.copyOf(statuses) : Set.of();

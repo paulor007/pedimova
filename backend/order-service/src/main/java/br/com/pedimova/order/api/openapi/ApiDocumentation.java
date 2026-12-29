@@ -82,7 +82,8 @@ class ApiDocumentation {
 				}
 			});
 			allowNull(openApi.getComponents().getSchemas().get("OrderModel"), "cancellationReason", "trackingCode",
-					"refund");
+					"refund", "labSession");
+			allowNull(openApi.getComponents().getSchemas().get("OrderSummaryModel"), "labSession");
 			allowNull(openApi.getComponents().getSchemas().get("OrderIndicatorsModel"), "averageTicketCents");
 			allowNull(openApi.getComponents().getSchemas().get("OrderInput"), "cardToken");
 			allowNull(openApi.getComponents().getSchemas().get("ShipmentInput"), "trackingCode");

@@ -25,10 +25,14 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
 
 	Optional<Order> findByIdempotencyKey(UUID key);
 
-	/** How many orders each of these customers has; one without orders is left out. */
+	/**
+	 * How many orders each of these customers has; one without orders is left out, and so
+	 * are the orders of the lab (RN27).
+	 */
 	@Query("""
 			select new br.com.pedimova.order.domain.model.CustomerOrders(o.customerId, count(o))
-			from CustomerOrder o where o.customerId in :customerIds group by o.customerId
+			from CustomerOrder o where o.customerId in :customerIds and o.labSession is null
+			group by o.customerId
 			""")
 	List<CustomerOrders> countByCustomer(Collection<UUID> customerIds);
 

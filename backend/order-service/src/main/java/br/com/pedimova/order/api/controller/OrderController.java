@@ -16,10 +16,13 @@ import br.com.pedimova.order.api.model.input.CancellationInput;
 import br.com.pedimova.order.api.model.input.OrderInput;
 import br.com.pedimova.order.api.model.input.ShipmentInput;
 import br.com.pedimova.order.core.data.Paging;
+import br.com.pedimova.order.core.security.AccessProfile;
+import br.com.pedimova.order.core.tracing.LabSession;
 import br.com.pedimova.order.core.web.ApiHeaders;
 import br.com.pedimova.order.core.web.EntityTags;
 import br.com.pedimova.order.domain.filter.OrderFilter;
 import br.com.pedimova.order.domain.filter.OrderSortColumn;
+import br.com.pedimova.order.domain.model.Account;
 import br.com.pedimova.order.domain.model.Order;
 import br.com.pedimova.order.domain.model.OrderStatus;
 import br.com.pedimova.order.domain.service.OrderCancellationService;
@@ -79,21 +82,22 @@ class OrderController {
 	PageModel<OrderSummaryModel> list(@RequestParam(required = false) String search,
 			@RequestParam(required = false) Set<OrderStatus> status, @RequestParam(required = false) UUID customerId,
 			@RequestParam(required = false) Instant createdFrom, @RequestParam(required = false) Instant createdBefore,
+			@RequestParam(required = false) Boolean lab, @RequestParam(required = false) String labSession,
 			@RequestParam(defaultValue = "CREATED_AT") OrderSortColumn sortColumn,
 			@RequestParam(defaultValue = "DESC") Sort.Direction direction, @RequestParam(defaultValue = "1") int page) {
-		OrderFilter filter = new OrderFilter(search, status, customerId, createdFrom, createdBefore);
+		OrderFilter filter = new OrderFilter(search, status, customerId, createdFrom, createdBefore, lab, labSession);
 		return PageModel
 			.of(this.orderService.list(filter, sortColumn, direction, page).map(this.orderModelAssembler::toSummary));
 	}
 
 	// The numbers of the panel, for the orders created in the period, and of a customer,
-	// for all of his. The filters are those of the list: each number is a list one can
-	// open.
+	// for all of theirs. The filters are those of the list: each number is a list one can
+	// open. The orders of the lab stay out: their faults are made on purpose (RN27).
 	@GetMapping("/indicators")
 	OrderIndicatorsModel indicators(@RequestParam(required = false) UUID customerId,
 			@RequestParam(required = false) Instant createdFrom,
 			@RequestParam(required = false) Instant createdBefore) {
-		OrderFilter filter = new OrderFilter(null, null, customerId, createdFrom, createdBefore);
+		OrderFilter filter = new OrderFilter(null, null, customerId, createdFrom, createdBefore, false, null);
 		return this.orderModelAssembler.toModel(this.orderService.indicators(filter));
 	}
 
@@ -114,12 +118,15 @@ class OrderController {
 	// The client makes a key for each order and sends the same one when it asks
 	// again, after an answer that never came: the answer is then the order already
 	// created, and not a second one (RN12). @ResponseStatus repeats the 201 for
-	// springdoc, which does not read it from the code.
+	// springdoc, which does not read it from the code. The lab belongs to the ADMIN
+	// profile: with any other, the order is an ordinary one.
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	ResponseEntity<OrderModel> create(@RequestHeader(ApiHeaders.IDEMPOTENCY_KEY) UUID key,
 			@RequestBody @Valid OrderInput input) {
-		Order order = this.orderCreationService.create(key, input.toDraft(), CurrentAccount.get());
+		Account account = CurrentAccount.get();
+		String labSession = (account.profile() == AccessProfile.ADMIN) ? LabSession.current() : null;
+		Order order = this.orderCreationService.create(key, input.toDraft(), account, labSession);
 		nameTheTraceAfter(order);
 		URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
 			.path("/{number}")

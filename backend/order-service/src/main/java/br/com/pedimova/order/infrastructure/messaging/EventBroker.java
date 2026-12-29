@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
+import br.com.pedimova.order.core.tracing.LabSession;
 import io.opentelemetry.context.Scope;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -42,6 +43,8 @@ class EventBroker {
 	static final String TRAIL = "pedimova.audit";
 
 	private static final String TRACE_PARENT = "traceparent";
+
+	private static final String BAGGAGE = "baggage";
 
 	private static final Duration CONFIRMATION_LIMIT = Duration.ofSeconds(5);
 
@@ -83,14 +86,15 @@ class EventBroker {
 
 	private CorrelationData send(RabbitOperations channel, String exchange, OutboxEvent event) {
 		CorrelationData correlation = new CorrelationData(event.id().toString());
-		try (Scope trace = this.outboxTrace.of(event.traceParent())) {
+		try (Scope trace = this.outboxTrace.of(event.traceParent(), event.labSession())) {
 			channel.send(exchange, event.type(), message(event), correlation);
 		}
 		return correlation;
 	}
 
-	// The template writes the trace on what it sends to the services; what goes to the
-	// trail is no step of it (TracingConfiguration), and takes it from here.
+	// The template writes the trace and the session of the lab on what it sends to the
+	// services; what goes to the trail is no step of it (TracingConfiguration), and takes
+	// them from here.
 	private Message message(OutboxEvent event) {
 		MessageBuilderSupport<Message> message = MessageBuilder.withBody(this.jsonMapper.writeValueAsBytes(event))
 			.setContentType(MessageProperties.CONTENT_TYPE_JSON)
@@ -101,6 +105,9 @@ class EventBroker {
 			.setTimestamp(Date.from(event.occurredAt()));
 		if (event.traceParent() != null) {
 			message.setHeader(TRACE_PARENT, event.traceParent());
+		}
+		if (event.labSession() != null) {
+			message.setHeader(BAGGAGE, LabSession.baggageOf(event.labSession()));
 		}
 		return message.build();
 	}
