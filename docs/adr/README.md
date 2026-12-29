@@ -17,8 +17,8 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0009](0009-contrato-http-do-servico-de-cadastros.md)    | Contrato HTTP do serviço de cadastros                                          | Aceita   |
 | [0010](0010-formatacao-do-codigo-java.md)                | Formatação do código Java                                                      | Aceita   |
 | [0011](0011-gravacao-no-servico-de-cadastros.md)         | Gravação no serviço de cadastros: validação, concorrência e desativação        | Aceita, complementada por 0017 |
-| [0012](0012-clientes-no-servico-de-cadastros.md)         | Clientes no serviço de cadastros: documento, endereço e busca                  | Aceita, complementada por 0017 |
-| [0013](0013-frontend-sobre-a-api-de-cadastros.md) | Frontend sobre a API do serviço de cadastros | Aceita, complementada por 0016 |
+| [0012](0012-clientes-no-servico-de-cadastros.md)         | Clientes no serviço de cadastros: documento, endereço e busca                  | Aceita, complementada por 0017 e 0030 |
+| [0013](0013-frontend-sobre-a-api-de-cadastros.md) | Frontend sobre a API do serviço de cadastros | Aceita, complementada por 0016 e 0030 |
 | [0014](0014-acesso-com-keycloak.md) | Acesso com Keycloak, antes do gateway | Aceita, complementada por 0015 e 0019 |
 | [0015](0015-fim-da-sessao-por-inatividade.md) | Fim da sessão por inatividade | Aceita, complementada por 0016 |
 | [0016](0016-sair-de-um-cadastro-sem-perder-trabalho.md) | Sair de um cadastro sem perder trabalho | Aceita |
@@ -29,12 +29,14 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0021](0021-eventos-entre-os-servicos.md) | Eventos entre os serviços, com RabbitMQ, outbox e consumidor idempotente | Aceita, complementada por 0023 |
 | [0022](0022-servico-de-pedidos.md) | Serviço de pedidos com cadastros confirmados antes da gravação | Aceita, complementada por 0023 |
 | [0023](0023-reserva-do-estoque-por-eventos.md) | Reserva do estoque por eventos, sem coordenador | Aceita |
-| [0024](0024-rastreamento-com-opentelemetry-e-jaeger.md) | Rastreamento com OpenTelemetry e Jaeger | Aceita |
+| [0024](0024-rastreamento-com-opentelemetry-e-jaeger.md) | Rastreamento com OpenTelemetry e Jaeger | Aceita, complementada por 0031 |
 | [0025](0025-servico-de-pagamentos-e-provedor-simulado.md) | Serviço de pagamentos e provedor simulado | Aceita |
 | [0026](0026-pagamento-e-estorno-por-eventos.md) | Pagamento e estorno por eventos | Aceita |
 | [0027](0027-entrega-do-pedido-e-baixa-do-estoque.md) | Entrega do pedido e baixa do estoque | Aceita |
 | [0028](0028-servico-de-notificacoes-e-emails-de-teste.md) | Serviço de notificações e e-mails de teste | Aceita |
 | [0029](0029-novas-tentativas-espacadas-de-email.md) | Novas tentativas espaçadas de e-mail | Aceita |
+| [0030](0030-indicadores-do-painel.md) | Indicadores do Painel | Aceita |
+| [0031](0031-metricas-com-prometheus-e-grafana.md) | Métricas com Prometheus e Grafana | Aceita |
 
 ## Modelo
 

@@ -2,6 +2,7 @@
 
 - Situação: Aceita
 - Data: 2026-12-15
+- Complementado pelo registro [0030](0030-indicadores-do-painel.md): a quantidade de pedidos vem do serviço de pedidos, e a lista não ordena por ela.
 
 ## Contexto
 
