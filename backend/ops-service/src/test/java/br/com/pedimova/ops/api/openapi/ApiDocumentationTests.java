@@ -78,7 +78,8 @@ class ApiDocumentationTests {
 	@Test
 	void describesWhoMayCallEachRoute() {
 		assertThat(forbiddenOf("/ops/events", "get")).endsWith("only ADMIN may call it");
-		assertThat(forbiddenOf("/ops/dead-letters/{queue}/{key}", "delete")).endsWith("only ADMIN may call it");
+		assertThat(forbiddenOf("/ops/dead-letters/{queue}/{key}", "delete")).contains("only ADMIN may call it")
+			.contains("urn:pedimova:problem:another-lab-session");
 	}
 
 	// The whole API asks for a bearer token, and says which.
