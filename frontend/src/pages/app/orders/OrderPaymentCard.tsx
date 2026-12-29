@@ -6,6 +6,7 @@ import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { TextLink } from "../../../components/ui/TextLink";
 import { useToast } from "../../../components/ui/toast/useToast";
+import { shortLabCode } from "../../../domain/lab";
 import { PAYMENT_METHOD } from "../../../domain/payment";
 import type { UserProfile } from "../../../domain/userProfile";
 import { formatDateTime } from "../../../lib/dates";
@@ -13,6 +14,7 @@ import { formatCents } from "../../../lib/money";
 import type { OrderRecord } from "../../../services/orderService";
 import type { PaymentRecord } from "../../../services/paymentService";
 import { useServices } from "../../../services/servicesContext";
+import { useLabSession } from "../lab/labSessionContext";
 import { PaymentStatusBadge } from "../payments/PaymentStatusBadge";
 import { SimulatedQrCode } from "../payments/SimulatedQrCode";
 import { TimeLeft } from "../payments/TimeLeft";
@@ -168,12 +170,16 @@ function PixToPay({
   onAsked,
 }: PixToPayProps) {
   const { payments } = useServices();
+  const labSession = useLabSession();
   const toast = useToast();
   const copy = useCopy();
   const [paying, setPaying] = useState(false);
   const [paid, setPaid] = useState(false);
   const payingRef = useRef(false);
   const boxRef = useRef<HTMLDivElement>(null);
+  // What is of the lab is only of the browser that made it (RN27).
+  const ofAnotherSession =
+    payment.labSession !== null && payment.labSession !== labSession?.code;
 
   async function pay() {
     // One at a time: a second click waits for the first.
@@ -227,7 +233,17 @@ function PixToPay({
         </p>
       )}
 
+      {canSimulate && ofAnotherSession && (
+        <p className="border-t border-line pt-4 text-sm text-fg-muted">
+          Este PIX é da sessão de laboratório{" "}
+          <span className="font-mono text-xs">
+            {shortLabCode(payment.labSession!)}
+          </span>
+          : só o navegador que a abriu pode pagá-lo no simulador.
+        </p>
+      )}
       {canSimulate &&
+        !ofAnotherSession &&
         (paid ? (
           <p role="status" className="text-sm text-fg">
             Pagamento enviado. A confirmação do provedor chega em instantes.

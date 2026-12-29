@@ -13,6 +13,7 @@ import { flushSync } from "react-dom";
 import { useParams } from "react-router";
 
 import { useSession } from "../../../auth/useSession";
+import { LabBadge } from "../../../components/app/LabBadge";
 import { ScreenHeader } from "../../../components/app/ScreenHeader";
 import { ScreenMessage } from "../../../components/app/ScreenMessage";
 import { Alert } from "../../../components/ui/Alert";
@@ -23,6 +24,7 @@ import { Skeleton } from "../../../components/ui/Skeleton";
 import { StateMessage } from "../../../components/ui/StateMessage";
 import { TextLink } from "../../../components/ui/TextLink";
 import { useToast } from "../../../components/ui/toast/useToast";
+import { shortLabCode } from "../../../domain/lab";
 import { CANCELLATION_REASON, type OrderItem } from "../../../domain/order";
 import { allowedActions, type OrderAction } from "../../../domain/orderRules";
 import { ORDER_STATUS } from "../../../domain/orderStatus";
@@ -32,6 +34,7 @@ import { formatDateTime } from "../../../lib/dates";
 import { formatCents } from "../../../lib/money";
 import type { OrderDetail } from "../../../services/orderService";
 import { useServices } from "../../../services/servicesContext";
+import { LAB_PATH } from "../lab/labPaths";
 import { BackToList } from "../records/BackToList";
 import { errorMessage } from "../records/errorMessage";
 import { useListReturn } from "../records/listReturn";
@@ -210,7 +213,12 @@ function OrderContent({
       <ScreenHeader
         module="orders"
         title={`Pedido ${order.number}`}
-        badge={<OrderStatusBadge status={order.status} />}
+        badge={
+          <>
+            <OrderStatusBadge status={order.status} />
+            {order.labSession && <LabBadge />}
+          </>
+        }
         action={
           <div className="hidden flex-row-reverse gap-3 lg:flex">{buttons}</div>
         }
@@ -221,6 +229,20 @@ function OrderContent({
             {formatDateTime(order.createdAt)}
           </time>
         </p>
+        {order.labSession && (
+          <p className="text-sm text-fg-muted">
+            Da sessão de laboratório{" "}
+            <span className="font-mono text-xs">
+              {shortLabCode(order.labSession)}
+            </span>
+            {can(session.profile, "lab:use") && (
+              <>
+                {" · "}
+                <TextLink to={LAB_PATH}>Abrir o laboratório</TextLink>
+              </>
+            )}
+          </p>
+        )}
         {following && <UpToDate failing={Boolean(error)} />}
       </ScreenHeader>
 

@@ -632,7 +632,8 @@ const LATEST_ORDERS = 5;
 function OrderHistory({ customerId }: { customerId: CustomerId }) {
   const { orders } = useServices();
   const loaded = useLoad(`orders of ${customerId}`, (signal) =>
-    orders.list({ customerId }, { signal }),
+    // Without those of the lab, which are in no number of the screens.
+    orders.list({ customerId, lab: false }, { signal }),
   );
   const page = loaded.data;
   // The orders may come without the total, and the other way round.

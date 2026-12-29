@@ -9,6 +9,7 @@ import {
 import { useRef } from "react";
 
 import { useSession } from "../../../auth/useSession";
+import { LabBadge } from "../../../components/app/LabBadge";
 import { ScreenHeader } from "../../../components/app/ScreenHeader";
 import { Button } from "../../../components/ui/Button";
 import { ButtonLink } from "../../../components/ui/ButtonLink";
@@ -67,10 +68,19 @@ import { NEW_ORDER_PATH, orderPath } from "./orderPaths";
 
 const DIRECTIONS = ["desc", "asc"] as const;
 
+/** Where an order comes from: the shop, or a session of the lab (RN27). */
+const ORIGINS = ["comum", "laboratorio"] as const;
+type Origin = (typeof ORIGINS)[number];
+const ORIGIN_OPTIONS = [
+  { value: "comum", label: "Comuns" },
+  { value: "laboratorio", label: "Do laboratório" },
+] satisfies { value: Origin; label: string }[];
+
 type OrderFilters = {
   /** Part of the number */
   search: string;
   statuses: readonly OrderStatus[];
+  origins: readonly Origin[];
   /** Days, both of them included; "" for no limit */
   from: string;
   until: string;
@@ -89,6 +99,7 @@ function readFilters(params: URLSearchParams): OrderFilters {
   return {
     search: params.get("busca") ?? "",
     statuses: readChoices(params, "situacao", ORDER_STATUSES),
+    origins: readChoices(params, "origem", ORIGINS),
     from: readDay(params, "de"),
     until: readDay(params, "ate"),
     customerId: parseId<"Customer">(params.get("cliente") ?? ""),
@@ -103,6 +114,7 @@ function writeFilters(filters: OrderFilters): URLSearchParams {
   const params = new URLSearchParams();
   if (filters.search.trim() !== "") params.set("busca", filters.search);
   for (const status of filters.statuses) params.append("situacao", status);
+  for (const origin of filters.origins) params.append("origem", origin);
   if (filters.from !== "") params.set("de", filters.from);
   if (filters.until !== "") params.set("ate", filters.until);
   if (filters.customerId) params.set("cliente", filters.customerId);
@@ -117,6 +129,7 @@ function writeFilters(filters: OrderFilters): URLSearchParams {
 const NO_FILTERS = {
   search: "",
   statuses: [],
+  origins: [],
   from: "",
   until: "",
   customerId: null,
@@ -136,7 +149,21 @@ const SORT_OPTIONS = [
 ];
 
 const COLUMNS: readonly Column<OrderSummary>[] = [
-  { id: "number", header: "Número", cell: (row) => row.number },
+  {
+    id: "number",
+    header: "Número",
+    cell: (row) => (
+      <>
+        {row.number}
+        {row.labSession && (
+          <>
+            {" "}
+            <LabBadge />
+          </>
+        )}
+      </>
+    ),
+  },
   {
     id: "createdAt",
     header: "Data e hora",
@@ -181,7 +208,10 @@ function OrderCard({ order }: { order: OrderSummary }) {
   return (
     <div className="grid gap-2">
       <div className="flex items-center justify-between gap-3">
-        <span className="font-semibold text-fg">Pedido {order.number}</span>
+        <span className="flex flex-wrap items-center gap-2 font-semibold text-fg">
+          Pedido {order.number}
+          {order.labSession && <LabBadge />}
+        </span>
         <OrderStatusBadge status={order.status} />
       </div>
       <p className="text-sm text-fg wrap-anywhere">{order.customer.name}</p>
@@ -217,6 +247,11 @@ export function OrdersPage() {
     search: filters.search.trim() || undefined,
     statuses: filters.statuses.length > 0 ? filters.statuses : undefined,
     customerId: customerId ?? undefined,
+    // Both of them, or none, is every order.
+    lab:
+      filters.origins.length === 1
+        ? filters.origins[0] === "laboratorio"
+        : undefined,
     createdFrom: filters.from ? startOfDay(filters.from) : undefined,
     createdBefore: filters.until ? startOfNextDay(filters.until) : undefined,
     sortColumn,
@@ -242,6 +277,7 @@ export function OrdersPage() {
   const hasFilter =
     filters.search.trim() !== "" ||
     filters.statuses.length > 0 ||
+    filters.origins.length > 0 ||
     filters.from !== "" ||
     filters.until !== "" ||
     customerId !== null;
@@ -360,6 +396,12 @@ export function OrdersPage() {
             selected={filters.statuses}
             onChange={(statuses) => update({ statuses })}
           />
+          <FilterChips
+            legend="Origem"
+            options={ORIGIN_OPTIONS}
+            selected={filters.origins}
+            onChange={(origins) => update({ origins })}
+          />
 
           {hasFilter && (
             <div className="flex flex-wrap items-center gap-3">
@@ -417,7 +459,7 @@ export function OrdersPage() {
                 </Button>
               }
             >
-              Mude o número, a situação, o período ou o cliente.
+              Mude o número, a situação, a origem, o período ou o cliente.
             </StateMessage>
           )}
 

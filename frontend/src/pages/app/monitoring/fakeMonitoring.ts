@@ -32,6 +32,7 @@ export function circuitOf(changes: Partial<Circuit> = {}): Circuit {
   return {
     origin: "PAYMENTS",
     destination: "PAYMENT_PROVIDER",
+    session: null,
     state: "CLOSED",
     calls: 10,
     failures: 0,

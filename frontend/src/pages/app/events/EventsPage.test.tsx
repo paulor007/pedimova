@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../../index.css";
 import { ServiceError } from "../../../services/serviceCall";
+import { ANOTHER_LAB_CODE, LAB_CODE } from "../lab/fakeLab";
 import { renderScreen } from "../records/screenHarness";
 import { EventsPage } from "./EventsPage";
 import { deadOf, deliveryOf, eventId, eventOf, eventsApi } from "./fakeEvents";
@@ -224,6 +225,35 @@ describe("the messages that failed (RF28)", () => {
       );
     await userEvent.click(page.getByRole("link", { name: "Ver o evento" }));
     expect(router.state.location.pathname).toBe(`/app/eventos/${eventId(2)}`);
+  });
+
+  // RN30: whoever made it decides, while the session is open.
+  it("of the lab are only of the session that made them", async () => {
+    await showEvents({
+      api: eventsApi(
+        [],
+        [
+          deadOf(2, { labSession: LAB_CODE }),
+          deadOf(3, {
+            orderNumber: 1040,
+            labSession: ANOTHER_LAB_CODE,
+            reserved: true,
+          }),
+        ],
+      ),
+    });
+    const line = (index: number) => failed().getByRole("listitem").nth(index);
+
+    await expect
+      .element(line(0))
+      .toMatchTextContent(/OrderShipped do Pedido 1039 Laboratório/);
+    expect(line(0).getByRole("button").elements()).toHaveLength(2);
+    await expect
+      .element(line(1))
+      .toMatchTextContent(
+        /Pedido 1040 Laboratório.*Da sessão lab-K2P9, que está aberta em outro navegador: só ela decide\./,
+      );
+    expect(line(1).getByRole("button").elements()).toEqual([]);
   });
 
   it("say that there is none", async () => {

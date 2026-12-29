@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../../index.css";
+import type { LabSession } from "../../../domain/lab";
 import type { OrderStatus } from "../../../domain/orderStatus";
 import type { UserProfile } from "../../../domain/userProfile";
 import { ServiceError } from "../../../services/serviceCall";
 import { deliveryOf, eventOf, eventsApi } from "../events/fakeEvents";
+import { ANOTHER_LAB_CODE, LAB_CODE, labSessionOf } from "../lab/fakeLab";
 import { paymentsApi, pixOf } from "../payments/fakePayments";
 import { renderScreen } from "../records/screenHarness";
 import { OrderPage } from "./OrderPage";
@@ -22,10 +24,12 @@ async function showOrder({
   events = eventsApi(),
   path = "/app/pedidos/1042",
   profile = "ATTENDANT" as UserProfile,
+  labSession = null as LabSession | null,
 } = {}) {
   const { router } = await renderScreen({
     path,
     profile,
+    labSession,
     services: {
       orders: api.service,
       payments: payments.service,
@@ -269,6 +273,42 @@ describe("the payment of an order (T06)", () => {
   const card = () => page.getByRole("group", { name: "Pagamento" });
   const payButton = () =>
     page.getByRole("button", { name: "Pagar no simulador" });
+
+  const ofTheLab = (labSession: string) => ({
+    api: ordersApi([orderOf(1042, { status: "AWAITING_PAYMENT", labSession })]),
+    payments: paymentsApi([pixOf(1042, { labSession })]),
+    profile: "ADMIN" as UserProfile,
+    labSession: labSessionOf(),
+  });
+
+  it("says that an order is of the lab, and pays it in its session", async () => {
+    const { payments } = await showOrder(ofTheLab(LAB_CODE));
+
+    await expect
+      .element(page.getByText("Laboratório", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(page.getByText(/Da sessão de laboratório lab-7F3K/))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Abrir o laboratório" }))
+      .toHaveAttribute("href", "/app/laboratorio");
+    await userEvent.click(payButton());
+    expect(payments.service.simulatePayment).toHaveBeenCalledOnce();
+  });
+
+  it("lets nobody else pay an order of a session of the lab", async () => {
+    await showOrder(ofTheLab(ANOTHER_LAB_CODE));
+
+    await expect
+      .element(
+        page.getByText(
+          /da sessão de laboratório lab-K2P9: só o navegador que a abriu/,
+        ),
+      )
+      .toBeVisible();
+    expect(payButton().elements()).toEqual([]);
+  });
 
   it("shows the code to pay, until when, and copies it", async () => {
     const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();

@@ -13,6 +13,7 @@ import { Skeleton } from "../../../components/ui/Skeleton";
 import { TextField } from "../../../components/ui/TextField";
 import { useToast } from "../../../components/ui/toast/useToast";
 import type { ProductId } from "../../../domain/ids";
+import { shortLabCode } from "../../../domain/lab";
 import type { PaymentMethod } from "../../../domain/payment";
 import { cn } from "../../../lib/cn";
 import { formatCount } from "../../../lib/count";
@@ -24,6 +25,7 @@ import type { CardInput } from "../../../services/paymentService";
 import type { ProductSummary } from "../../../services/productService";
 import { ServiceError } from "../../../services/serviceCall";
 import { useServices } from "../../../services/servicesContext";
+import { useLabSession } from "../lab/labSessionContext";
 import { BackToList } from "../records/BackToList";
 import { errorMessage } from "../records/errorMessage";
 import { useListReturn } from "../records/listReturn";
@@ -77,6 +79,8 @@ export function NewOrderPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const back = useListReturn(ORDERS_PATH);
+  // With one, what is created here is of the lab (RN27).
+  const labSession = useLabSession();
 
   const [customer, setCustomer] = useState<CustomerSummary | null>(null);
   const [lines, setLines] = useState<readonly OrderLine[]>([]);
@@ -280,6 +284,7 @@ export function NewOrderPage() {
           productId: line.product.id,
           quantity: unitsOf(line)!,
         })),
+        inLab: labSession !== null,
         ...(paymentMethod === "CARD"
           ? { paymentMethod, cardToken: await tokenOfCard() }
           : { paymentMethod }),
@@ -303,6 +308,11 @@ export function NewOrderPage() {
     setFailure(errorMessage(error, "Não foi possível criar o pedido agora."));
     if (!(error instanceof ServiceError)) {
       return;
+    }
+    if (error.kind === "LAB_ENDED") {
+      setFailure(
+        "A sessão de laboratório terminou, e nada foi criado. Se você confirmar de novo, este será um pedido comum.",
+      );
     }
     if (error.kind === "ALREADY_RECORDED") {
       // That key is spent: what the person confirms now is another order.
@@ -332,6 +342,17 @@ export function NewOrderPage() {
   return (
     <div className="grid gap-6">
       <BackToList path={ORDERS_PATH}>Voltar para pedidos</BackToList>
+
+      {labSession && (
+        <Alert tone="info" title="Pedido de teste do laboratório">
+          Ele será da sua sessão{" "}
+          <span className="font-mono text-xs">
+            {shortLabCode(labSession.code)}
+          </span>
+          , com as falhas que você ligou, e aparecerá para todos com a marca
+          Laboratório.
+        </Alert>
+      )}
 
       <form
         ref={formRef}

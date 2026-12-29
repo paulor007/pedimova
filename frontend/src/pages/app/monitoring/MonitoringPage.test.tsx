@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../../index.css";
 import { ServiceError } from "../../../services/serviceCall";
+import { LAB_CODE } from "../lab/fakeLab";
 import { renderScreen } from "../records/screenHarness";
 import {
   circuitOf,
@@ -107,6 +108,29 @@ describe("the monitoring of the platform (T15)", () => {
     await expect
       .element(queues())
       .toMatchTextContent(/Não foi possível medir as filas agora\./);
+  });
+
+  // RN28: the one of the lab may be open, and nobody else notices.
+  it("tells the circuit of a session of the lab from the one of everybody", async () => {
+    await showMonitoring(
+      healthOf({
+        circuits: [
+          circuitOf(),
+          circuitOf({ session: LAB_CODE, state: "OPEN", failures: 5 }),
+        ],
+      }),
+    );
+    const lines = circuits().getByRole("listitem");
+
+    await expect
+      .element(lines.nth(0))
+      .toMatchTextContent(/^payment-service →para payment-providerFechado/);
+    await expect
+      .element(lines.nth(1))
+      .toMatchTextContent(/payment-provider \(sessão lab-7F3K\)Aberto/);
+    await expect
+      .element(circuits())
+      .toMatchTextContent(/Se ele abrir, os outros pedidos não são afetados\./);
   });
 
   it("shows how each circuit is, and what that means", async () => {

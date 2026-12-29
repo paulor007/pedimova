@@ -407,10 +407,14 @@ describe("a customer already saved (T08)", () => {
       .element(orders.getByRole("listitem").first())
       .toMatchTextContent(/Pedido 1046.*Pendente.*R\$\s269,70/);
     expect(orders.getByRole("listitem").elements()).toHaveLength(5);
-    expect(service.list.mock.lastCall?.[0]).toEqual({ customerId: ANA_ID });
+    // Without those of the lab, as in every number of the screens.
+    expect(service.list.mock.lastCall?.[0]).toEqual({
+      customerId: ANA_ID,
+      lab: false,
+    });
     await expect
       .element(page.getByRole("link", { name: "Ver os 6 pedidos" }))
-      .toHaveAttribute("href", `/app/pedidos?cliente=${ANA_ID}`);
+      .toHaveAttribute("href", `/app/pedidos?cliente=${ANA_ID}&origem=comum`);
 
     await userEvent.click(page.getByRole("link", { name: "Pedido 1046" }));
     await expect
