@@ -88,7 +88,8 @@ class DeadLetterControllerTests {
 		assertThat(output).doesNotContain("Ana Lima").doesNotContain("example.com");
 	}
 
-	// To look is not to take: however many times, the messages stay, and in their order.
+	// To look is not to take: however many times, the messages stay. The one that goes
+	// back is the one asked for, wherever it is in the queue.
 	@Test
 	void leavesEveryMessageWhereItIs() {
 		List<UUID> events = IntStream.range(0, 3).mapToObj((number) -> UUID.randomUUID()).toList();
@@ -101,7 +102,7 @@ class DeadLetterControllerTests {
 
 		assertThat(this.mvc.get().uri("/ops/dead-letters/count")).bodyJson().isStrictlyEqualTo("{\"total\":3}");
 		assertThat(this.platform.waitingIn(DLQ)).isEqualTo(3);
-		for (UUID id : events) {
+		for (UUID id : List.of(events.get(2), events.get(0), events.get(1))) {
 			sendBack(QUEUE, id.toString());
 			assertThat(this.platform.next(QUEUE).getMessageProperties().getMessageId()).isEqualTo(id.toString());
 		}
@@ -153,9 +154,11 @@ class DeadLetterControllerTests {
 
 	@Test
 	void takesOutOnlyTheMessageThatIsDiscarded() {
-		UUID another = UUID.randomUUID();
+		UUID before = UUID.randomUUID();
+		UUID after = UUID.randomUUID();
+		this.platform.fail(before.toString(), "order.paid", QUEUE, Platform.orderEvent(before, "order.paid", 1041));
 		failed();
-		this.platform.fail(another.toString(), "order.paid", QUEUE, Platform.orderEvent(another, "order.paid", 1043));
+		this.platform.fail(after.toString(), "order.paid", QUEUE, Platform.orderEvent(after, "order.paid", 1043));
 
 		assertThat(this.mvc.delete().uri("/ops/dead-letters/{queue}/{key}", QUEUE, this.event))
 			.hasStatus(HttpStatus.NO_CONTENT);
@@ -164,7 +167,7 @@ class DeadLetterControllerTests {
 		assertThat(this.mvc.get().uri("/ops/dead-letters")).bodyJson()
 			.extractingPath("$.messages[*].key")
 			.asArray()
-			.containsExactly(another.toString());
+			.containsExactlyInAnyOrder(before.toString(), after.toString());
 		assertThat(this.platform.waitingIn(QUEUE)).isZero();
 	}
 
