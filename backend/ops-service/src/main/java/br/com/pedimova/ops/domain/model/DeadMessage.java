@@ -14,8 +14,9 @@ import java.util.UUID;
  * @param type null when no event has that name
  * @param orderNumber null when it is not about an order, or cannot be read
  * @param diedAt when it failed for good; null when RabbitMQ does not say
+ * @param labSession the session of the lab of its order, or null (RN27)
  */
 public record DeadMessage(EventQueue queue, String key, UUID eventId, EventType type, Long orderNumber, Instant diedAt,
-		String traceId) {
+		String traceId, String labSession) {
 
 }

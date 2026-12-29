@@ -2,7 +2,10 @@ package br.com.pedimova.ops.api.exceptionhandler;
 
 import java.net.URI;
 
+import br.com.pedimova.ops.domain.exception.AnotherLabSessionException;
 import br.com.pedimova.ops.domain.exception.BrokerUnavailableException;
+import br.com.pedimova.ops.domain.exception.LabFullException;
+import br.com.pedimova.ops.domain.exception.LabSessionNotOpenException;
 import br.com.pedimova.ops.domain.exception.NotFoundException;
 
 import org.springframework.http.HttpHeaders;
@@ -29,6 +32,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
 	static final URI BROKER_UNAVAILABLE = URI.create("urn:pedimova:problem:broker-unavailable");
 
+	static final URI LAB_FULL = URI.create("urn:pedimova:problem:lab-full");
+
+	static final URI LAB_SESSION_NOT_OPEN = URI.create("urn:pedimova:problem:lab-session-not-open");
+
+	static final URI ANOTHER_LAB_SESSION = URI.create("urn:pedimova:problem:another-lab-session");
+
 	@ExceptionHandler(NotFoundException.class)
 	ResponseEntity<Object> handleNotFound(NotFoundException ex, WebRequest request) {
 		return problem(ex, HttpStatus.NOT_FOUND, ex.getMessage(), request);
@@ -42,6 +51,31 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
 		body.setType(BROKER_UNAVAILABLE);
 		return handleExceptionInternal(ex, body, new HttpHeaders(), HttpStatus.SERVICE_UNAVAILABLE, request);
+	}
+
+	// Whoever waits for a place knows when to try again.
+	@ExceptionHandler(LabFullException.class)
+	ResponseEntity<Object> handleLabFull(LabFullException ex, WebRequest request) {
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+		body.setType(LAB_FULL);
+		body.setProperty("nextPlaceAt", ex.getNextPlaceAt());
+		return handleExceptionInternal(ex, body, new HttpHeaders(), HttpStatus.CONFLICT, request);
+	}
+
+	@ExceptionHandler(LabSessionNotOpenException.class)
+	ResponseEntity<Object> handleLabSessionNotOpen(LabSessionNotOpenException ex, WebRequest request) {
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+		body.setType(LAB_SESSION_NOT_OPEN);
+		return handleExceptionInternal(ex, body, new HttpHeaders(), HttpStatus.CONFLICT, request);
+	}
+
+	// The profile allows it; the session is another. The type tells this 403 from the
+	// one below.
+	@ExceptionHandler(AnotherLabSessionException.class)
+	ResponseEntity<Object> handleAnotherLabSession(AnotherLabSessionException ex, WebRequest request) {
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
+		body.setType(ANOTHER_LAB_SESSION);
+		return handleExceptionInternal(ex, body, new HttpHeaders(), HttpStatus.FORBIDDEN, request);
 	}
 
 	// No token, or one that is not valid: a wrong signature, another issuer,

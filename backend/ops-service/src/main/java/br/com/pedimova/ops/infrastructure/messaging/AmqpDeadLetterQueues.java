@@ -19,6 +19,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
+import br.com.pedimova.ops.core.tracing.LabBaggage;
 import br.com.pedimova.ops.domain.exception.BrokerUnavailableException;
 import br.com.pedimova.ops.domain.exception.DeadMessageNotFoundException;
 import br.com.pedimova.ops.domain.model.DeadMessage;
@@ -185,7 +186,8 @@ class AmqpDeadLetterQueues implements DeadLetterQueues {
 		MessageProperties properties = message.getMessageProperties();
 		return new DeadMessage(queue, keyOf(message), eventIdOf(properties.getMessageId()),
 				EventType.named(properties.getType()).orElse(null), orderNumberOf(message),
-				diedAt(properties, queue.queueName()), TraceIds.of(message));
+				diedAt(properties, queue.queueName()), TraceIds.of(message),
+				LabBaggage.in(properties.getHeader(LabBaggage.HEADER)));
 	}
 
 	private static String keyOf(Message message) {
@@ -280,7 +282,7 @@ class AmqpDeadLetterQueues implements DeadLetterQueues {
 		}
 
 		// A new message, without what RabbitMQ wrote on this one about how it failed, and
-		// still in the trace of the change it tells.
+		// still in the trace of the change it tells and in its session of the lab.
 		private Message copy() {
 			MessageProperties properties = this.message.getMessageProperties();
 			MessageBuilderSupport<Message> copy = MessageBuilder.withBody(this.message.getBody())
@@ -290,9 +292,11 @@ class AmqpDeadLetterQueues implements DeadLetterQueues {
 				.setMessageId(properties.getMessageId())
 				.setType(properties.getType())
 				.setTimestamp(properties.getTimestamp());
-			Object trace = properties.getHeader(TraceIds.TRACE_PARENT);
-			if (trace != null) {
-				copy.setHeader(TraceIds.TRACE_PARENT, trace);
+			for (String header : List.of(TraceIds.TRACE_PARENT, LabBaggage.HEADER)) {
+				Object value = properties.getHeader(header);
+				if (value != null) {
+					copy.setHeader(header, value);
+				}
 			}
 			return copy.build();
 		}

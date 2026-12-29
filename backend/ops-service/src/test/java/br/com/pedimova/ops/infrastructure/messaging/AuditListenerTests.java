@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,6 +74,31 @@ class AuditListenerTests {
 
 		eventually(() -> assertThat(events()).isEqualTo(2));
 		assertThat(deliveries()).containsExactly("notifications.orders PROCESSED");
+	}
+
+	// What a visitor does with an order keeps the session open; what the platform goes on
+	// doing by itself does not.
+	@ParameterizedTest
+	@CsvSource({ "order.created, true", "payment.approved, true", "order.cancelled, true", "order.paid, false" })
+	void keepsTheSessionOfTheLabOpen(String type, boolean used) {
+		this.jdbc.sql("""
+				INSERT INTO lab_session (code, started_at, started_by, last_used_at)
+				VALUES ('lab-aaaaaaaaaaaaaaaa', now() - interval '1 hour', 'Ana', now() - interval '20 min'),
+				       ('lab-bbbbbbbbbbbbbbbb', now() - interval '1 hour', 'Ana', now() - interval '20 min'),
+				       ('lab-cccccccccccccccc', now() - interval '1 hour', 'Ana', now() - interval '40 min')
+				""").update();
+
+		for (String session : List.of("lab-aaaaaaaaaaaaaaaa", "lab-cccccccccccccccc")) {
+			UUID id = UUID.randomUUID();
+			this.platform.tellTheTrailOfTheLab(session, id, type, Platform.orderEvent(id, type, 1042));
+		}
+		tellAnother();
+
+		eventually(() -> assertThat(events()).isEqualTo(3));
+		assertThat(this.jdbc
+			.sql("SELECT code FROM lab_session WHERE last_used_at > now() - interval '1 min' ORDER BY code")
+			.query(String.class)
+			.list()).isEqualTo(used ? List.of("lab-aaaaaaaaaaaaaaaa") : List.of());
 	}
 
 	// The service is as fast as the trail.

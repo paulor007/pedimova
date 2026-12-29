@@ -59,12 +59,17 @@ public class Platform {
 			}
 			return null;
 		}));
-		this.jdbc.sql("TRUNCATE event, delivery").update();
+		this.jdbc.sql("TRUNCATE event, delivery, lab_session, lab_fault").update();
 	}
 
 	/** Tells the trail of an event, as the service that sends it does. */
 	public void tellTheTrail(UUID id, String type, String body) {
 		send("orders", "pedimova.audit", type, message(id.toString(), type, body));
+	}
+
+	/** Tells the trail of an event of a session of the lab. */
+	public void tellTheTrailOfTheLab(String labSession, UUID id, String type, String body) {
+		send("orders", "pedimova.audit", type, ofTheLab(labSession, message(id.toString(), type, body)));
 	}
 
 	/** Tells the trail how an event ended in a service, as that service does. */
@@ -76,7 +81,16 @@ public class Platform {
 
 	/** Sends an event that its service then refuses: it goes to the dead letter queue. */
 	public void fail(String messageId, String type, String queue, String body) {
-		send("orders", "pedimova.events", type, message(messageId, type, body));
+		fail(message(messageId, type, body), type, queue);
+	}
+
+	/** The same, of an order of a session of the lab. */
+	public void failInTheLab(String labSession, String messageId, String type, String queue, String body) {
+		fail(ofTheLab(labSession, message(messageId, type, body)), type, queue);
+	}
+
+	private void fail(Message message, String type, String queue) {
+		send("orders", "pedimova.events", type, message);
 		as(queue.substring(0, queue.indexOf('.')), (service) -> service.execute((channel) -> {
 			Awaitility.await().until(() -> channel.messageCount(queue) > 0);
 			channel.basicReject(channel.basicGet(queue, false).getEnvelope().getDeliveryTag(), false);
@@ -139,6 +153,11 @@ public class Platform {
 			message.setMessageId(id);
 		}
 		return message.build();
+	}
+
+	private static Message ofTheLab(String labSession, Message message) {
+		message.getMessageProperties().setHeader("baggage", "pedimova.lab=" + labSession);
+		return message;
 	}
 
 	private void send(String account, String exchange, String key, Message message) {

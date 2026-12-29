@@ -160,9 +160,10 @@ class MonitoringControllerTests {
 	void showsTheCircuits() {
 		programs.circuit(PlatformProgram.PAYMENTS, "payment-provider", "OPEN", 10, 6);
 
-		assertThat(this.<Object>read("$.circuits")).hasToString("""
-				[{"origin":"ORDERS","destination":"MASTERDATA","state":"CLOSED","calls":0,"failures":0},\
-				{"origin":"PAYMENTS","destination":"PAYMENT_PROVIDER","state":"OPEN","calls":10,"failures":6}]""");
+		assertThat(this.<Object>read("$.circuits")).hasToString(
+				"""
+						[{"origin":"ORDERS","destination":"MASTERDATA","session":null,"state":"CLOSED","calls":0,"failures":0},\
+						{"origin":"PAYMENTS","destination":"PAYMENT_PROVIDER","session":null,"state":"OPEN","calls":10,"failures":6}]""");
 	}
 
 	// A program that is out has its circuit in the list, in a state nobody knows.

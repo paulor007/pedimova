@@ -79,11 +79,12 @@ class ApiDocumentation {
 				.forEach((name) -> allowNull(schemas.get(name), "orderNumber", "traceId"));
 			allowNull(schemas.get("DeliveryModel"), "attempts", "nextTryAt", "reason", "decidedBy", "decidedAt");
 			allowNull(schemas.get("DeadLetterModel"), "eventId", "type", "orderNumber", "diedAt", "reason", "attempts",
-					"traceId");
+					"traceId", "labSession");
+			allowNull(schemas.get("LabModel"), "session", "nextPlaceAt");
 			allowNull(schemas.get("MonitoringModel"), "queues");
 			allowNull(schemas.get("ProgramModel"), "answerMs", "calls");
 			allowNull(schemas.get("CallsModel"), "p95Ms");
-			allowNull(schemas.get("CircuitModel"), "state");
+			allowNull(schemas.get("CircuitModel"), "session", "state");
 		};
 	}
 
@@ -96,7 +97,15 @@ class ApiDocumentation {
 		AccessRules.ruleFor(org.springframework.http.HttpMethod.valueOf(method.name()), path)
 			.ifPresent((rule) -> responses.addApiResponse("403", problem("The profiles of the token do not "
 					+ "allow this route; only " + String.join(", ", rule.profileNames()) + " may call it")));
-		if (path.contains("{")) {
+		if (path.startsWith("/ops/lab/")) {
+			responses.addApiResponse("409",
+					problem(path.endsWith("/sessions")
+							? "Every place is taken (type is urn:pedimova:problem:lab-full); nextPlaceAt says when one "
+									+ "may open"
+							: "X-Lab-Session has no session that is open (type is "
+									+ "urn:pedimova:problem:lab-session-not-open)"));
+		}
+		else if (path.contains("{")) {
 			responses.addApiResponse("404", problem(path.startsWith("/ops/events") ? "No event with that id"
 					: "The message is no longer in the dead letter queue"));
 		}

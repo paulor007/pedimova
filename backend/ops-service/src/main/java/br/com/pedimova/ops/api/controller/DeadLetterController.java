@@ -1,10 +1,8 @@
 package br.com.pedimova.ops.api.controller;
 
-import java.util.Objects;
-import java.util.stream.Stream;
-
 import br.com.pedimova.ops.api.model.DeadLetterCountModel;
 import br.com.pedimova.ops.api.model.DeadLettersModel;
+import br.com.pedimova.ops.core.tracing.LabBaggage;
 import br.com.pedimova.ops.domain.exception.DeadMessageNotFoundException;
 import br.com.pedimova.ops.domain.model.EventQueue;
 import br.com.pedimova.ops.domain.service.DeadLetterService;
@@ -36,7 +34,7 @@ class DeadLetterController {
 
 	@GetMapping
 	DeadLettersModel list() {
-		return DeadLettersModel.of(this.deadLetterService.list());
+		return DeadLettersModel.of(this.deadLetterService.list(LabBaggage.current()));
 	}
 
 	// For the panel, which asks often and shows only the number.
@@ -50,26 +48,17 @@ class DeadLetterController {
 	@PostMapping("/{queue}/{key}/redelivery")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void sendBack(@PathVariable String queue, @PathVariable String key, @AuthenticationPrincipal Jwt token) {
-		this.deadLetterService.sendBack(queueNamed(queue), key, nameIn(token));
+		this.deadLetterService.sendBack(queueNamed(queue), key, PersonName.in(token), LabBaggage.current());
 	}
 
 	@DeleteMapping("/{queue}/{key}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void discard(@PathVariable String queue, @PathVariable String key, @AuthenticationPrincipal Jwt token) {
-		this.deadLetterService.discard(queueNamed(queue), key, nameIn(token));
+		this.deadLetterService.discard(queueNamed(queue), key, PersonName.in(token), LabBaggage.current());
 	}
 
 	private static EventQueue queueNamed(String name) {
 		return EventQueue.named(name).orElseThrow(DeadMessageNotFoundException::new);
-	}
-
-	// The name of the person, as the screens show it; without one, the user name.
-	private static String nameIn(Jwt token) {
-		return Stream.of("name", "preferred_username")
-			.map(token::getClaimAsString)
-			.filter(Objects::nonNull)
-			.findFirst()
-			.orElse(token.getSubject());
 	}
 
 }

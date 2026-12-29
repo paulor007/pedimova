@@ -41,7 +41,7 @@ class AllowedOriginTests {
 
 	@Test
 	void answersThePreflightOfTheAllowedOrigin() {
-		MvcTestResult preflight = preflight(ALLOWED, "GET");
+		MvcTestResult preflight = preflight(ALLOWED, "PUT");
 
 		assertThat(preflight).hasStatusOk()
 			.hasHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, ALLOWED)

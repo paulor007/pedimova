@@ -5,10 +5,13 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 
 import br.com.pedimova.ops.domain.model.CallNumbers;
 import br.com.pedimova.ops.domain.model.Circuit;
@@ -31,11 +34,14 @@ public class MonitoringService {
 
 	private final PlatformMetrics platformMetrics;
 
+	private final LabService labService;
+
 	private final Clock clock;
 
-	MonitoringService(ProgramProbe programProbe, PlatformMetrics platformMetrics, Clock clock) {
+	MonitoringService(ProgramProbe programProbe, PlatformMetrics platformMetrics, LabService labService, Clock clock) {
 		this.programProbe = programProbe;
 		this.platformMetrics = platformMetrics;
+		this.labService = labService;
 		this.clock = clock;
 	}
 
@@ -52,8 +58,24 @@ public class MonitoringService {
 			return new PlatformHealth(this.clock.instant(), answered.stream()
 				.map((answer) -> ProgramHealth.of(answer.program(), answer.time(),
 						numbers.map((all) -> all.getOrDefault(answer.program(), CallNumbers.NONE)).orElse(null)))
-				.toList(), answered.stream().flatMap((answer) -> answer.circuits().stream()).toList(), loads);
+				.toList(), current(answered.stream().flatMap((answer) -> answer.circuits().stream()).toList()), loads);
 		}
+	}
+
+	// The service that has the circuits does not know which sessions of the lab are over,
+	// and keeps theirs for a while.
+	private List<Circuit> current(List<Circuit> circuits) {
+		Set<String> sessions = circuits.stream()
+			.map(Circuit::session)
+			.filter(Objects::nonNull)
+			.collect(Collectors.toSet());
+		if (sessions.isEmpty()) {
+			return circuits;
+		}
+		Set<String> open = this.labService.openAmong(sessions);
+		return circuits.stream()
+			.filter((circuit) -> circuit.session() == null || open.contains(circuit.session()))
+			.toList();
 	}
 
 	private Answer answerOf(PlatformProgram program) {
