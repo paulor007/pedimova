@@ -309,6 +309,18 @@ describe("A plataforma com um comando", () => {
     const { id } = (await created.json()) as { id: string };
     await api.get(`/customers?search=${document}`);
     await api.get(`/customers/${id}`);
+    // A message for the stock, so that there is one to count.
+    const product = await api.post("/products", {
+      data: {
+        sku: `MED-${Date.now()}`,
+        name: "Produto medido",
+        description: "",
+        category: "KITCHEN",
+        priceCents: 1990,
+        minimumStock: 0,
+      },
+    });
+    assert.equal(product.status(), 201);
     await api.dispose();
 
     // Each program sends its own, every 15 seconds.
@@ -350,7 +362,7 @@ describe("A plataforma com um comando", () => {
     ).dashboard;
     assert.ok(panels.length > 10);
     for (const { title, targets } of panels) {
-      const answer = await fetch(`${GRAFANA_URL}/api/ds/query`, {
+      const query = {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -363,17 +375,20 @@ describe("A plataforma com um comando", () => {
             maxDataPoints: 100,
           })),
         }),
-      });
-      assert.equal(answer.status, 200, title);
-      const { results } = (await answer.json()) as {
-        results: Record<string, { frames: { data: { values: [] } }[] }>;
       };
-      for (const { frames } of Object.values(results)) {
-        assert.ok(
+      // What is counted by the second needs two readings to show something.
+      await eventually(`something in "${title}"`, async () => {
+        const answer = await fetch(`${GRAFANA_URL}/api/ds/query`, query);
+        assert.equal(answer.status, 200, title);
+        const { results } = (await answer.json()) as {
+          results: Record<string, { frames: { data: { values: [] } }[] }>;
+        };
+        return Object.values(results).every(({ frames }) =>
           frames.some(({ data }) => data.values.length > 0),
-          `${title} has nothing to show`,
-        );
-      }
+        )
+          ? results
+          : undefined;
+      });
     }
     const administration = await fetch(`${GRAFANA_URL}/api/admin/settings`);
     assert.equal(administration.status, 403);

@@ -300,6 +300,10 @@ for (const name of CHOSEN) {
           .getByRole("link", { name: /^Ver (no estoque|os \d+ produtos)$/ })
           .click();
         await page.waitForURL(/\/app\/estoque\?abaixo=sim/);
+        await page
+          .getByRole("searchbox", { name: "Buscar produto" })
+          .fill(low.sku);
+        await page.getByText("Mostrando 1–1 de 1 produto").waitFor();
         await page.getByText(low.sku).first().waitFor();
       } finally {
         await browser.close();

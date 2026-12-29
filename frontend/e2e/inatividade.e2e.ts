@@ -467,6 +467,13 @@ for (const browserName of CHOSEN) {
         const calls = await apiCallsOf(context);
         const page = await context.newPage();
         await signIn(page, "Atendente");
+        // The four parts of the panel, read on the way in; from here on, it
+        // also asks again by itself, and none of its calls may go.
+        await page
+          .getByRole("button", { name: "Tentar de novo" })
+          .nth(3)
+          .waitFor();
+        calls.length = 0;
 
         const renewal = await held(
           context,
