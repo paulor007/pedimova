@@ -38,7 +38,7 @@ public class SimulationService {
 		if (ofTheLab ? !Objects.equals(payment.getLabSession(), labSession) : act != SimulatedAct.PAY) {
 			throw new AnotherLabSessionException(paymentId);
 		}
-		this.provider.play(paymentId, act, payment.getLabSession());
+		this.provider.play(paymentId, act);
 		return payment.getOrderNumber();
 	}
 

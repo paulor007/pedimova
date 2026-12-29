@@ -103,9 +103,9 @@ class LabProviderCallsTests {
 		UUID payment = UUID.randomUUID();
 		service.answers(Answer.of(200, Map.of(), "{}"));
 
-		this.provider.play(payment, SimulatedAct.PAY, null);
-		this.provider.play(payment, SimulatedAct.REFUSE, SESSION);
-		this.provider.play(payment, SimulatedAct.CONFIRM_AGAIN, SESSION);
+		this.provider.play(payment, SimulatedAct.PAY);
+		this.provider.play(payment, SimulatedAct.REFUSE);
+		this.provider.play(payment, SimulatedAct.CONFIRM_AGAIN);
 
 		String charge = "/simulation/charges/" + payment;
 		assertThat(service.received()).extracting((received) -> received.address() + " " + received.body())

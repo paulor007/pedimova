@@ -168,11 +168,29 @@ class HttpProviderTests {
 	void playsThePersonWhoPays() {
 		this.service.answers(charge("PAID"));
 
-		this.provider.play(this.payment, SimulatedAct.PAY, null);
+		this.provider.play(this.payment, SimulatedAct.PAY);
 
 		Received sent = this.service.received().getFirst();
 		assertThat(sent.address()).isEqualTo("/simulation/charges/" + this.payment + "/payment");
 		assertThat(sent.body()).isEqualTo("{\"approved\":true}");
+	}
+
+	// Who pays is the customer. The calls of this service that failed do not stop them,
+	// and
+	// what they do is not a sign that the calls of this service are going well.
+	@Test
+	void letsThePersonPayWhileTheCircuitIsOpen() {
+		this.service.answers(Answer.of(503, JSON, "{}"));
+		for (int i = 0; i < 5; i++) {
+			assertFailure(Outcome.FAILED);
+		}
+		this.service.answers(charge("PAID"));
+
+		this.provider.play(this.payment, SimulatedAct.PAY);
+
+		assertThat(this.service.received().getLast().address())
+			.isEqualTo("/simulation/charges/" + this.payment + "/payment");
+		assertFailure(Outcome.NOT_SENT);
 	}
 
 	@Test
@@ -180,7 +198,7 @@ class HttpProviderTests {
 		for (int status : List.of(404, 409)) {
 			this.service.answers(Answer.of(status, JSON, "{}"));
 			assertThatExceptionOfType(NotWaitingForPaymentException.class)
-				.isThrownBy(() -> this.provider.play(this.payment, SimulatedAct.PAY, null));
+				.isThrownBy(() -> this.provider.play(this.payment, SimulatedAct.PAY));
 		}
 	}
 

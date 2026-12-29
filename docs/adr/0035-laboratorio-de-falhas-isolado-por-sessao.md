@@ -18,7 +18,7 @@ Os requisitos RF30 e RF31 pedem uma tela em que o Administrador provoca uma falh
 6. **Tudo tem prazo.** Uma falha se desliga sozinha em 10 minutos, e uma sessão termina com 30 minutos sem uso. São no máximo cinco sessões abertas. Nada depende de uma rotina de limpeza: quem lê compara os horários com o relógio.
 7. **Restaurar tudo desliga na hora.** As mensagens que já foram para a DLQ esperam uma decisão, e, enquanto a sessão está aberta, só ela as reprocessa ou descarta. Depois que ela termina, qualquer Administrador decide.
 8. **O que é do laboratório tem marca e fica fora dos números.** Os pedidos aparecem para todos, com a marca **Laboratório**. O Painel, os alertas dele e o histórico do cliente não os contam.
-9. **O simulador do provedor também é da sessão.** Recusar um PIX e repetir uma confirmação valem só para os pagamentos dela. No laboratório, o PIX vence em 2 minutos, e não em 15.
+9. **O simulador do provedor também é da sessão.** Recusar um PIX e repetir uma confirmação valem só para os pagamentos dela. No laboratório, o PIX vence em 2 minutos, e não em 15. Quem age ali é o cliente, e não a Pedimova: um circuito aberto não o impede de pagar, e o que ele faz não conta no circuito.
 
 ## Consequências
 

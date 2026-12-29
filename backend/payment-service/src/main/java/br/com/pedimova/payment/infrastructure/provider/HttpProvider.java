@@ -66,9 +66,11 @@ class HttpProvider implements Provider {
 		};
 	}
 
+	// The customer has nothing to do with the circuit, which is about the calls of this
+	// service: an open one does not stop them, and what they do does not count in it.
 	@Override
-	public void play(UUID paymentId, SimulatedAct act, String labSession) {
-		Answer answer = this.circuits.of(labSession).make(() -> send((client) -> switch (act) {
+	public void play(UUID paymentId, SimulatedAct act) {
+		Answer answer = send((client) -> switch (act) {
 			case PAY,
 					REFUSE ->
 				client.post()
@@ -76,7 +78,7 @@ class HttpProvider implements Provider {
 					.contentType(MediaType.APPLICATION_JSON)
 					.body(new Simulation(act == SimulatedAct.PAY));
 			case CONFIRM_AGAIN -> client.post().uri("/simulation/charges/{id}/confirmation", paymentId);
-		}));
+		});
 		if (HttpStatus.CONFLICT.isSameCodeAs(answer.status()) || HttpStatus.NOT_FOUND.isSameCodeAs(answer.status())) {
 			throw new NotWaitingForPaymentException(paymentId);
 		}

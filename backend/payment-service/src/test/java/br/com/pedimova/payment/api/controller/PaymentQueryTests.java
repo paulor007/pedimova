@@ -189,7 +189,7 @@ class PaymentQueryTests {
 	void paysInTheSimulatedProvider() {
 		assertThat(this.mvc.post().uri("/payments/{id}/simulated-payment", this.waiting)).hasStatus(202);
 
-		verify(this.provider).play(this.waiting, SimulatedAct.PAY, null);
+		verify(this.provider).play(this.waiting, SimulatedAct.PAY);
 	}
 
 	// The faults made on purpose stay in the lab.
@@ -200,7 +200,7 @@ class PaymentQueryTests {
 			.bodyJson()
 			.extractingPath("$.type")
 			.isEqualTo("urn:pedimova:problem:another-lab-session");
-		verify(this.provider, never()).play(any(), any(), any());
+		verify(this.provider, never()).play(any(), any());
 	}
 
 	// The code of a session is on its orders, for everyone to see. It is not enough.
@@ -213,7 +213,7 @@ class PaymentQueryTests {
 				assertThat(play(payment, act, baggage)).hasStatus(403);
 			}
 		}
-		verify(this.provider, never()).play(any(), any(), any());
+		verify(this.provider, never()).play(any(), any());
 
 		assertThat(play(payment, "simulated-payment", "pedimova.lab=" + SESSION)).hasStatus(202);
 		assertThat(play(payment, "simulated-refusal", "pedimova.lab=" + SESSION)).hasStatus(202);
@@ -221,7 +221,7 @@ class PaymentQueryTests {
 
 		InOrder inOrder = inOrder(this.provider);
 		for (SimulatedAct act : SimulatedAct.values()) {
-			inOrder.verify(this.provider).play(payment, act, SESSION);
+			inOrder.verify(this.provider).play(payment, act);
 		}
 	}
 
@@ -243,7 +243,7 @@ class PaymentQueryTests {
 
 	@Test
 	void saysWhyItCouldNotPay() {
-		willThrow(new NotWaitingForPaymentException(this.refunded)).given(this.provider).play(any(), any(), any());
+		willThrow(new NotWaitingForPaymentException(this.refunded)).given(this.provider).play(any(), any());
 		assertThat(this.mvc.post().uri("/payments/{id}/simulated-payment", this.refunded)).hasStatus(409)
 			.bodyJson()
 			.extractingPath("$.type")
@@ -251,7 +251,7 @@ class PaymentQueryTests {
 
 		willThrow(new ProviderNotAnsweringException(ProviderAttempt.Outcome.NOT_SENT, "the circuit is open"))
 			.given(this.provider)
-			.play(any(), any(), any());
+			.play(any(), any());
 		assertThat(this.mvc.post().uri("/payments/{id}/simulated-payment", this.waiting)).hasStatus(503)
 			.bodyJson()
 			.extractingPath("$.type")

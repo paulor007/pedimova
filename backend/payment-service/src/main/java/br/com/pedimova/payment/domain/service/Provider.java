@@ -22,10 +22,9 @@ public interface Provider {
 	/**
 	 * Plays the person with the code of a PIX (RF31). Only the simulated provider has
 	 * this.
-	 * @param labSession the session of the lab of the payment, or null
 	 * @throws br.com.pedimova.payment.domain.exception.NotWaitingForPaymentException when
 	 * the provider takes no such thing for this charge
 	 */
-	void play(UUID paymentId, SimulatedAct act, String labSession);
+	void play(UUID paymentId, SimulatedAct act);
 
 }
