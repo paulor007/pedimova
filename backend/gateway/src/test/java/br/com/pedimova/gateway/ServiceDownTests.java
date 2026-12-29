@@ -40,6 +40,7 @@ class ServiceDownTests {
 			registry.add("pedimova.services.orders", () -> address);
 			registry.add("pedimova.services.payments", () -> address);
 			registry.add("pedimova.services.notifications", () -> address);
+			registry.add("pedimova.services.ops", () -> address);
 		}
 		TestIdentityProvider.register(registry);
 	}
@@ -64,6 +65,8 @@ class ServiceDownTests {
 		assertThat(output).contains("payments gave no answer: UNAVAILABLE");
 		assertThat(get("/api/notifications/orders/1042").statusCode()).isEqualTo(503);
 		assertThat(output).contains("notifications gave no answer: UNAVAILABLE");
+		assertThat(get("/api/ops/events").statusCode()).isEqualTo(503);
+		assertThat(output).contains("ops gave no answer: UNAVAILABLE");
 	}
 
 	@Test

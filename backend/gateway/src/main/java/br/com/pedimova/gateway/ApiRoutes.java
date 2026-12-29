@@ -82,6 +82,16 @@ class ApiRoutes {
 			.build();
 	}
 
+	@Bean
+	RouterFunction<ServerResponse> opsRoutes(ServiceAddresses services) {
+		return route("ops").route(RequestPredicates.path("/api/ops/**").and(withoutDotSegments()), http())
+			.before(uri(services.ops()))
+			.before(stripPrefix(1))
+			.onError(ResourceAccessException.class,
+					(failure, request) -> ServiceFailure.of((ResourceAccessException) failure).answer("ops"))
+			.build();
+	}
+
 	/**
 	 * The exchange of a card for a token (ADR 0025). With a real provider the page would
 	 * call its address; the simulated one has none that a browser knows. The token of the
