@@ -262,7 +262,7 @@ jobs:
   platform:
     name: Platform
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       E2E_BROWSERS: chromium
       E2E_COMPOSE_PROJECT: pedimova
@@ -326,6 +326,10 @@ jobs:
 
       - name: Panel
         run: npm run e2e:painel
+        working-directory: frontend
+
+      - name: Events between the services
+        run: npm run e2e:eventos
         working-directory: frontend
 
       - name: Access and profiles

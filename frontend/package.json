@@ -22,6 +22,7 @@
     "e2e:pagamentos": "node --test --test-concurrency=1 e2e/pagamentos.e2e.ts",
     "e2e:entregas": "node --test --test-concurrency=1 e2e/entregas.e2e.ts",
     "e2e:notificacoes": "node --test --test-concurrency=1 e2e/notificacoes.e2e.ts",
+    "e2e:eventos": "node --test --test-concurrency=1 e2e/eventos.e2e.ts",
     "e2e:painel": "node --test --test-concurrency=1 e2e/painel.e2e.ts",
     "e2e:plataforma": "node --test --test-concurrency=1 e2e/plataforma.e2e.ts"
   },
