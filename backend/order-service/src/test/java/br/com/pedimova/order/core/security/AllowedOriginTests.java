@@ -47,7 +47,8 @@ class AllowedOriginTests {
 			.hasHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, ALLOWED)
 			.doesNotContainHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS);
 		assertThat(preflight.getResponse().getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS))
-			.containsIgnoringCase("authorization");
+			.containsIgnoringCase("authorization")
+			.containsIgnoringCase("x-lab-session");
 	}
 
 	// The browser only sends the key of a new order if the preflight lets it
@@ -88,7 +89,8 @@ class AllowedOriginTests {
 			.uri("/orders/{number}", "1001")
 			.header(HttpHeaders.ORIGIN, origin)
 			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, method)
-			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type,idempotency-key")
+			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS,
+					"authorization,content-type,idempotency-key,x-lab-session")
 			.exchange();
 	}
 

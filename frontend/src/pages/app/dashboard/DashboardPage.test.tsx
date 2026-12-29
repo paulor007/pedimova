@@ -177,7 +177,7 @@ describe("the numbers of the panel (RF26)", () => {
     await userEvent.click(page.getByRole("link", { name: "Pago 1 pedido" }));
     expect(router.state.location.pathname).toBe("/app/pedidos");
     expect(router.state.location.search).toBe(
-      `?situacao=PAID&de=${calendarDay(Date.now(), 6)}`,
+      `?situacao=PAID&de=${calendarDay(Date.now(), 6)}&origem=comum`,
     );
   });
 });
@@ -218,6 +218,7 @@ describe("what needs attention", () => {
     expect(payments.service.list.mock.lastCall?.[0]).toEqual({
       statuses: ["AWAITING_PAYMENT"],
       methods: ["PIX"],
+      lab: false,
       sortColumn: "expiresAt",
       direction: "asc",
     });

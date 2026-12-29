@@ -70,6 +70,8 @@ public class Payment {
 
 	private Boolean refundLate;
 
+	private String labSession;
+
 	@Enumerated(EnumType.STRING)
 	private ProviderStep step;
 
@@ -109,6 +111,7 @@ public class Payment {
 		this.method = request.method();
 		this.amountCents = request.amountCents();
 		this.cardToken = (request.method() == PaymentMethod.CARD) ? request.cardToken() : null;
+		this.labSession = request.labSession();
 		this.status = PaymentStatus.AWAITING_PROVIDER;
 		this.createdAt = now;
 		this.updatedAt = now;
@@ -149,7 +152,8 @@ public class Payment {
 	 */
 	public ProviderCall begin(Instant now, Duration limit) {
 		this.busyUntil = now.plus(limit);
-		return new ProviderCall(this.id, this.step, this.method, this.amountCents, this.cardToken, this.traceParent);
+		return new ProviderCall(this.id, this.step, this.method, this.amountCents, this.cardToken, this.traceParent,
+				this.labSession);
 	}
 
 	/** The provider answered the call. */
@@ -466,6 +470,11 @@ public class Payment {
 	/** Each confirmation that came, the first one first. */
 	public List<PaymentConfirmation> getConfirmations() {
 		return Collections.unmodifiableList(this.confirmations);
+	}
+
+	/** The session of the lab its order was created in (RN27); null for nearly all. */
+	public String getLabSession() {
+		return this.labSession;
 	}
 
 	public Instant getCreatedAt() {

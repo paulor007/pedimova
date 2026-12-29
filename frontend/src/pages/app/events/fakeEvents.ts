@@ -68,6 +68,8 @@ export function deadOf(
     reason: "NotificationGivenUpException",
     attempts: 5,
     traceId: null,
+    labSession: null,
+    reserved: false,
     ...changes,
   };
 }

@@ -9,6 +9,8 @@ import { GridBackground } from "../components/ui/GridBackground";
 import { SkipLink } from "../components/ui/SkipLink";
 import { pageTitle } from "../config/brand";
 import type { appLoader } from "../auth/authRoutes";
+import { LabBanner } from "../pages/app/lab/LabBanner";
+import { LabSessionProvider } from "../pages/app/lab/LabSessionProvider";
 
 /** Shell of the internal area: side menu, top bar and the current screen. */
 export function AppLayout() {
@@ -36,18 +38,23 @@ export function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <AppTopBar title={title} session={session} />
 
-        <main
-          id="conteudo"
-          tabIndex={-1}
-          className="page-container flex-1 py-8 outline-none lg:py-10"
-        >
-          {/*
-           * Keyed by profile: when the session changes to another profile,
-           * the screen starts over instead of keeping an error or state that
-           * belonged to the previous one.
-           */}
-          <Outlet key={session.profile} />
-        </main>
+        <LabSessionProvider profile={session.profile}>
+          {/* The lab itself says it better. */}
+          {module !== "lab" && <LabBanner />}
+
+          <main
+            id="conteudo"
+            tabIndex={-1}
+            className="page-container flex-1 py-8 outline-none lg:py-10"
+          >
+            {/*
+             * Keyed by profile: when the session changes to another profile,
+             * the screen starts over instead of keeping an error or state that
+             * belonged to the previous one.
+             */}
+            <Outlet key={session.profile} />
+          </main>
+        </LabSessionProvider>
       </div>
 
       {/* Two minutes before the session ends for lack of use. */}

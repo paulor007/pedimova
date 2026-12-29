@@ -1,6 +1,7 @@
 package br.com.pedimova.payment.infrastructure.provider;
 
 import java.net.URI;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -16,6 +17,7 @@ import br.com.pedimova.payment.domain.model.ProviderCall;
 import br.com.pedimova.payment.domain.model.ProviderCharge;
 import br.com.pedimova.payment.domain.model.ProviderCharge.State;
 import br.com.pedimova.payment.domain.model.ProviderStep;
+import br.com.pedimova.payment.domain.model.SimulatedAct;
 import br.com.pedimova.payment.domain.service.PaymentProperties;
 import br.com.pedimova.payment.infrastructure.provider.RecordingService.Answer;
 import br.com.pedimova.payment.infrastructure.provider.RecordingService.Received;
@@ -53,8 +55,8 @@ class HttpProviderTests {
 		requests.setReadTimeout(Duration.ofMillis(300));
 		this.provider = new HttpProvider(RestClient.builder().requestFactory(requests),
 				new ProviderProperties(URI.create(this.service.address()), "the-key"),
-				new PaymentProperties(Duration.ofMinutes(15), Duration.ofMinutes(10)), new ProviderCircuit(),
-				JsonMapper.builder().build());
+				new PaymentProperties(Duration.ofMinutes(15), Duration.ofMinutes(10), Duration.ofMinutes(2)),
+				new ProviderCircuits(Clock.systemUTC()), JsonMapper.builder().build());
 	}
 
 	@AfterEach
@@ -166,11 +168,29 @@ class HttpProviderTests {
 	void playsThePersonWhoPays() {
 		this.service.answers(charge("PAID"));
 
-		this.provider.simulatePayment(this.payment);
+		this.provider.play(this.payment, SimulatedAct.PAY);
 
 		Received sent = this.service.received().getFirst();
 		assertThat(sent.address()).isEqualTo("/simulation/charges/" + this.payment + "/payment");
 		assertThat(sent.body()).isEqualTo("{\"approved\":true}");
+	}
+
+	// Who pays is the customer. The calls of this service that failed do not stop them,
+	// and
+	// what they do is not a sign that the calls of this service are going well.
+	@Test
+	void letsThePersonPayWhileTheCircuitIsOpen() {
+		this.service.answers(Answer.of(503, JSON, "{}"));
+		for (int i = 0; i < 5; i++) {
+			assertFailure(Outcome.FAILED);
+		}
+		this.service.answers(charge("PAID"));
+
+		this.provider.play(this.payment, SimulatedAct.PAY);
+
+		assertThat(this.service.received().getLast().address())
+			.isEqualTo("/simulation/charges/" + this.payment + "/payment");
+		assertFailure(Outcome.NOT_SENT);
 	}
 
 	@Test
@@ -178,7 +198,7 @@ class HttpProviderTests {
 		for (int status : List.of(404, 409)) {
 			this.service.answers(Answer.of(status, JSON, "{}"));
 			assertThatExceptionOfType(NotWaitingForPaymentException.class)
-				.isThrownBy(() -> this.provider.simulatePayment(this.payment));
+				.isThrownBy(() -> this.provider.play(this.payment, SimulatedAct.PAY));
 		}
 	}
 
@@ -193,7 +213,7 @@ class HttpProviderTests {
 
 	private ProviderCall call(ProviderStep step, PaymentMethod method) {
 		return new ProviderCall(this.payment, step, method, 32880, (method == PaymentMethod.CARD) ? "card_1" : null,
-				null);
+				null, null);
 	}
 
 	private Answer charge(String status) {

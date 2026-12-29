@@ -28,6 +28,10 @@ export type OrderQuery = ListQuery<OrderSortColumn> &
     /** Orders in any of these situations; none means every situation */
     statuses?: readonly OrderStatus[];
     customerId?: CustomerId;
+    /** Only those of the lab, or only the others; both when it says nothing */
+    lab?: boolean;
+    /** Those of one session of the lab */
+    labSession?: string;
   }>;
 
 /** A line of the order list: what T04 shows of each order. */
@@ -41,6 +45,8 @@ export type OrderSummary = Readonly<{
   totalCents: number;
   paymentMethod: PaymentMethod;
   status: OrderStatus;
+  /** The session of the lab it was created in; null for the others (RN27) */
+  labSession: string | null;
 }>;
 
 /** An order as T06 shows it: its line in the list, and what is inside. */
@@ -73,6 +79,8 @@ export type OrderDraft = Readonly<{
   key: string;
   customerId: CustomerId;
   items: readonly Readonly<{ productId: ProductId; quantity: number }>[];
+  /** In the session of the lab of this browser, with what it broke (RN27) */
+  inLab: boolean;
 }> &
   (
     | Readonly<{ paymentMethod: "PIX" }>
@@ -106,7 +114,8 @@ export type OrderReadOptions = CallOptions &
  * Orders as the screens see them. A creation rejects with INVALID when the
  * customer (customerId) or a product (items.<id>) no longer can be used, with
  * ALREADY_RECORDED when its key made another order, and with UNAVAILABLE when
- * nobody knows, or when nothing was made. A cancellation rejects with OUTDATED
+ * nobody knows, or when nothing was made; and with LAB_ENDED when it is for the
+ * lab and this browser has no session any more. A cancellation rejects with OUTDATED
  * when the order went on since it was read, or cannot be cancelled any more.
  */
 export type OrderService = Readonly<{

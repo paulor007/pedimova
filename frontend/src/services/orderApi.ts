@@ -88,6 +88,7 @@ export interface OrderModel {
   id: string;
   itemCount: number;
   items: OrderItemModel[];
+  labSession: string | null;
   number: number;
   paymentMethod: "PIX" | "CARD";
   refund: OrderRefundModel | null;
@@ -115,6 +116,7 @@ export interface OrderSummaryModel {
   customer: OrderCustomerModel;
   id: string;
   itemCount: number;
+  labSession: string | null;
   number: number;
   paymentMethod: "PIX" | "CARD";
   status:
@@ -184,6 +186,8 @@ export interface OrderPaths {
         customerId?: string;
         createdFrom?: string;
         createdBefore?: string;
+        lab?: boolean;
+        labSession?: string;
         sortColumn?: "CREATED_AT" | "TOTAL";
         direction?: "ASC" | "DESC";
         page?: number;

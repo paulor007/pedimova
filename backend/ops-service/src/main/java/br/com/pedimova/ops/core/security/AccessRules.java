@@ -25,10 +25,15 @@ public final class AccessRules {
 	 * The rules in the order they are checked: the first that matches a request decides.
 	 */
 	public static final List<Rule> RULES = List.of(
-			Rule.reads(List.of("/ops/events", "/ops/events/*", "/ops/dead-letters", "/ops/dead-letters/count",
-					"/ops/monitoring"), EnumSet.of(AccessProfile.ADMIN)),
-			Rule.creations(List.of("/ops/dead-letters/*/*/redelivery"), EnumSet.of(AccessProfile.ADMIN)),
-			Rule.deletions(List.of("/ops/dead-letters/*/*"), EnumSet.of(AccessProfile.ADMIN)));
+			Rule.reads(
+					List.of("/ops/events", "/ops/events/*", "/ops/dead-letters", "/ops/dead-letters/count",
+							"/ops/monitoring", "/ops/lab", "/ops/lab/session/circuit"),
+					EnumSet.of(AccessProfile.ADMIN)),
+			Rule.creations(List.of("/ops/dead-letters/*/*/redelivery", "/ops/lab/sessions"),
+					EnumSet.of(AccessProfile.ADMIN)),
+			Rule.changes(List.of("/ops/lab/session/faults/*"), EnumSet.of(AccessProfile.ADMIN)),
+			Rule.deletions(List.of("/ops/dead-letters/*/*", "/ops/lab/session", "/ops/lab/session/faults",
+					"/ops/lab/session/faults/*"), EnumSet.of(AccessProfile.ADMIN)));
 
 	private static final PathPatternParser PARSER = new PathPatternParser();
 
@@ -65,6 +70,10 @@ public final class AccessRules {
 
 		static Rule creations(List<String> patterns, Set<AccessProfile> profiles) {
 			return new Rule(HttpMethod.POST, patterns, profiles);
+		}
+
+		static Rule changes(List<String> patterns, Set<AccessProfile> profiles) {
+			return new Rule(HttpMethod.PUT, patterns, profiles);
 		}
 
 		static Rule deletions(List<String> patterns, Set<AccessProfile> profiles) {

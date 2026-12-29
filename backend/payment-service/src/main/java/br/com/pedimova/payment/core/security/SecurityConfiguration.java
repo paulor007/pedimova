@@ -3,6 +3,8 @@ package br.com.pedimova.payment.core.security;
 import java.time.Duration;
 import java.util.List;
 
+import br.com.pedimova.payment.core.tracing.LabSession;
+
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -154,7 +156,7 @@ class SecurityConfiguration {
 			CorsConfiguration cors = new CorsConfiguration();
 			cors.setAllowedOrigins(properties.allowedOrigins());
 			cors.setAllowedMethods(List.of("GET", "POST"));
-			cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
+			cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, LabSession.KEY_HEADER));
 			cors.setAllowCredentials(false);
 			cors.setMaxAge(Duration.ofMinutes(10));
 			source.registerCorsConfiguration("/**", cors);

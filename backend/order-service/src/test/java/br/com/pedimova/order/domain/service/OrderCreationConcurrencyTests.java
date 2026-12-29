@@ -80,7 +80,8 @@ class OrderCreationConcurrencyTests {
 		try (ExecutorService requests = Executors.newFixedThreadPool(REQUESTS)) {
 			List<Future<Long>> answers = new ArrayList<>();
 			for (int i = 0; i < REQUESTS; i++) {
-				answers.add(requests.submit(() -> this.orderCreationService.create(key, draft, account).getNumber()));
+				answers.add(
+						requests.submit(() -> this.orderCreationService.create(key, draft, account, null).getNumber()));
 			}
 			for (Future<Long> answer : answers) {
 				numbers.add(answer.get());

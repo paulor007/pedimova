@@ -148,7 +148,10 @@ export async function tokenOf(number: string): Promise<string> {
   return ((await answer.json()) as { token: string }).token;
 }
 
-/** Paid by PIX, unless there is a card. */
+/**
+ * Paid by PIX, unless there is a card; and of nobody's lab, unless there is the
+ * key of a session, which only counts from the Administrador.
+ */
 export function create(
   customerId: string,
   items: readonly Item[],
@@ -156,10 +159,14 @@ export function create(
     key = randomUUID(),
     as = attendant,
     cardToken,
-  }: { key?: string; as?: Api; cardToken?: string } = {},
+    labKey,
+  }: { key?: string; as?: Api; cardToken?: string; labKey?: string } = {},
 ): Promise<APIResponse> {
   return as.post("/orders", {
-    headers: { "Idempotency-Key": key },
+    headers: {
+      "Idempotency-Key": key,
+      ...(labKey !== undefined && { "X-Lab-Session": labKey }),
+    },
     data: {
       customerId,
       items,

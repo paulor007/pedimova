@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
+import br.com.pedimova.notification.core.tracing.LabSession;
 import br.com.pedimova.notification.domain.model.Notification;
 import br.com.pedimova.notification.domain.model.NotificationStatus;
 import br.com.pedimova.notification.domain.model.OrderNews;
@@ -78,18 +79,22 @@ public class NotificationService {
 			this.notifications.record(news, NotificationStatus.FAILED, attempts, null);
 			throw new NotificationGivenUpException(attempts);
 		}
-		Duration pause = this.pauses.get(attempts - 1);
+		// Who is in the lab waits to see the message given up: always the shortest pause,
+		// in its own queue, where every message waits for the same time.
+		int queue = (LabSession.current() != null) ? 1 : attempts;
+		Duration pause = this.pauses.get(queue - 1);
 		this.notifications.record(news, NotificationStatus.RETRYING, attempts, this.clock.instant().plus(pause));
-		return new NextTry(attempts, pause);
+		return new NextTry(attempts, queue, pause);
 	}
 
 	/**
 	 * An attempt to make later.
 	 *
 	 * @param afterAttempt how many attempts failed until now
+	 * @param queue where to wait for it: the first retry queue, the second...
 	 * @param pause how long to wait for it
 	 */
-	public record NextTry(int afterAttempt, Duration pause) {
+	public record NextTry(int afterAttempt, int queue, Duration pause) {
 	}
 
 }

@@ -3,6 +3,8 @@ package br.com.pedimova.ops.core.security;
 import java.time.Duration;
 import java.util.List;
 
+import br.com.pedimova.ops.core.tracing.LabBaggage;
+
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -37,8 +39,8 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * <p>
  * The API keeps no session and reads no cookie: the token comes in the Authorization
  * header of each request, which a page of another site cannot add on its own. That is why
- * CSRF protection is off. Only the health check and the API description answer without a
- * token.
+ * CSRF protection is off. Only the health check, the API description and the faults of
+ * the lab, which other programs of the inner network ask for, answer without a token.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(SecurityProperties.class)
@@ -84,6 +86,8 @@ class SecurityConfiguration {
 			AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry requests) {
 		requests.requestMatchers("/error").permitAll();
 		requests.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll();
+		// LabFaultController: no route of the gateway leads to it.
+		requests.requestMatchers(HttpMethod.GET, "/lab/faults/*").permitAll();
 		requests
 			.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
 			.permitAll();
@@ -148,8 +152,8 @@ class SecurityConfiguration {
 		if (!properties.allowedOrigins().isEmpty()) {
 			CorsConfiguration cors = new CorsConfiguration();
 			cors.setAllowedOrigins(properties.allowedOrigins());
-			cors.setAllowedMethods(List.of("GET", "POST", "DELETE"));
-			cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION));
+			cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
+			cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, LabBaggage.KEY_HEADER));
 			cors.setAllowCredentials(false);
 			cors.setMaxAge(Duration.ofMinutes(10));
 			source.registerCorsConfiguration("/**", cors);

@@ -47,6 +47,8 @@ export type CreatedPeriod = Readonly<{
  *   recorded with other values; nothing else was.
  * - FORBIDDEN: the profile of the session may not do this; the API refused
  *   it, whatever the screen showed.
+ * - LAB_FULL: every place of the lab is taken (RN31); one opens by itself.
+ * - LAB_ENDED: the session of the lab of this browser is over (RN29).
  * - SESSION_ENDED: the API no longer accepts the session; entering again is
  *   the way on.
  */
@@ -59,6 +61,8 @@ export type ServiceErrorKind =
   | "UNCONFIRMED"
   | "ALREADY_RECORDED"
   | "FORBIDDEN"
+  | "LAB_FULL"
+  | "LAB_ENDED"
   | "SESSION_ENDED";
 
 /**

@@ -28,7 +28,8 @@ public class OrderModelAssembler {
 
 	public OrderSummaryModel toSummary(Order order) {
 		return new OrderSummaryModel(order.getId(), order.getNumber(), order.getCreatedAt(), customerOf(order),
-				order.getItemCount(), order.getTotalCents(), order.getPaymentMethod(), order.getStatus());
+				order.getItemCount(), order.getTotalCents(), order.getPaymentMethod(), order.getStatus(),
+				order.getLabSession());
 	}
 
 	public OrderModel toModel(Order order) {
@@ -36,7 +37,7 @@ public class OrderModelAssembler {
 				customerOf(order), order.getItems().stream().map(OrderModelAssembler::toModel).toList(),
 				order.getItemCount(), order.getTotalCents(), order.getPaymentMethod(), order.getStatus(),
 				order.getCancellationReason(), order.getHistory().stream().map(OrderModelAssembler::toModel).toList(),
-				order.getTrackingCode(), toModel(order.getRefund()));
+				order.getTrackingCode(), toModel(order.getRefund()), order.getLabSession());
 	}
 
 	public OrderIndicatorsModel toModel(OrderIndicators indicators) {

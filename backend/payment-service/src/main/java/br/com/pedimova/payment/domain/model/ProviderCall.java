@@ -9,9 +9,10 @@ import java.util.UUID;
  * (RN19)
  * @param cardToken only for the charge of a card
  * @param traceParent the trace of the request that started the payment; may be null
+ * @param labSession the session of the lab of its order, or null
  */
 public record ProviderCall(UUID paymentId, ProviderStep step, PaymentMethod method, long amountCents, String cardToken,
-		String traceParent) {
+		String traceParent, String labSession) {
 
 	// Whoever prints it does not print the token.
 	@Override

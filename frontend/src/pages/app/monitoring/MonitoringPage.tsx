@@ -12,23 +12,22 @@ import { metricsUrl } from "../../../config/metrics";
 import { tracesUrl } from "../../../config/traces";
 import { PLATFORM_SERVICE } from "../../../domain/event";
 import {
-  CIRCUIT_STATE,
   PLATFORM_PROGRAM,
   PROGRAM_STATUS,
-  type Circuit,
   type PlatformHealth,
   type ProgramHealth,
   type ProgramStatus,
   type QueueLoad,
 } from "../../../domain/monitoring";
 import { cn } from "../../../lib/cn";
-import { formatCount } from "../../../lib/count";
 import { formatDuration } from "../../../lib/duration";
 import { useServices } from "../../../services/servicesContext";
 import { EVENTS_PATH } from "../events/eventPaths";
+import { LAB_PATH } from "../lab/labPaths";
 import { PanelPart } from "../records/PanelPart";
 import { UpToDate } from "../records/UpToDate";
 import { useFreshLoad } from "../records/useFreshLoad";
+import { CircuitLine } from "./CircuitLine";
 import { MONITORING_PAUSE_MS } from "./monitoringPaths";
 
 const percent = new Intl.NumberFormat("pt-BR", {
@@ -131,13 +130,20 @@ function Platform({ health }: { health: PlatformHealth }) {
           <ul className="divide-y divide-line">
             {health.circuits.map((circuit) => (
               <li
-                key={`${circuit.origin} ${circuit.destination}`}
+                key={`${circuit.origin} ${circuit.destination} ${circuit.session}`}
                 className="py-4 first:pt-0 last:pb-0"
               >
                 <CircuitLine circuit={circuit} />
               </li>
             ))}
           </ul>
+          {health.circuits.some(({ session }) => session !== null) && (
+            <p className="text-sm text-fg-muted">
+              Cada sessão do <TextLink to={LAB_PATH}>laboratório</TextLink> tem
+              o seu circuito, só para os pedidos dela. Se ele abrir, os outros
+              pedidos não são afetados.
+            </p>
+          )}
         </Card>
 
         <Card
@@ -258,42 +264,6 @@ function ProgramCard({ health }: { health: ProgramHealth }) {
       )}
     </Card>
   );
-}
-
-function CircuitLine({ circuit }: { circuit: Circuit }) {
-  const { origin, destination, state, calls, failures } = circuit;
-  const appearance = state === null ? null : CIRCUIT_STATE[state];
-
-  return (
-    <div className="grid gap-1.5 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <span className="font-mono wrap-anywhere">
-          {PLATFORM_PROGRAM[origin].name} <span aria-hidden="true">→</span>
-          <span className="sr-only">para</span>{" "}
-          {PLATFORM_PROGRAM[destination].name}
-        </span>
-        <StatusBadge tone={appearance?.tone ?? "neutral"}>
-          {appearance?.label ?? "Sem resposta"}
-        </StatusBadge>
-      </div>
-      <p className="text-fg-muted">
-        {appearance === null
-          ? "O serviço de origem não disse como ele está."
-          : `${appearance.meaning} ${lastCallsOf(calls, failures)}`}
-      </p>
-    </div>
-  );
-}
-
-function lastCallsOf(calls: number, failures: number): string {
-  if (calls === 0) {
-    return "Nenhuma chamada recente.";
-  }
-  const last =
-    calls === 1 ? "na última chamada" : `nas últimas ${calls} chamadas`;
-  return failures === 0
-    ? `Nenhuma falha ${last}.`
-    : `${formatCount(failures, "falha", "falhas")} ${last}.`;
 }
 
 function QueueLine({ load }: { load: QueueLoad }) {

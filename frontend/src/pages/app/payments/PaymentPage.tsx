@@ -2,6 +2,7 @@ import { CircleAlert, RotateCw, SearchX } from "lucide-react";
 import type { ReactNode } from "react";
 import { useParams } from "react-router";
 
+import { LabBadge } from "../../../components/app/LabBadge";
 import { ScreenHeader } from "../../../components/app/ScreenHeader";
 import { ScreenMessage } from "../../../components/app/ScreenMessage";
 import { Button } from "../../../components/ui/Button";
@@ -11,6 +12,7 @@ import { Skeleton } from "../../../components/ui/Skeleton";
 import { StateMessage } from "../../../components/ui/StateMessage";
 import { TextLink } from "../../../components/ui/TextLink";
 import { parseId } from "../../../domain/ids";
+import { shortLabCode } from "../../../domain/lab";
 import {
   DECLINE_REASON,
   PAYMENT_METHOD,
@@ -119,13 +121,26 @@ function PaymentContent({ payment }: { payment: PaymentRecord }) {
       <ScreenHeader
         module="payments"
         title={payment.shortId}
-        badge={<PaymentStatusBadge status={payment.status} />}
+        badge={
+          <>
+            <PaymentStatusBadge status={payment.status} />
+            {payment.labSession && <LabBadge />}
+          </>
+        }
       >
         <p className="text-sm text-fg-muted">
           Cobrança do{" "}
           <TextLink to={orderPath(payment.orderNumber)}>
             Pedido {payment.orderNumber}
           </TextLink>
+          {payment.labSession && (
+            <>
+              , da sessão de laboratório{" "}
+              <span className="font-mono text-xs">
+                {shortLabCode(payment.labSession)}
+              </span>
+            </>
+          )}
         </p>
       </ScreenHeader>
 

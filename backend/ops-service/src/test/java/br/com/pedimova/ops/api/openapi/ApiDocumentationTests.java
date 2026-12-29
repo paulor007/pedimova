@@ -63,6 +63,10 @@ class ApiDocumentationTests {
 		assertThat(responsesOf("/ops/events/{id}", "get")).containsOnlyKeys("200", "400", "401", "403", "404", "503");
 		assertThat(responsesOf("/ops/dead-letters", "get")).containsOnlyKeys("200", "400", "401", "403", "503");
 		assertThat(responsesOf("/ops/monitoring", "get")).containsOnlyKeys("200", "400", "401", "403", "503");
+		assertThat(responsesOf("/ops/lab", "get")).containsOnlyKeys("200", "400", "401", "403", "503");
+		assertThat(responsesOf("/ops/lab/sessions", "post")).containsOnlyKeys("201", "400", "401", "403", "409", "503");
+		assertThat(responsesOf("/ops/lab/session/faults/{fault}", "put")).containsOnlyKeys("200", "400", "401", "403",
+				"409", "503");
 		assertThat(responsesOf("/ops/dead-letters/{queue}/{key}/redelivery", "post")).containsOnlyKeys("204", "400",
 				"401", "403", "404", "503");
 		assertThat(responsesOf("/ops/dead-letters/{queue}/{key}", "delete")).containsOnlyKeys("204", "400", "401",
@@ -74,7 +78,8 @@ class ApiDocumentationTests {
 	@Test
 	void describesWhoMayCallEachRoute() {
 		assertThat(forbiddenOf("/ops/events", "get")).endsWith("only ADMIN may call it");
-		assertThat(forbiddenOf("/ops/dead-letters/{queue}/{key}", "delete")).endsWith("only ADMIN may call it");
+		assertThat(forbiddenOf("/ops/dead-letters/{queue}/{key}", "delete")).contains("only ADMIN may call it")
+			.contains("urn:pedimova:problem:another-lab-session");
 	}
 
 	// The whole API asks for a bearer token, and says which.
@@ -109,7 +114,7 @@ class ApiDocumentationTests {
 			.extractingPath("$.components.schemas.DeadLetterModel.required")
 			.asArray()
 			.containsExactlyInAnyOrder("queue", "key", "service", "eventId", "type", "orderNumber", "diedAt", "reason",
-					"attempts", "traceId");
+					"attempts", "traceId", "labSession", "reserved");
 		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
 			.extractingPath("$.components.schemas.DeliveryModel.properties.nextTryAt.type")
 			.asArray()

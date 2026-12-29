@@ -88,7 +88,7 @@ class NotificationServiceTests {
 			Optional<NextTry> nextTry = this.service.tell(this.news);
 
 			Notification waiting = theNotification();
-			assertThat(nextTry).hasValue(new NextTry(waiting.attempts(), pause));
+			assertThat(nextTry).hasValue(new NextTry(waiting.attempts(), waiting.attempts(), pause));
 			assertThat(waiting.status()).isEqualTo(NotificationStatus.RETRYING);
 			assertThat(waiting.nextTryAt()).isCloseTo(Instant.now().plus(pause), within(Duration.ofSeconds(5)));
 		}

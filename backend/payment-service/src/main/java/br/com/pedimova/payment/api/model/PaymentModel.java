@@ -16,11 +16,13 @@ import br.com.pedimova.payment.domain.model.ProviderAttempt;
  * @param nextAttemptAt when the provider is asked again; only while it made no charge
  * @param charge null while the provider made none
  * @param refund null when nothing went back
+ * @param labSession the session of the lab its order was created in, by its code; null
+ * for the others (RN27)
  */
 public record PaymentModel(UUID id, String shortId, UUID orderId, long orderNumber, PaymentMethod method,
 		long amountCents, PaymentStatus status, DeclineReason declineReason, Instant nextAttemptAt, ChargeModel charge,
 		List<ProviderAttemptModel> attempts, List<ConfirmationModel> confirmations, RefundModel refund,
-		Instant createdAt, Instant updatedAt) {
+		Instant createdAt, Instant updatedAt, String labSession) {
 
 	/** The charge at the provider: a PIX has a code and a deadline, and a card digits. */
 	public record ChargeModel(String providerChargeId, String pixCode, Instant expiresAt, String cardLastDigits) {

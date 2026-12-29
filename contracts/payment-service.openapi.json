@@ -176,6 +176,12 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "labSession" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "method" : {
             "enum" : [
               "PIX",
@@ -236,6 +242,7 @@
           "createdAt",
           "declineReason",
           "id",
+          "labSession",
           "method",
           "nextAttemptAt",
           "orderId",
@@ -267,6 +274,12 @@
           "id" : {
             "format" : "uuid",
             "type" : "string"
+          },
+          "labSession" : {
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "method" : {
             "enum" : [
@@ -304,6 +317,7 @@
           "createdAt",
           "expiresAt",
           "id",
+          "labSession",
           "method",
           "orderNumber",
           "shortId",
@@ -468,6 +482,22 @@
             "required" : false,
             "schema" : {
               "format" : "date-time",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "lab",
+            "required" : false,
+            "schema" : {
+              "type" : "boolean"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "labSession",
+            "required" : false,
+            "schema" : {
               "type" : "string"
             }
           },
@@ -728,6 +758,90 @@
         ]
       }
     },
+    "/payments/{id}/simulated-confirmation" : {
+      "post" : {
+        "operationId" : "confirmAgain",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "202" : {
+            "description" : "Accepted"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Only ADMIN may call this route; and, for a payment of the lab, only from the session that created its order, with the header X-Lab-Session (type is urn:pedimova:problem:another-lab-session)"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "There is no such payment"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The payment is not waiting to be paid (type is urn:pedimova:problem:not-waiting-for-payment)"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The payment provider does not answer (type is urn:pedimova:problem:provider-unavailable); or the token could not be checked"
+          }
+        },
+        "tags" : [
+          "simulated-payment-controller"
+        ]
+      }
+    },
     "/payments/{id}/simulated-payment" : {
       "post" : {
         "operationId" : "pay",
@@ -774,7 +888,91 @@
                 }
               }
             },
-            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+            "description" : "Only ADMIN may call this route; and, for a payment of the lab, only from the session that created its order, with the header X-Lab-Session (type is urn:pedimova:problem:another-lab-session)"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "There is no such payment"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The payment is not waiting to be paid (type is urn:pedimova:problem:not-waiting-for-payment)"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The payment provider does not answer (type is urn:pedimova:problem:provider-unavailable); or the token could not be checked"
+          }
+        },
+        "tags" : [
+          "simulated-payment-controller"
+        ]
+      }
+    },
+    "/payments/{id}/simulated-refusal" : {
+      "post" : {
+        "operationId" : "refuse",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "202" : {
+            "description" : "Accepted"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter or a field out of its rules; errors points at each field"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Only ADMIN may call this route; and, for a payment of the lab, only from the session that created its order, with the header X-Lab-Session (type is urn:pedimova:problem:another-lab-session)"
           },
           "404" : {
             "content" : {

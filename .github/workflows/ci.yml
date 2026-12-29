@@ -336,6 +336,10 @@ jobs:
         run: npm run e2e:monitoramento
         working-directory: frontend
 
+      - name: Lab of faults
+        run: npm run e2e:laboratorio
+        working-directory: frontend
+
       - name: Access and profiles
         run: npm run e2e:acesso
         working-directory: frontend

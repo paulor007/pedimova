@@ -40,7 +40,7 @@ class RetryQueues {
 	 * @throws RetryNotKeptException when RabbitMQ does not say that it keeps it
 	 */
 	void waitForNextTry(Message message, NextTry nextTry) {
-		String queue = OrderEventListener.QUEUE + ".retry-" + nextTry.afterAttempt();
+		String queue = OrderEventListener.QUEUE + ".retry-" + nextTry.queue();
 		CorrelationData correlation = new CorrelationData(message.getMessageProperties().getMessageId());
 		try {
 			this.rabbitTemplate.send(EXCHANGE, queue, copyOf(message, nextTry.pause()), correlation);
@@ -60,7 +60,7 @@ class RetryQueues {
 	}
 
 	// A new message, without what RabbitMQ wrote on the last one about its way until
-	// here. The trace goes on by itself.
+	// here. The trace goes on by itself, and so does the session of the lab.
 	private static Message copyOf(Message message, Duration pause) {
 		return MessageBuilder.withBody(message.getBody())
 			.setContentType(message.getMessageProperties().getContentType())

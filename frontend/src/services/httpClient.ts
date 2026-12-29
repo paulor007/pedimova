@@ -199,6 +199,12 @@ const IN_USE =
   "Este cadastro já foi usado e não pode ser excluído. Você pode desativá-lo.";
 const ALREADY_RECORDED =
   "Uma tentativa anterior já foi registrada. Confira antes de repetir.";
+export const LAB_ENDED =
+  "A sessão de laboratório deste navegador terminou. Inicie outra para continuar.";
+const LAB_FULL =
+  "Todas as vagas do laboratório estão ocupadas. Tente de novo em instantes.";
+const ANOTHER_LAB_SESSION =
+  "Isto é de outra sessão de laboratório, e só o navegador que a abriu pode mexer.";
 const UNCONFIRMED =
   "O que você digitou não é o código deste cadastro. Nada foi excluído.";
 
@@ -219,6 +225,10 @@ const CUSTOMER_UNAVAILABLE = "urn:pedimova:problem:customer-unavailable";
 const PRODUCTS_UNAVAILABLE = "urn:pedimova:problem:products-unavailable";
 /** The type of a card that is not one of the tests, from the provider. */
 const CARD_NOT_ACCEPTED = "urn:pedimova:problem:card-not-accepted";
+/** The types of the lab (ADR 0035): no place, no session, and not one's own. */
+const LAB_IS_FULL = "urn:pedimova:problem:lab-full";
+const LAB_SESSION_NOT_OPEN = "urn:pedimova:problem:lab-session-not-open";
+const OF_ANOTHER_LAB_SESSION = "urn:pedimova:problem:another-lab-session";
 /** The rule of the fields of those two, which the API names by their type. */
 export const UNAVAILABLE_RECORD = "Unavailable";
 
@@ -228,6 +238,7 @@ export const UNAVAILABLE_RECORD = "Unavailable";
  *
  * - 400, and 409 with fields (a value already taken): INVALID;
  * - 409 with the type of a record in use: IN_USE;
+ * - 409 with the types of the lab: LAB_FULL and LAB_ENDED;
  * - 412 (another version), 428 (no version) and any other 409 (two changes
  *   at the same moment): OUTDATED;
  * - 422 with the type of a key already used: ALREADY_RECORDED;
@@ -257,6 +268,12 @@ export function failureOf(
     case 409:
       if (type === RECORD_IN_USE) {
         return new ServiceError("IN_USE", messages.inUse ?? IN_USE, { cause });
+      }
+      if (type === LAB_IS_FULL) {
+        return new ServiceError("LAB_FULL", LAB_FULL, { cause });
+      }
+      if (type === LAB_SESSION_NOT_OPEN) {
+        return new ServiceError("LAB_ENDED", LAB_ENDED, { cause });
       }
       return fields.length > 0
         ? new ServiceError("INVALID", messages.invalid ?? INVALID, {
@@ -308,7 +325,11 @@ export function failureOf(
     case 401:
       return new ServiceError("SESSION_ENDED", SESSION_ENDED, { cause });
     case 403:
-      return new ServiceError("FORBIDDEN", FORBIDDEN, { cause });
+      return new ServiceError(
+        "FORBIDDEN",
+        type === OF_ANOTHER_LAB_SESSION ? ANOTHER_LAB_SESSION : FORBIDDEN,
+        { cause },
+      );
     default:
       return new ServiceError(
         "UNAVAILABLE",

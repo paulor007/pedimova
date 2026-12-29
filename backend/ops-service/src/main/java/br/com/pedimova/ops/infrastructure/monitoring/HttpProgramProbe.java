@@ -48,8 +48,9 @@ class HttpProgramProbe implements ProgramProbe {
 
 	private static Optional<Circuit> read(PlatformProgram origin, JsonNode circuit) {
 		return PlatformProgram.named(circuit.path("destination").asString(""))
-			.map((destination) -> new Circuit(origin, destination, stateOf(circuit.path("state").asString("")),
-					circuit.path("calls").asInt(0), circuit.path("failures").asInt(0)));
+			.map((destination) -> new Circuit(origin, destination, circuit.path("session").asString(null),
+					stateOf(circuit.path("state").asString("")), circuit.path("calls").asInt(0),
+					circuit.path("failures").asInt(0)));
 	}
 
 	private static Circuit.State stateOf(String name) {

@@ -31,6 +31,7 @@ export function pixOf(
     expiresAt: "2026-12-28T14:45:02Z",
     createdAt,
     updatedAt: createdAt,
+    labSession: null,
     charge: {
       providerChargeId: `ch_${orderNumber}`,
       pixCode: `00020126PEDIMOVA${orderNumber}`,
@@ -57,7 +58,10 @@ export function paymentsApi(initial: readonly PaymentRecord[] = []) {
         .filter(
           (payment) =>
             (!query.statuses || query.statuses.includes(payment.status)) &&
-            (!query.methods || query.methods.includes(payment.method)),
+            (!query.methods || query.methods.includes(payment.method)) &&
+            (query.lab === undefined ||
+              query.lab === (payment.labSession !== null)) &&
+            (query.labSession ?? payment.labSession) === payment.labSession,
         )
         .toSorted((a, b) => b.orderNumber - a.orderNumber);
       return paginate(rows, query.page ?? 1, 20);
@@ -78,6 +82,10 @@ export function paymentsApi(initial: readonly PaymentRecord[] = []) {
         );
       }
     }),
+    simulateRefusal: vi.fn<PaymentService["simulateRefusal"]>(async () => {}),
+    repeatConfirmation: vi.fn<PaymentService["repeatConfirmation"]>(
+      async () => {},
+    ),
   } satisfies PaymentService;
 
   return {

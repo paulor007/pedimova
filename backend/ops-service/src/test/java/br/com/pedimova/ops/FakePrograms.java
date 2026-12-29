@@ -70,10 +70,15 @@ public final class FakePrograms implements AutoCloseable {
 	}
 
 	public void circuit(PlatformProgram program, String destination, String state, int calls, int failures) {
+		circuits(program, "{\"destination\":\"%s\",\"state\":\"%s\",\"calls\":%d,\"failures\":%d}"
+			.formatted(destination, state, calls, failures));
+	}
+
+	/** Its circuits, as it says them, one after the other. */
+	public void circuits(PlatformProgram program, String circuits) {
 		says(program, "/actuator/health/circuits", 200, """
-				{"status":"UP","components":{"circuitBreakers":{"status":"UP","details":{"circuits":[
-				 {"destination":"%s","state":"%s","calls":%d,"failures":%d}]}}}}
-				""".formatted(destination, state, calls, failures));
+				{"status":"UP","components":{"circuitBreakers":{"status":"UP","details":{"circuits":[%s]}}}}
+				""".formatted(circuits));
 	}
 
 	/** What Prometheus answers to a query, with samples such as {"job":"gateway"} 12. */

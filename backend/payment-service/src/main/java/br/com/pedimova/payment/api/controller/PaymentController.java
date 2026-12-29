@@ -44,9 +44,10 @@ class PaymentController {
 	PageModel<PaymentSummaryModel> list(@RequestParam(required = false) Set<PaymentStatus> status,
 			@RequestParam(required = false) Set<PaymentMethod> method,
 			@RequestParam(required = false) Instant createdFrom, @RequestParam(required = false) Instant createdBefore,
+			@RequestParam(required = false) Boolean lab, @RequestParam(required = false) String labSession,
 			@RequestParam(defaultValue = "CREATED_AT") PaymentSortColumn sortColumn,
 			@RequestParam(defaultValue = "DESC") Sort.Direction direction, @RequestParam(defaultValue = "1") int page) {
-		PaymentFilter filter = new PaymentFilter(status, method, createdFrom, createdBefore);
+		PaymentFilter filter = new PaymentFilter(status, method, createdFrom, createdBefore, lab, labSession);
 		return PageModel.of(this.paymentService.list(filter, sortColumn, direction, page)
 			.map(this.paymentModelAssembler::toSummary));
 	}

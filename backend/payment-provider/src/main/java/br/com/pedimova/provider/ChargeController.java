@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,8 +27,9 @@ class ChargeController {
 	}
 
 	@PutMapping
-	Charge make(@PathVariable UUID reference, @RequestBody @Valid ChargeRequest request) {
-		return this.charges.make(reference, request);
+	Charge make(@PathVariable UUID reference, @RequestBody @Valid ChargeRequest request,
+			@RequestAttribute(name = LabFaultInterceptor.REFUSE_CARDS, required = false) Boolean refuseCards) {
+		return this.charges.make(reference, request, Boolean.TRUE.equals(refuseCards));
 	}
 
 	@GetMapping

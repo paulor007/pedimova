@@ -27,6 +27,7 @@ const MATRIX: [Permission, string][] = [
   ["events:view", "✓ – – –"],
   ["events:manage", "✓ – – –"],
   ["monitoring:view", "✓ – – –"],
+  ["lab:use", "✓ – – –"],
 ];
 
 describe("the permission matrix", () => {

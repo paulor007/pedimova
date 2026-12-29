@@ -47,6 +47,7 @@ export interface PaymentModel {
   createdAt: string;
   declineReason: "REFUSED" | "PROVIDER_UNAVAILABLE" | null;
   id: string;
+  labSession: string | null;
   method: "PIX" | "CARD";
   nextAttemptAt: string | null;
   orderId: string;
@@ -69,6 +70,7 @@ export interface PaymentSummaryModel {
   createdAt: string;
   expiresAt: string | null;
   id: string;
+  labSession: string | null;
   method: "PIX" | "CARD";
   orderNumber: number;
   shortId: string;
@@ -123,6 +125,8 @@ export interface PaymentPaths {
         method?: ("PIX" | "CARD")[];
         createdFrom?: string;
         createdBefore?: string;
+        lab?: boolean;
+        labSession?: string;
         sortColumn?: "CREATED_AT" | "AMOUNT" | "EXPIRES_AT";
         direction?: "ASC" | "DESC";
         page?: number;
@@ -166,7 +170,39 @@ export interface PaymentPaths {
       };
     };
   };
+  "/payments/{id}/simulated-confirmation": {
+    post: {
+      path: {
+        id: string;
+      };
+      responses: {
+        202: null;
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        404: Problem;
+        409: Problem;
+        503: Problem;
+      };
+    };
+  };
   "/payments/{id}/simulated-payment": {
+    post: {
+      path: {
+        id: string;
+      };
+      responses: {
+        202: null;
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        404: Problem;
+        409: Problem;
+        503: Problem;
+      };
+    };
+  };
+  "/payments/{id}/simulated-refusal": {
     post: {
       path: {
         id: string;

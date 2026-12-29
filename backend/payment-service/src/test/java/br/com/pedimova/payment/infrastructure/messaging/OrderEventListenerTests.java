@@ -2,6 +2,7 @@ package br.com.pedimova.payment.infrastructure.messaging;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Map;
 import java.util.UUID;
 
 import br.com.pedimova.payment.Payments;
@@ -95,6 +96,28 @@ class OrderEventListenerTests {
 			.startsWith("00-" + TRACE + "-");
 	}
 
+	// It goes from the order to the payment, and from there to whatever the payment
+	// tells.
+	@Test
+	void keepsTheSessionOfTheLabOfTheOrder() {
+		send("payment.requested", requested("PIX"), "pedimova.lab=lab-7f3kq2m5xw4tb6ha");
+
+		eventually("AWAITING_PROVIDER");
+		assertThat(this.jdbc.sql("SELECT lab_session FROM payment").query(String.class).single())
+			.isEqualTo("lab-7f3kq2m5xw4tb6ha");
+		this.jdbc.sql("UPDATE payment SET status = 'DECLINED', decline_reason = 'REFUSED'").update();
+		assertThat(this.jdbc.sql("SELECT lab_session FROM outbox_event").query(String.class).single())
+			.isEqualTo("lab-7f3kq2m5xw4tb6ha");
+	}
+
+	@Test
+	void ignoresASessionThatIsNone() {
+		send("payment.requested", requested("PIX"), "pedimova.lab=lab-7F3K");
+
+		eventually("AWAITING_PROVIDER");
+		assertThat(this.jdbc.sql("SELECT count(lab_session) FROM payment").query(Integer.class).single()).isZero();
+	}
+
 	@Test
 	void cancelsThePaymentOfACancelledOrder() {
 		send("payment.requested", requested("PIX"));
@@ -157,12 +180,17 @@ class OrderEventListenerTests {
 	}
 
 	private String send(String type, String body) {
+		return send(type, body, null);
+	}
+
+	private String send(String type, String body, String baggage) {
 		String id = UUID.randomUUID().toString();
 		this.orders.send("pedimova.events", type,
 				MessageBuilder.withBody(body.getBytes(StandardCharsets.UTF_8))
 					.setContentType("application/json")
 					.setMessageId(id)
 					.setHeader("traceparent", "00-" + TRACE + "-00f067aa0ba902b7-01")
+					.copyHeaders((baggage != null) ? Map.of("baggage", baggage) : Map.of())
 					.build());
 		return id;
 	}

@@ -3,6 +3,7 @@ package br.com.pedimova.payment.domain.service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import br.com.pedimova.payment.domain.model.Payment;
@@ -41,13 +42,25 @@ public class ProviderCallService {
 		this.clock = clock;
 	}
 
-	/** The next call whose time has come, or empty when there is none. */
-	public Optional<ProviderCall> next() {
+	/**
+	 * The next call whose time has come, or empty when there is none.
+	 * @param labSession the session of the lab to call for; null for the shop, which
+	 * never waits for the lab (RN28)
+	 */
+	public Optional<ProviderCall> next(String labSession) {
 		Instant now = this.clock.instant();
-		return this.paymentRepository.findWaitingToChange(now, Limit.of(1))
+		return this.paymentRepository.findWaitingToChange(labSession, now, Limit.of(1))
 			.stream()
 			.findFirst()
 			.map((payment) -> payment.begin(now, CALL_LIMIT));
+	}
+
+	/**
+	 * The sessions of the lab with calls to make, the one that waits the longest first.
+	 */
+	@Transactional(readOnly = true)
+	public List<String> labSessionsWaiting(int most) {
+		return this.paymentRepository.findLabSessionsWaiting(this.clock.instant(), Limit.of(most));
 	}
 
 	/** The provider answered. */

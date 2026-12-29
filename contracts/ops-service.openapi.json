@@ -62,6 +62,12 @@
             ],
             "type" : "string"
           },
+          "session" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "state" : {
             "enum" : [
               "CLOSED",
@@ -80,6 +86,7 @@
           "destination",
           "failures",
           "origin",
+          "session",
           "state"
         ],
         "type" : "object"
@@ -122,6 +129,12 @@
           "key" : {
             "type" : "string"
           },
+          "labSession" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "orderNumber" : {
             "format" : "int64",
             "type" : [
@@ -137,6 +150,9 @@
               "string",
               "null"
             ]
+          },
+          "reserved" : {
+            "type" : "boolean"
           },
           "service" : {
             "enum" : [
@@ -185,9 +201,11 @@
           "diedAt",
           "eventId",
           "key",
+          "labSession",
           "orderNumber",
           "queue",
           "reason",
+          "reserved",
           "service",
           "traceId",
           "type"
@@ -436,6 +454,111 @@
           "source",
           "traceId",
           "type"
+        ],
+        "type" : "object"
+      },
+      "LabFaultModel" : {
+        "properties" : {
+          "fault" : {
+            "enum" : [
+              "PROVIDER_SLOW",
+              "PROVIDER_DOWN",
+              "CARDS_REFUSED",
+              "MAIL_FAILING"
+            ],
+            "type" : "string"
+          },
+          "until" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "fault",
+          "until"
+        ],
+        "type" : "object"
+      },
+      "LabModel" : {
+        "properties" : {
+          "inUse" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "nextPlaceAt" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "places" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "session" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/LabSessionModel"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          }
+        },
+        "required" : [
+          "inUse",
+          "nextPlaceAt",
+          "places",
+          "session"
+        ],
+        "type" : "object"
+      },
+      "LabSessionModel" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "endsAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "faults" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LabFaultModel"
+            },
+            "type" : "array"
+          },
+          "startedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "startedBy" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "endsAt",
+          "faults",
+          "startedAt",
+          "startedBy"
+        ],
+        "type" : "object"
+      },
+      "LabStartModel" : {
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "session" : {
+            "$ref" : "#/components/schemas/LabSessionModel"
+          }
+        },
+        "required" : [
+          "key",
+          "session"
         ],
         "type" : "object"
       },
@@ -829,7 +952,7 @@
                 }
               }
             },
-            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it; or the message is of a session of the lab that is open, and X-Lab-Session is not its key (type is urn:pedimova:problem:another-lab-session)"
           },
           "404" : {
             "content" : {
@@ -910,7 +1033,7 @@
                 }
               }
             },
-            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it; or the message is of a session of the lab that is open, and X-Lab-Session is not its key (type is urn:pedimova:problem:another-lab-session)"
           },
           "404" : {
             "content" : {
@@ -1061,7 +1184,7 @@
     },
     "/ops/events/{id}" : {
       "get" : {
-        "operationId" : "get",
+        "operationId" : "get_1",
         "parameters" : [
           {
             "in" : "path",
@@ -1137,6 +1260,509 @@
         },
         "tags" : [
           "event-controller"
+        ]
+      }
+    },
+    "/ops/lab" : {
+      "get" : {
+        "operationId" : "get",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LabModel"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter that does not convert, such as a number with letters"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
+          }
+        },
+        "tags" : [
+          "lab-controller"
+        ]
+      }
+    },
+    "/ops/lab/session" : {
+      "delete" : {
+        "operationId" : "end",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter that does not convert, such as a number with letters"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "X-Lab-Session has no session that is open (type is urn:pedimova:problem:lab-session-not-open)"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
+          }
+        },
+        "tags" : [
+          "lab-controller"
+        ]
+      }
+    },
+    "/ops/lab/session/circuit" : {
+      "get" : {
+        "operationId" : "circuit",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CircuitModel"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter that does not convert, such as a number with letters"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "X-Lab-Session has no session that is open (type is urn:pedimova:problem:lab-session-not-open)"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
+          }
+        },
+        "tags" : [
+          "lab-controller"
+        ]
+      }
+    },
+    "/ops/lab/session/faults" : {
+      "delete" : {
+        "operationId" : "restore",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LabSessionModel"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter that does not convert, such as a number with letters"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "X-Lab-Session has no session that is open (type is urn:pedimova:problem:lab-session-not-open)"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
+          }
+        },
+        "tags" : [
+          "lab-controller"
+        ]
+      }
+    },
+    "/ops/lab/session/faults/{fault}" : {
+      "delete" : {
+        "operationId" : "turnOff",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "fault",
+            "required" : true,
+            "schema" : {
+              "enum" : [
+                "PROVIDER_SLOW",
+                "PROVIDER_DOWN",
+                "CARDS_REFUSED",
+                "MAIL_FAILING"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LabSessionModel"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter that does not convert, such as a number with letters"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "X-Lab-Session has no session that is open (type is urn:pedimova:problem:lab-session-not-open)"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
+          }
+        },
+        "tags" : [
+          "lab-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "turnOn",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "fault",
+            "required" : true,
+            "schema" : {
+              "enum" : [
+                "PROVIDER_SLOW",
+                "PROVIDER_DOWN",
+                "CARDS_REFUSED",
+                "MAIL_FAILING"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LabSessionModel"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter that does not convert, such as a number with letters"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "X-Lab-Session has no session that is open (type is urn:pedimova:problem:lab-session-not-open)"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
+          }
+        },
+        "tags" : [
+          "lab-controller"
+        ]
+      }
+    },
+    "/ops/lab/sessions" : {
+      "post" : {
+        "operationId" : "start",
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LabStartModel"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter that does not convert, such as a number with letters"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Every place is taken (type is urn:pedimova:problem:lab-full); nextPlaceAt says when one may open"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
+          }
+        },
+        "tags" : [
+          "lab-controller"
         ]
       }
     },

@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import { LabBadge } from "../../../components/app/LabBadge";
 import { formatDateTime } from "../../../lib/dates";
 import { formatCents } from "../../../lib/money";
 import type { OrderSummary } from "../../../services/orderService";
@@ -26,6 +27,12 @@ export function LatestOrders({ orders }: { orders: readonly OrderSummary[] }) {
             >
               Pedido {order.number}
             </Link>
+            {order.labSession && (
+              <>
+                {" "}
+                <LabBadge />
+              </>
+            )}
             <span className="block text-sm wrap-anywhere text-fg-muted">
               {order.customer.name}
             </span>

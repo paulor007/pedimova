@@ -45,14 +45,29 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID>, JpaSpec
 	/**
 	 * The payments with something to do at the provider, whose time has come and that no
 	 * call is dealing with. One that another copy of the service is taking is skipped.
+	 * @param labSession the payments of this session of the lab; null for those of the
+	 * shop, which are all the others
 	 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = SKIP_LOCKED))
 	@Query("""
 			select p from Payment p
 			where p.step is not null and p.nextTryAt <= :now and (p.busyUntil is null or p.busyUntil <= :now)
+			    and p.labSession is not distinct from :labSession
 			order by p.nextTryAt, p.id
 			""")
-	List<Payment> findWaitingToChange(Instant now, Limit limit);
+	List<Payment> findWaitingToChange(String labSession, Instant now, Limit limit);
+
+	/**
+	 * The sessions of the lab with such payments, the one that waits the longest first.
+	 */
+	@Query("""
+			select p.labSession from Payment p
+			where p.step is not null and p.nextTryAt <= :now and (p.busyUntil is null or p.busyUntil <= :now)
+			    and p.labSession is not null
+			group by p.labSession
+			order by min(p.nextTryAt), p.labSession
+			""")
+	List<String> findLabSessionsWaiting(Instant now, Limit limit);
 
 }

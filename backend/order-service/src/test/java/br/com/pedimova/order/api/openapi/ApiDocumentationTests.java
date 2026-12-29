@@ -132,7 +132,7 @@ class ApiDocumentationTests {
 			.extractingPath("$.components.schemas.OrderSummaryModel.required")
 			.asArray()
 			.containsExactlyInAnyOrder("id", "number", "createdAt", "customer", "itemCount", "totalCents",
-					"paymentMethod", "status");
+					"paymentMethod", "status", "labSession");
 		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
 			.extractingPath("$.components.schemas.OrderChangeModel.required")
 			.asArray()

@@ -14,8 +14,10 @@ import com.fasterxml.jackson.annotation.JsonRawValue;
  * @param occurredAt when the change was made
  * @param payment what the others need of the payment, already in JSON
  * @param traceParent the trace of the change, which goes in a header; may be null
+ * @param labSession the session of the lab of the payment, which goes in another; null
+ * for the others
  */
 record OutboxEvent(UUID id, String type, Instant occurredAt, @JsonRawValue String payment,
-		@JsonIgnore String traceParent) {
+		@JsonIgnore String traceParent, @JsonIgnore String labSession) {
 
 }

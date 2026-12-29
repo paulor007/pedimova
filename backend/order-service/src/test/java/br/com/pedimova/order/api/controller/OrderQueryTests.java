@@ -76,7 +76,7 @@ class OrderQueryTests {
 			.extractingPath("$.items[0]")
 			.asMap()
 			.containsOnlyKeys("id", "number", "createdAt", "customer", "itemCount", "totalCents", "paymentMethod",
-					"status")
+					"status", "labSession")
 			.containsEntry("createdAt", "2026-12-03T12:00:00Z")
 			.containsEntry("itemCount", 2)
 			.containsEntry("totalCents", 2000)

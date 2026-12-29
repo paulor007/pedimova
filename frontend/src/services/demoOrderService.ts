@@ -37,6 +37,9 @@ function matches(order: Order, query: OrderQuery): boolean {
     textMatches(query.search?.trim().replace(/^#/, ""), String(order.number)) &&
     oneOf(order.status, query.statuses) &&
     sameAs(order.customer.id, query.customerId) &&
+    // None is of the lab.
+    query.lab !== true &&
+    query.labSession === undefined &&
     inPeriod(order.createdAt, query)
   );
 }
@@ -53,6 +56,7 @@ function orderSummary(order: Order): OrderSummary {
     totalCents: orderTotalCents(order.items),
     paymentMethod: order.paymentMethod,
     status: order.status,
+    labSession: null,
   };
 }
 

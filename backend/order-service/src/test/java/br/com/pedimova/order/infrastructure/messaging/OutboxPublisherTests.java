@@ -216,6 +216,27 @@ class OutboxPublisherTests {
 			.startsWith("00-" + request.getSpanContext().getTraceId() + "-");
 	}
 
+	// The faults of the lab are simulated for who is in this header, and for nobody else.
+	@Test
+	void saysTheSessionOfTheLabOfAnOrder() {
+		inTheTrail();
+		UUID event = waiting("order.created", 1042);
+		this.jdbc.sql("UPDATE outbox_event SET lab_session = 'lab-7f3kq2m5xw4tb6ha' WHERE id = ?")
+			.param(event)
+			.update();
+		waiting("order.created", 1043);
+
+		this.outboxPublisher.publishWaiting();
+
+		for (List<Message> messages : List.of(received(), inTheTrail())) {
+			assertThat(messages).extracting((message) -> message.getMessageProperties().<String>getHeader("baggage"))
+				.containsExactly("pedimova.lab=lab-7f3kq2m5xw4tb6ha", null);
+			assertThat(messages)
+				.allSatisfy((message) -> assertThat(new String(message.getBody(), StandardCharsets.UTF_8))
+					.doesNotContain("lab"));
+		}
+	}
+
 	// It goes again to the services, which know it by its id.
 	@Test
 	void keepsAnEventThatTheTrailDoesNotTake() throws Exception {

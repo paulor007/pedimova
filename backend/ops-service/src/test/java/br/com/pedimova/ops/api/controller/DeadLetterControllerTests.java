@@ -278,6 +278,96 @@ class DeadLetterControllerTests {
 		assertThat(delivery()).isEqualTo("DEAD");
 	}
 
+	// RN30: while the session is open, what it broke is its own to mend.
+	@Test
+	void leavesAMessageOfTheLabToItsSession() {
+		String mine = startSession();
+		String another = startSession();
+		failedInTheLab(mine);
+
+		assertThat(this.mvc.get().uri("/ops/dead-letters")).bodyJson().isLenientlyEqualTo("""
+				{"total":1,"messages":[{"key":"%s","labSession":"%s","reserved":true}]}
+				""".formatted(this.event, mine));
+		assertThat(this.mvc.get().uri("/ops/dead-letters").header("baggage", "pedimova.lab=" + mine)).bodyJson()
+			.extractingPath("$.messages[0].reserved")
+			.isEqualTo(false);
+		for (String who : List.of("another=1", "pedimova.lab=" + another)) {
+			assertThat(this.mvc.post()
+				.uri("/ops/dead-letters/{queue}/{key}/redelivery", QUEUE, this.event)
+				.header("baggage", who)).hasStatus(HttpStatus.FORBIDDEN)
+				.bodyJson()
+				.extractingPath("$.type")
+				.isEqualTo("urn:pedimova:problem:another-lab-session");
+			assertThat(
+					this.mvc.delete().uri("/ops/dead-letters/{queue}/{key}", QUEUE, this.event).header("baggage", who))
+				.hasStatus(HttpStatus.FORBIDDEN);
+		}
+		assertThat(this.platform.waitingIn(DLQ)).isEqualTo(1);
+		assertThat(delivery()).isEqualTo("DEAD");
+
+		assertThat(this.mvc.post()
+			.uri("/ops/dead-letters/{queue}/{key}/redelivery", QUEUE, this.event)
+			.header("baggage", "pedimova.lab=" + mine)).hasStatus(HttpStatus.NO_CONTENT);
+		// Its service still knows whose it is.
+		assertThat(this.platform.next(QUEUE).getMessageProperties().<String>getHeader("baggage"))
+			.isEqualTo("pedimova.lab=" + mine);
+	}
+
+	// Nobody would come back for it.
+	@Test
+	void leavesAMessageOfASessionThatIsOverToAnyone() {
+		String mine = startSession();
+		failedInTheLab(mine);
+		assertThat(this.mvc.delete().uri("/ops/lab/session").header("baggage", "pedimova.lab=" + mine))
+			.hasStatus(HttpStatus.NO_CONTENT);
+
+		assertThat(this.mvc.get().uri("/ops/dead-letters")).bodyJson()
+			.extractingPath("$.messages[0].reserved")
+			.isEqualTo(false);
+		assertThat(this.mvc.delete().uri("/ops/dead-letters/{queue}/{key}", QUEUE, this.event))
+			.hasStatus(HttpStatus.NO_CONTENT);
+	}
+
+	// Who is in the lab still takes care of the shop.
+	@Test
+	void letsASessionOfTheLabDecideAboutAnOrdinaryMessage() {
+		failed();
+
+		assertThat(this.mvc.delete()
+			.uri("/ops/dead-letters/{queue}/{key}", QUEUE, this.event)
+			.header("baggage", "pedimova.lab=" + startSession())).hasStatus(HttpStatus.NO_CONTENT);
+	}
+
+	// The panel counts what failed without anyone wanting it to.
+	@Test
+	void doesNotCountTheMessagesOfTheLab() {
+		failed();
+		UUID ofTheLab = UUID.randomUUID();
+		this.platform.failInTheLab("lab-aaaaaaaaaaaaaaaa", ofTheLab.toString(), "order.paid", QUEUE,
+				Platform.orderEvent(ofTheLab, "order.paid", 1050));
+
+		assertThat(this.mvc.get().uri("/ops/dead-letters/count")).bodyJson().isStrictlyEqualTo("{\"total\":1}");
+		assertThat(this.mvc.get().uri("/ops/dead-letters")).bodyJson().extractingPath("$.total").isEqualTo(2);
+	}
+
+	private String startSession() {
+		try {
+			return JsonPath.read(this.mvc.post().uri("/ops/lab/sessions").exchange().getResponse().getContentAsString(),
+					"$.session.code");
+		}
+		catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
+	}
+
+	private void failedInTheLab(String session) {
+		String body = Platform.orderEvent(this.event, "order.paid", 1042);
+		this.platform.tellTheTrailOfTheLab(session, this.event, "order.paid", body);
+		this.platform.receipt(this.event, QUEUE, "DEAD", ",\"attempts\":5,\"reason\":\"NotificationGivenUpException\"");
+		this.platform.failInTheLab(session, this.event.toString(), "order.paid", QUEUE, body);
+		eventually(() -> assertThat(delivery()).isEqualTo("DEAD"));
+	}
+
 	// As the notification service leaves it after its last attempt.
 	private void failed() {
 		String body = Platform.orderEvent(this.event, "order.paid", 1042);

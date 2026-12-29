@@ -62,6 +62,7 @@ export function orderOf(
     totalCents: 26970,
     paymentMethod: "PIX",
     status: "PENDING",
+    labSession: null,
     timeline: [
       {
         kind: "STATUS_CHANGED",
@@ -167,6 +168,9 @@ export function ordersApi(initial: readonly OrderRecord[] = []) {
           (!query.search || String(order.number).includes(query.search)) &&
           (!query.statuses || query.statuses.includes(order.status)) &&
           (!query.customerId || order.customer.id === query.customerId) &&
+          (query.lab === undefined ||
+            query.lab === (order.labSession !== null)) &&
+          (query.labSession ?? order.labSession) === order.labSession &&
           (!query.createdFrom ||
             Date.parse(order.createdAt) >= Date.parse(query.createdFrom)) &&
           (!query.createdBefore ||

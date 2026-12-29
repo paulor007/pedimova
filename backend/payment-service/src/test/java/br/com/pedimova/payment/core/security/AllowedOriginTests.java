@@ -47,7 +47,8 @@ class AllowedOriginTests {
 			.hasHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, ALLOWED)
 			.doesNotContainHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS);
 		assertThat(preflight.getResponse().getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS))
-			.containsIgnoringCase("authorization");
+			.containsIgnoringCase("authorization")
+			.containsIgnoringCase("x-lab-session");
 	}
 
 	@Test
@@ -79,7 +80,7 @@ class AllowedOriginTests {
 			.uri("/payments/orders/{number}", "1001")
 			.header(HttpHeaders.ORIGIN, origin)
 			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, method)
-			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type")
+			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type,x-lab-session")
 			.exchange();
 	}
 

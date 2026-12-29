@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está concluída, na versão 0.2.0: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. A E3 — Estoque está concluída, na versão 0.3.0: um segundo serviço, com banco próprio, recebe os produtos por eventos, mostra os saldos, faz ajustes com motivo e guarda cada movimentação. A E4 — Pedidos e reserva está concluída, na versão 0.4.0: um terceiro serviço cria os pedidos, o estoque separa todos os itens ou nenhum, por eventos, e a tela mostra o pedido mudar de situação sozinho. A E5 — Pagamentos está concluída, na versão 0.5.0: um serviço de pagamentos cobra cada pedido por PIX ou cartão num provedor simulado, cancela o que não é pago, e devolve o valor de um pedido pago que é cancelado. A E6 — Entrega e e-mails está concluída, na versão 0.6.0: a equipe separa, envia e entrega o pedido, o estoque baixa no envio, e um serviço de notificações avisa o cliente por e-mail em cada etapa, com novas tentativas quando o servidor de e-mail falha. A E7 — Painel está concluída, na versão 0.7.0: o Painel mostra os indicadores calculados dos pedidos de verdade, o que precisa de atenção e os últimos pedidos, e o Grafana, as métricas técnicas dos serviços. Com ela, o fluxo de negócio está completo, do cadastro à entrega. A E8 — Eventos está concluída, na versão 0.8.0: um serviço de operações guarda o que cada serviço avisou aos outros e como cada aviso foi tratado, e o Administrador vê essa trilha e decide, pela tela, o que fazer com uma mensagem que falhou. A E9 — Monitoramento está concluída, na versão 0.9.0: uma tela diz como está agora cada serviço, cada circuit breaker e cada fila, e muda sozinha quando algo cai ou volta.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está concluída, na versão 0.2.0: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. A E3 — Estoque está concluída, na versão 0.3.0: um segundo serviço, com banco próprio, recebe os produtos por eventos, mostra os saldos, faz ajustes com motivo e guarda cada movimentação. A E4 — Pedidos e reserva está concluída, na versão 0.4.0: um terceiro serviço cria os pedidos, o estoque separa todos os itens ou nenhum, por eventos, e a tela mostra o pedido mudar de situação sozinho. A E5 — Pagamentos está concluída, na versão 0.5.0: um serviço de pagamentos cobra cada pedido por PIX ou cartão num provedor simulado, cancela o que não é pago, e devolve o valor de um pedido pago que é cancelado. A E6 — Entrega e e-mails está concluída, na versão 0.6.0: a equipe separa, envia e entrega o pedido, o estoque baixa no envio, e um serviço de notificações avisa o cliente por e-mail em cada etapa, com novas tentativas quando o servidor de e-mail falha. A E7 — Painel está concluída, na versão 0.7.0: o Painel mostra os indicadores calculados dos pedidos de verdade, o que precisa de atenção e os últimos pedidos, e o Grafana, as métricas técnicas dos serviços. Com ela, o fluxo de negócio está completo, do cadastro à entrega. A E8 — Eventos está concluída, na versão 0.8.0: um serviço de operações guarda o que cada serviço avisou aos outros e como cada aviso foi tratado, e o Administrador vê essa trilha e decide, pela tela, o que fazer com uma mensagem que falhou. A E9 — Monitoramento está concluída, na versão 0.9.0: uma tela diz como está agora cada serviço, cada circuit breaker e cada fila, e muda sozinha quando algo cai ou volta. A E10 — Laboratório está concluída, na versão candidata 1.0.0-rc.1: o Administrador provoca uma falha de propósito, só para os pedidos da sua sessão, e vê a plataforma se recuperar. Com ela, o sistema da versão 1 está completo, e falta publicá-lo.
 
 ## O que é
 
@@ -65,7 +65,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E7 — Painel            | Indicadores do período e métricas técnicas                          | Concluída    |
 | E8 — Eventos           | Ver a trilha de eventos e tratar a DLQ dentro do sistema            | Concluída    |
 | E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Concluída    |
-| E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Planejada    |
+| E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Concluída    |
 
 **Mudança de ordem:** a E2 começou antes do fim da E1. As duas estão completas. Da E2 fazem parte a E2.1 (Keycloak com os quatro perfis), a E2.2 (o token conferido também no gateway, no registro [0019](docs/adr/0019-token-conferido-no-gateway.md)), a E2.3 (permissões conferidas no serviço, com 401 e 403), a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado) e a E2.5 (a senha só pela página de entrada, o [roteiro de verificação](#roteiro-de-verificação-da-e2) e a versão 0.2.0). O motivo da mudança está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)). A R2 põe as ações secundárias de um cadastro num menu ao lado da situação. A R3 permite ao Administrador excluir de vez um cadastro que nunca foi usado (registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md)). A E1.8 põe o gateway na frente do serviço e a plataforma inteira num comando (registro [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md)), e a E1.9 fecha a entrega com o [roteiro de verificação](#roteiro-de-verificação-da-e1).
 
@@ -83,7 +83,9 @@ Da E8 fazem parte a E8.1 (o serviço de operações, que guarda a trilha) e a E8
 
 Da E9 fazem parte a E9.1 (a saúde de cada serviço e o estado dos circuit breakers), a E9.2 (as filas e as mensagens que esperam) e a E9.3 (a tela de monitoramento, o [roteiro de verificação](#roteiro-de-verificação-da-e9) e a versão 0.9.0), no registro [0034](docs/adr/0034-monitoramento-da-plataforma.md).
 
-A E7 fecha o primeiro marco, o M1 (o fluxo de negócio completo), e a E10 fecha o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
+Da E10 fazem parte a E10.1 (a sessão de cada navegador, que viaja com o pedido entre os serviços), a E10.2 (o circuit breaker, a fila de cobranças e a DLQ de cada sessão), a E10.3 (o simulador do provedor: pagar, recusar e repetir uma confirmação), a E10.4 (a tela do laboratório, com seis cenários guiados) e a E10.5 (o [roteiro de verificação](#roteiro-de-verificação-da-e10) e a versão candidata 1.0.0-rc.1), no registro [0035](docs/adr/0035-laboratorio-de-falhas-isolado-por-sessao.md).
+
+A E7 fechou o primeiro marco, o M1 (o fluxo de negócio completo), e a E10, o segundo, o M2 (o sistema completo). A primeira publicação pública é a etapa seguinte; até lá, a execução é local ou em ambientes privados de teste.
 
 Cada entrega só termina quando roda de ponta a ponta com um comando, tem testes no serviço e nas telas, um roteiro de verificação neste README e as suas decisões registradas. As decisões de arquitetura ficam em [`docs/adr`](docs/adr/README.md).
 
@@ -129,6 +131,7 @@ A plataforma prevê:
 - Saga coreografada com ações de compensação.
 - Circuit Breaker, timeout e novas tentativas nas chamadas entre serviços.
 - Rastreamento distribuído.
+- Falhas provocadas de propósito, isoladas por sessão, com um circuito para cada uma.
 - Métricas técnicas, mandadas por cada serviço.
 - Processamento agendado, no prazo do PIX e nas novas tentativas no provedor.
 - Webhook assinado.
@@ -642,6 +645,38 @@ Com a plataforma de pé, um cliente ativo e um produto ativo com 10 unidades no 
 
 9. Entre com os outros três perfis: o menu não tem **Monitoramento**, e o endereço `/app/monitoramento` responde com a tela de acesso negado.
 
+### Roteiro de verificação da E10
+
+Com a plataforma de pé, um cliente ativo e um produto ativo com 10 unidades no estoque. Use dois navegadores diferentes, ou uma janela anônima, para ter duas sessões. Entre nos dois como **Administrador** e abra **Laboratório**.
+
+**Duas sessões ao mesmo tempo**
+
+1. Clique em **Iniciar sessão** nos dois. Cada um mostra um código diferente, e os dois dizem **2 de 5 sessões em uso**. Nas outras telas, uma faixa diz que a sessão está ativa.
+2. No primeiro, ligue **Provedor fora do ar**. No segundo, o interruptor continua desligado.
+3. Nos dois, crie dois pedidos de teste com PIX. Os do segundo recebem o código PIX em segundos. Os do primeiro esperam.
+4. Em cerca de 30 segundos, o circuito da sessão passa a **Aberto** no primeiro. Em **Monitoramento**, só ele está aberto: o circuito dos pedidos comuns e o da outra sessão continuam **Fechados**.
+5. Encerre a sessão do segundo e crie um pedido comum com o cartão `4111 1111 1111 1111`: ele é pago normalmente.
+
+**A recuperação**
+
+6. No primeiro, clique em **Restaurar tudo**. Em até um minuto o circuito fecha, e as cobranças saem sozinhas.
+7. Em **Simulador do provedor**, clique em **Pagar** num pedido e em **Recusar** no outro. O primeiro fica pago, e o segundo é cancelado e devolve o estoque.
+8. No pago, clique em **Reenviar confirmação** e abra o pagamento: a segunda confirmação aparece como ignorada, e o pedido não muda.
+
+**Uma mensagem que falha**
+
+9. Ligue **Falha no envio de e-mail**, crie um pedido de teste e pague no simulador. O pedido segue. Em cerca de um minuto, a mensagem aparece em **Eventos**, com a marca **Laboratório**.
+10. Desligue a falha e clique em **Reprocessar**: o e-mail sai.
+
+**O que fica de fora**
+
+11. Em **Pedidos**, os da sessão têm a marca **Laboratório**, e o filtro **Origem** os separa. O **Painel** não conta nenhum deles.
+12. Clique em **Encerrar sessão**. As falhas se desligam, e a vaga fica livre.
+
+**Cada perfil**
+
+13. Entre com os outros três perfis: o menu não tem **Laboratório**, e o endereço `/app/laboratorio` responde com a tela de acesso negado.
+
 ### Scripts disponíveis
 
 | Comando                | Finalidade                                       |
@@ -665,13 +700,14 @@ Com a plataforma de pé, um cliente ativo e um produto ativo com 10 unidades no 
 | `npm run e2e:painel`   | Executa o teste de ponta a ponta do Painel       |
 | `npm run e2e:eventos`  | Executa o teste de ponta a ponta dos eventos     |
 | `npm run e2e:monitoramento` | Executa o teste de ponta a ponta do monitoramento |
+| `npm run e2e:laboratorio` | Executa o teste de ponta a ponta do laboratório |
 | `npm run e2e:acesso`   | Executa o teste de ponta a ponta do acesso       |
 | `npm run e2e:inatividade` | Executa o teste de ponta a ponta da inatividade |
 | `npm run e2e:plataforma` | Executa o teste de ponta a ponta da plataforma no Docker |
 
 Para rodar os testes de componentes em outros navegadores, instale-os com `npx playwright install firefox webkit` e indique quais usar: `TEST_BROWSERS=firefox,webkit npx vitest run --project browser`.
 
-Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque, dos pedidos, dos pagamentos, da entrega, dos e-mails, do Painel, dos eventos, do monitoramento e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
+Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque, dos pedidos, dos pagamentos, da entrega, dos e-mails, do Painel, dos eventos, do monitoramento, do laboratório e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
 
 ```bash
 docker compose stop
@@ -686,6 +722,7 @@ E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:notificacoes
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:painel
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:eventos
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:monitoramento
+E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:laboratorio
 npm run e2e
 npm run e2e:acesso
 npm run e2e:inatividade
@@ -702,6 +739,7 @@ docker compose -p pedimova-e2e down -v
 - `e2e/painel.e2e.ts` prova o Painel: os indicadores de um cliente contados um a um, os mesmos números na tela e no serviço, um pedido novo que aparece sem recarregar, a lista que abre com tantos pedidos quantos a barra diz, a cobrança PIX perto de expirar, o produto abaixo do mínimo e o que cada perfil vê. Para os serviços de pagamentos e de estoque, um de cada vez. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/eventos.e2e.ts` prova a trilha: cada evento de um pedido, do começo à entrega, e quem já o tratou, o rastro de cada um no Jaeger, nenhum dado do cliente no banco da trilha nem nos logs, uma mensagem com falha que volta ao serviço e outra que é descartada, e só o Administrador com acesso. Para o servidor de e-mail, o serviço de operações e o RabbitMQ, um de cada vez, e adianta a contagem das tentativas no banco das notificações. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/monitoramento.e2e.ts` prova o monitoramento: cada serviço, circuito e fila como estão de verdade, a tela que muda sozinha quando um serviço cai e volta, o circuito que abre, testa a volta e fecha, e só o Administrador com acesso. Para o serviço de notificações, o provedor simulado, o Prometheus, o RabbitMQ e o serviço de estoque, um de cada vez. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
+- `e2e/laboratorio.e2e.ts` prova o laboratório, com duas sessões e pedidos comuns ao mesmo tempo: cada falha só atinge os pedidos da sessão que a ligou, o circuito dela abre sozinho, tudo volta quando a falha se desliga, o código da sessão não abre nada, são cinco vagas, e só quem provocou uma mensagem com falha decide sobre ela. Não para nenhum contêiner. Espera o prazo de 2 minutos de um PIX de verdade. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/acesso.e2e.ts` prova o acesso: a página de entrada de cada perfil e a entrada nos quatro, a senha errada, o endereço direto sem sessão, a conta sem o perfil escolhido, o perfil sem permissão na tela e na API, os dados do navegador alterados, a recarga, a saída e a API com tokens reais, inválidos e de outro destino. Com `E2E_KEYCLOAK_ADMIN_PASSWORD` (a senha da conta do console do Keycloak, cujo usuário vai em `E2E_KEYCLOAK_ADMIN_USER` quando não é `admin`), prova também o bloqueio depois de senhas erradas e a sessão encerrada pelo Keycloak com as telas abertas; com `E2E_KEYCLOAK_CONTAINER` (o nome do contêiner), para e sobe o Keycloak para provar que ninguém entra sem ele. Essas três provas mudam o realm por um momento: rode-as num Keycloak descartável.
 - `e2e/inatividade.e2e.ts` prova o fim da sessão depois de 30 minutos sem interação, com o relógio do navegador adiantado pelo próprio teste: duas abas, o aviso aos 28 minutos, continuar numa aba, o fim em todas e no Keycloak, o computador que acorda além do limite, a recarga que não restaura a sessão, a chamada sem token enquanto o fim está a caminho, a tela que não abre com uma renovação terminada depois do limite, a recarga pouco antes do limite que não pede a sessão depois dele, a renovação que chega depois do fim e não reabre a conta anterior e o fim que não espera por um formulário com alterações não salvas. Ele responde às chamadas da API por conta própria e precisa só das telas e do Keycloak.
 
@@ -820,7 +858,8 @@ E as de pagamentos:
 - `GET /payments`: os pagamentos, em páginas de 20, com os parâmetros `status` (repetido, para várias situações), `method` (`PIX` ou `CARD`), `createdFrom`, `createdBefore`, `sortColumn` (`CREATED_AT`, `AMOUNT` ou `EXPIRES_AT`), `direction` e `page`. Um PIX traz em `expiresAt` até quando pode ser pago;
 - `GET /payments/{id}`: um pagamento, com a cobrança, as tentativas, as confirmações do provedor e o estorno;
 - `GET /payments/orders/{orderNumber}`: o pagamento de um pedido, ou 404 enquanto ele não tem um;
-- `POST /payments/{id}/simulated-payment`: paga um PIX no provedor simulado, no lugar do cliente. Responde 202, porque a confirmação vem depois, 409 (`urn:pedimova:problem:not-waiting-for-payment`) quando não há o que pagar e 503 (`urn:pedimova:problem:provider-unavailable`) quando o provedor não responde.
+- `POST /payments/{id}/simulated-payment`: paga um PIX no provedor simulado, no lugar do cliente. Responde 202, porque a confirmação vem depois, 409 (`urn:pedimova:problem:not-waiting-for-payment`) quando não há o que pagar e 503 (`urn:pedimova:problem:provider-unavailable`) quando o provedor não responde;
+- `POST /payments/{id}/simulated-refusal` e `/simulated-confirmation`: recusam um PIX e repetem uma confirmação, só nos pagamentos da própria sessão de laboratório. Nos outros, a resposta é 403 (`urn:pedimova:problem:another-lab-session`).
 
 Só `POST /card-tokens` é do provedor simulado: troca `number`, `expiry` (`MM/AA`) e `holder` por um token de uso único. Aceita apenas os cartões de teste e responde 422 (`urn:pedimova:problem:card-not-accepted`) aos demais. As regras estão no registro [0025](docs/adr/0025-servico-de-pagamentos-e-provedor-simulado.md).
 
@@ -835,9 +874,17 @@ E a de operações, só para o Administrador:
 - `GET /ops/dead-letters`: as mensagens com falha, até 50 de cada fila, sem o conteúdo, e quantas são ao todo;
 - `GET /ops/dead-letters/count`: só a quantidade, para o Painel;
 - `POST /ops/dead-letters/{queue}/{key}/redelivery`: devolve uma mensagem ao serviço que falhou;
-- `DELETE /ops/dead-letters/{queue}/{key}`: descarta uma mensagem.
+- `DELETE /ops/dead-letters/{queue}/{key}`: descarta uma mensagem;
+- `GET /ops/monitoring`: como estão agora os serviços, os circuitos e as filas;
+- `GET /ops/lab`: a sessão de laboratório de quem pergunta e quantas vagas estão em uso;
+- `POST /ops/lab/sessions`: inicia uma sessão. Responde 201 com a chave dela, que só aparece aqui, ou 409 (`urn:pedimova:problem:lab-full`) com todas as vagas ocupadas;
+- `DELETE /ops/lab/session`: encerra a sessão;
+- `PUT` e `DELETE /ops/lab/session/faults/{fault}`: ligam e desligam uma falha (`PROVIDER_SLOW`, `PROVIDER_DOWN`, `CARDS_REFUSED` ou `MAIL_FAILING`). `DELETE /ops/lab/session/faults` desliga todas;
+- `GET /ops/lab/session/circuit`: o circuit breaker da sessão.
 
-As duas últimas respondem 204, 404 quando a mensagem não está mais lá e 503 sem o RabbitMQ. As regras estão nos registros [0032](docs/adr/0032-trilha-de-eventos.md) e [0033](docs/adr/0033-mensagens-com-falha-pela-tela.md).
+Reprocessar e descartar respondem 204, 404 quando a mensagem não está mais lá, 403 quando ela é de uma sessão de laboratório aberta em outro navegador e 503 sem o RabbitMQ. As regras estão nos registros [0032](docs/adr/0032-trilha-de-eventos.md), [0033](docs/adr/0033-mensagens-com-falha-pela-tela.md) e [0034](docs/adr/0034-monitoramento-da-plataforma.md).
+
+Uma chamada feita numa sessão de laboratório leva a chave no cabeçalho `X-Lab-Session`. O gateway a troca pelo código da sessão, e os pedidos e pagamentos criados assim trazem esse código em `labSession`. Nas listas, `lab` (`true` ou `false`) e `labSession` filtram por ele. Sem uma sessão aberta, as rotas dela respondem 409 (`urn:pedimova:problem:lab-session-not-open`). As regras estão no registro [0035](docs/adr/0035-laboratorio-de-falhas-isolado-por-sessao.md).
 
 Toda rota de produtos, de clientes, de estoque, de pedidos, de pagamentos, de notificações e de operações exige um token de acesso do Keycloak no cabeçalho `Authorization: Bearer`, e cada perfil só chama o que a matriz de permissões permite (veja [Acesso e segurança](#acesso-e-segurança)).
 

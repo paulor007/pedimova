@@ -3,6 +3,7 @@ package br.com.pedimova.order.core.security;
 import java.time.Duration;
 import java.util.List;
 
+import br.com.pedimova.order.core.tracing.LabSession;
 import br.com.pedimova.order.core.web.ApiHeaders;
 
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -157,7 +158,7 @@ class SecurityConfiguration {
 			cors.setAllowedOrigins(properties.allowedOrigins());
 			cors.setAllowedMethods(List.of("GET", "POST"));
 			cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HttpHeaders.IF_MATCH,
-					HttpHeaders.IF_NONE_MATCH, ApiHeaders.IDEMPOTENCY_KEY));
+					HttpHeaders.IF_NONE_MATCH, ApiHeaders.IDEMPOTENCY_KEY, LabSession.KEY_HEADER));
 			cors.setExposedHeaders(List.of(HttpHeaders.ETAG, HttpHeaders.LOCATION));
 			cors.setAllowCredentials(false);
 			cors.setMaxAge(Duration.ofMinutes(10));

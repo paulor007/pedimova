@@ -1,7 +1,7 @@
 {
   "name": "pedimova-frontend",
   "private": true,
-  "version": "0.9.0",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -24,6 +24,7 @@
     "e2e:notificacoes": "node --test --test-concurrency=1 e2e/notificacoes.e2e.ts",
     "e2e:eventos": "node --test --test-concurrency=1 e2e/eventos.e2e.ts",
     "e2e:monitoramento": "node --test --test-concurrency=1 e2e/monitoramento.e2e.ts",
+    "e2e:laboratorio": "node --test --test-concurrency=1 e2e/laboratorio.e2e.ts",
     "e2e:painel": "node --test --test-concurrency=1 e2e/painel.e2e.ts",
     "e2e:plataforma": "node --test --test-concurrency=1 e2e/plataforma.e2e.ts"
   },

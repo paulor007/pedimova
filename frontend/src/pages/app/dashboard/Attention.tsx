@@ -48,6 +48,8 @@ export function ExpiringCharges() {
       {
         statuses: ["AWAITING_PAYMENT"],
         methods: ["PIX"],
+        // Those of the lab always are, and only their session decides.
+        lab: false,
         sortColumn: "expiresAt",
         direction: "asc",
       },

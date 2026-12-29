@@ -95,6 +95,8 @@ public class Order {
 
 	private String createdBy;
 
+	private String labSession;
+
 	@CreationTimestamp(source = SourceType.DB)
 	private Instant createdAt;
 
@@ -114,8 +116,9 @@ public class Order {
 	 * A new order, pending, with the price, the SKU and the name of each product copied
 	 * from the records (RN03).
 	 * @param key the key the client made for this order (RN12)
+	 * @param labSession the session of the lab it is created in (RN27), or null
 	 */
-	public Order(OrderDraft draft, OrderRecords records, Account account, UUID key) {
+	public Order(OrderDraft draft, OrderRecords records, Account account, UUID key, String labSession) {
 		this.customerId = records.customer().id();
 		this.customerName = records.customer().name();
 		this.customerEmail = records.customer().email();
@@ -129,6 +132,7 @@ public class Order {
 		this.totalCents = this.items.stream().mapToLong(OrderItem::subtotalCents).reduce(0, Math::addExact);
 		this.idempotencyKey = key;
 		this.createdBy = account.id();
+		this.labSession = labSession;
 		this.status = OrderStatus.PENDING;
 		this.history.add(OrderChange.by(account, this, null));
 	}
@@ -306,6 +310,11 @@ public class Order {
 	/** The sum of the items (RN04). */
 	public long getTotalCents() {
 		return this.totalCents;
+	}
+
+	/** The session of the lab it was created in (RN27); null for nearly every order. */
+	public String getLabSession() {
+		return this.labSession;
 	}
 
 	public Instant getCreatedAt() {

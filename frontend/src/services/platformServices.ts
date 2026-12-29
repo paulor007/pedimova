@@ -4,6 +4,7 @@ import { DEFAULT_BACKEND, type DemoBackend } from "./demoBackend";
 import { demoCustomerService } from "./demoCustomerService";
 import { demoEventService } from "./demoEventService";
 import { demoInventoryService } from "./demoInventoryService";
+import { demoLabService } from "./demoLabService";
 import { demoMonitoringService } from "./demoMonitoringService";
 import { demoNotificationService } from "./demoNotificationService";
 import { demoOrderService } from "./demoOrderService";
@@ -14,12 +15,15 @@ import { apiBaseUrl, httpClient } from "./httpClient";
 import { httpCustomerService } from "./httpCustomerService";
 import { httpEventService } from "./httpEventService";
 import { httpInventoryService } from "./httpInventoryService";
+import { httpLabService } from "./httpLabService";
 import { httpMonitoringService } from "./httpMonitoringService";
 import { httpNotificationService } from "./httpNotificationService";
 import { httpOrderService } from "./httpOrderService";
 import { httpPaymentService } from "./httpPaymentService";
 import { httpProductService } from "./httpProductService";
 import type { InventoryService } from "./inventoryService";
+import { browserLabKey, type LabKey } from "./labKey";
+import type { LabService } from "./labService";
 import type { MonitoringService } from "./monitoringService";
 import type { NotificationService } from "./notificationService";
 import type { OrderService } from "./orderService";
@@ -36,6 +40,7 @@ export type PlatformServices = Readonly<{
   notifications: NotificationService;
   events: EventService;
   monitoring: MonitoringService;
+  lab: LabService;
 }>;
 
 /** The services of the demonstration, all over the same store. */
@@ -52,6 +57,7 @@ export function demoServices(
     notifications: demoNotificationService(store, backend),
     events: demoEventService(backend),
     monitoring: demoMonitoringService(backend),
+    lab: demoLabService(backend),
   };
 }
 
@@ -71,6 +77,7 @@ export type SessionAccess = Readonly<{
 export function browserServices(
   session: SessionAccess,
   baseUrl: string = apiBaseUrl(),
+  labKey: LabKey = browserLabKey(),
 ): PlatformServices {
   const api = httpClient({ baseUrl, ...session });
 
@@ -78,10 +85,11 @@ export function browserServices(
     customers: httpCustomerService(api),
     products: httpProductService(api),
     inventory: httpInventoryService(api),
-    orders: httpOrderService(api),
-    payments: httpPaymentService(api),
+    orders: httpOrderService(api, labKey),
+    payments: httpPaymentService(api, labKey),
     notifications: httpNotificationService(api),
-    events: httpEventService(api),
+    events: httpEventService(api, labKey),
     monitoring: httpMonitoringService(api),
+    lab: httpLabService(api, labKey),
   };
 }

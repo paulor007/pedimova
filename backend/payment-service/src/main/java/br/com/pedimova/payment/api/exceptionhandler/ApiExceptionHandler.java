@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
+import br.com.pedimova.payment.domain.exception.AnotherLabSessionException;
 import br.com.pedimova.payment.domain.exception.BusinessException;
 import br.com.pedimova.payment.domain.exception.ConfirmationNotExpectedException;
 import br.com.pedimova.payment.domain.exception.NotFoundException;
@@ -39,6 +40,8 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
 	static final URI NOT_WAITING_FOR_PAYMENT = URI.create("urn:pedimova:problem:not-waiting-for-payment");
 
+	static final URI ANOTHER_LAB_SESSION = URI.create("urn:pedimova:problem:another-lab-session");
+
 	static final URI PROVIDER_UNAVAILABLE = URI.create("urn:pedimova:problem:provider-unavailable");
 
 	@ExceptionHandler(NotFoundException.class)
@@ -50,6 +53,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(NotWaitingForPaymentException.class)
 	ResponseEntity<Object> handleNotWaitingForPayment(NotWaitingForPaymentException ex, WebRequest request) {
 		return problem(ex, HttpStatus.CONFLICT, NOT_WAITING_FOR_PAYMENT, ex.getMessage(), request);
+	}
+
+	// Whoever reads the code of a session on an order does not become that visitor.
+	@ExceptionHandler(AnotherLabSessionException.class)
+	ResponseEntity<Object> handleAnotherLabSession(AnotherLabSessionException ex, WebRequest request) {
+		return problem(ex, HttpStatus.FORBIDDEN, ANOTHER_LAB_SESSION, ex.getMessage(), request);
 	}
 
 	// The provider sends it again later, when the payment may be waiting for it.

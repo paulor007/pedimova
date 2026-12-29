@@ -3,6 +3,7 @@ package br.com.pedimova.payment.infrastructure.messaging;
 import java.util.HashMap;
 import java.util.Map;
 
+import br.com.pedimova.payment.core.tracing.LabSession;
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
@@ -66,12 +67,14 @@ public class OutboxTrace implements TransactionExecutionListener {
 
 	/**
 	 * Puts what the thread does until the scope is closed in the trace of an event, or of
-	 * a payment.
+	 * a payment, and in its session of the lab.
 	 * @param traceParent as the row has it; null when it has none
+	 * @param labSession the same; null for nearly all
 	 */
-	public Scope of(String traceParent) {
+	public Scope of(String traceParent, String labSession) {
 		Map<String, String> fields = (traceParent != null) ? Map.of(TRACE_PARENT, traceParent) : Map.of();
-		return W3CTraceContextPropagator.getInstance().extract(Context.root(), fields, FIELDS).makeCurrent();
+		Context trace = W3CTraceContextPropagator.getInstance().extract(Context.root(), fields, FIELDS);
+		return LabSession.in(trace, labSession).makeCurrent();
 	}
 
 }

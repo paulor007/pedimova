@@ -13,11 +13,14 @@ import org.springframework.http.server.observation.ServerRequestObservationConte
 @Configuration(proxyBeanMethods = false)
 class TracingConfiguration {
 
-	// Docker asks for the health every five seconds: nobody follows that.
+	// Docker asks for the health every five seconds, and the programs that simulate the
+	// faults of the lab ask for them at each call: nobody follows that.
 	@Bean
 	ObservationPredicate noTracesOfTheHealthChecks() {
-		return (name, context) -> !(context instanceof ServerRequestObservationContext request
-				&& request.getCarrier().getRequestURI().startsWith("/actuator/"));
+		return (name,
+				context) -> !(context instanceof ServerRequestObservationContext request
+						&& (request.getCarrier().getRequestURI().startsWith("/actuator/")
+								|| request.getCarrier().getRequestURI().startsWith("/lab/")));
 	}
 
 }

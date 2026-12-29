@@ -2,6 +2,7 @@ import { CircleCheck } from "lucide-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
+import { LabBadge } from "../../../components/app/LabBadge";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
@@ -9,6 +10,7 @@ import { Skeleton } from "../../../components/ui/Skeleton";
 import { TextLink } from "../../../components/ui/TextLink";
 import { useToast } from "../../../components/ui/toast/useToast";
 import { EVENT_TYPE, failureOf, PLATFORM_SERVICE } from "../../../domain/event";
+import { shortLabCode } from "../../../domain/lab";
 import { formatCount } from "../../../lib/count";
 import { formatDateTime } from "../../../lib/dates";
 import type {
@@ -158,6 +160,12 @@ export function DeadMessages({ dead, onDecided }: DeadMessagesProps) {
                               </TextLink>
                             </>
                           )}
+                          {message.labSession && (
+                            <>
+                              {" "}
+                              <LabBadge />
+                            </>
+                          )}
                         </p>
                         <p>
                           {failureOf(message)}, no{" "}
@@ -180,24 +188,34 @@ export function DeadMessages({ dead, onDecided }: DeadMessagesProps) {
                           )}
                         </p>
                       </div>
-                      <div className="flex flex-wrap gap-2 max-sm:w-full">
-                        <Button
-                          variant="secondary"
-                          className="max-sm:flex-1"
-                          aria-label={`Reprocessar ${subjectOf(message)}`}
-                          onClick={() => ask("SEND_BACK", message)}
-                        >
-                          Reprocessar
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          className="max-sm:flex-1"
-                          aria-label={`Descartar ${subjectOf(message)}`}
-                          onClick={() => ask("DISCARD", message)}
-                        >
-                          Descartar
-                        </Button>
-                      </div>
+                      {message.reserved ? (
+                        <p className="max-w-64 text-sm text-fg-muted">
+                          Da sessão{" "}
+                          <span className="font-mono text-xs">
+                            {shortLabCode(message.labSession ?? "")}
+                          </span>
+                          , que está aberta em outro navegador: só ela decide.
+                        </p>
+                      ) : (
+                        <div className="flex flex-wrap gap-2 max-sm:w-full">
+                          <Button
+                            variant="secondary"
+                            className="max-sm:flex-1"
+                            aria-label={`Reprocessar ${subjectOf(message)}`}
+                            onClick={() => ask("SEND_BACK", message)}
+                          >
+                            Reprocessar
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            className="max-sm:flex-1"
+                            aria-label={`Descartar ${subjectOf(message)}`}
+                            onClick={() => ask("DISCARD", message)}
+                          >
+                            Descartar
+                          </Button>
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>

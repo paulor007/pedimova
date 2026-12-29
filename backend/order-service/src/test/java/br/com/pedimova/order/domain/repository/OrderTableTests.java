@@ -153,7 +153,8 @@ class OrderTableTests {
 	@ValueSource(
 			strings = { "UPDATE customer_order SET customer_name = 'X'", "UPDATE customer_order SET total_cents = 1",
 					"UPDATE customer_order SET payment_method = 'CARD'", "UPDATE customer_order SET created_by = 'X'",
-					"UPDATE customer_order SET idempotency_key = gen_random_uuid()", "DELETE FROM customer_order",
+					"UPDATE customer_order SET idempotency_key = gen_random_uuid()",
+					"UPDATE customer_order SET lab_session = 'lab-7f3kq2m5xw4tb6ha'", "DELETE FROM customer_order",
 					"TRUNCATE customer_order CASCADE" })
 	void neverRewritesOrDeletesAnOrder(String statement) {
 		order("PENDING");

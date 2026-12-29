@@ -26,13 +26,19 @@ class SmtpCustomerMail implements CustomerMail {
 
 	private final String sender;
 
-	SmtpCustomerMail(JavaMailSender mailSender, NotificationProperties properties) {
+	private final LabFaults labFaults;
+
+	SmtpCustomerMail(JavaMailSender mailSender, NotificationProperties properties, LabFaults labFaults) {
 		this.mailSender = mailSender;
+		this.labFaults = labFaults;
 		this.sender = properties.sender();
 	}
 
 	@Override
 	public void send(OrderNews news) {
+		if (this.labFaults.mailFails()) {
+			throw new MailNotSentException("SimulatedFault");
+		}
 		try {
 			this.mailSender.send(message(news));
 		}

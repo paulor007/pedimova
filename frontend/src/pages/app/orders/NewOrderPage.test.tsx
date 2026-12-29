@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../../index.css";
 import type { Customer } from "../../../domain/customer";
+import type { LabSession } from "../../../domain/lab";
 import { paginate } from "../../../lib/pagination";
 import type { CustomerService } from "../../../services/customerService";
 import type {
@@ -14,6 +15,7 @@ import type {
   ProductSummary,
 } from "../../../services/productService";
 import { ServiceError } from "../../../services/serviceCall";
+import { labSessionOf } from "../lab/fakeLab";
 import { paymentsApi } from "../payments/fakePayments";
 import { deferred, renderScreen } from "../records/screenHarness";
 import { NewOrderPage } from "./NewOrderPage";
@@ -58,7 +60,10 @@ const PAN: ProductSummary = {
   priceCents: 15000,
 };
 
-async function newOrder({ stockDown = false } = {}) {
+async function newOrder({
+  stockDown = false,
+  labSession = null as LabSession | null,
+} = {}) {
   const api = ordersApi();
   const payments = paymentsApi().service;
   const customers = {
@@ -92,7 +97,8 @@ async function newOrder({ stockDown = false } = {}) {
   };
   const { router } = await renderScreen({
     path: "/app/pedidos/novo",
-    profile: "ATTENDANT",
+    profile: labSession ? "ADMIN" : "ATTENDANT",
+    labSession,
     services: {
       orders: api.service,
       payments,
@@ -174,6 +180,7 @@ describe("a new order (T05)", () => {
         { productId: BOTTLE_ID, quantity: 3 },
         { productId: PAN_ID, quantity: 1 },
       ],
+      inLab: false,
       paymentMethod: "PIX",
     });
   });
@@ -413,6 +420,31 @@ describe("a new order (T05)", () => {
     await expect
       .element(page.getByRole("heading", { name: "Um pedido" }))
       .toBeVisible();
+  });
+
+  // RN27: with a session, what is created is of the lab, and the page says so.
+  it("is of the lab while this browser has a session", async () => {
+    const { api } = await newOrder({ labSession: labSessionOf() });
+    await expect
+      .element(page.getByText("Pedido de teste do laboratório"))
+      .toBeVisible();
+    await expect
+      .element(page.getByText(/Ele será da sua sessão lab-7F3K/))
+      .toBeVisible();
+    api.service.create.mockRejectedValueOnce(
+      new ServiceError("LAB_ENDED", "A sessão terminou."),
+    );
+
+    await chooseAna();
+    await include("garrafa", /Garrafa térmica/);
+    await userEvent.click(confirm());
+
+    await expect
+      .element(page.getByRole("alert"))
+      .toMatchTextContent(/nada foi criado.*este será um pedido comum/);
+    expect(api.service.create.mock.lastCall?.[0]).toMatchObject({
+      inLab: true,
+    });
   });
 
   it("asks before leaving what was filled in", async () => {

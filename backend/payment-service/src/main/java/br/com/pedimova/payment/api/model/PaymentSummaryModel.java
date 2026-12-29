@@ -12,7 +12,9 @@ import br.com.pedimova.payment.domain.model.PaymentStatus;
  *
  * @param expiresAt until when a PIX can be paid; null for a card, and while there is no
  * charge
+ * @param labSession the session of the lab its order was created in, by its code; null
+ * for the others (RN27)
  */
 public record PaymentSummaryModel(UUID id, String shortId, long orderNumber, PaymentMethod method, long amountCents,
-		PaymentStatus status, Instant expiresAt, Instant createdAt, Instant updatedAt) {
+		PaymentStatus status, Instant expiresAt, Instant createdAt, Instant updatedAt, String labSession) {
 }

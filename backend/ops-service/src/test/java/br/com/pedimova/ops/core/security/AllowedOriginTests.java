@@ -41,13 +41,14 @@ class AllowedOriginTests {
 
 	@Test
 	void answersThePreflightOfTheAllowedOrigin() {
-		MvcTestResult preflight = preflight(ALLOWED, "GET");
+		MvcTestResult preflight = preflight(ALLOWED, "PUT");
 
 		assertThat(preflight).hasStatusOk()
 			.hasHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, ALLOWED)
 			.doesNotContainHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS);
 		assertThat(preflight.getResponse().getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS))
-			.containsIgnoringCase("authorization");
+			.containsIgnoringCase("authorization")
+			.containsIgnoringCase("x-lab-session");
 	}
 
 	@Test
@@ -79,7 +80,7 @@ class AllowedOriginTests {
 			.uri("/ops/events")
 			.header(HttpHeaders.ORIGIN, origin)
 			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, method)
-			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type")
+			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type,x-lab-session")
 			.exchange();
 	}
 

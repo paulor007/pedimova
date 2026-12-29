@@ -17,6 +17,7 @@
 #   order-service -> rabbitmq -> notification-service -> mailpit: the e-mails to the customers
 #   every service <-> rabbitmq <-> ops-service: the trail of the events, and the messages that failed
 #   ops-service -> every service and prometheus: how each part of the platform is
+#   payment-provider, notification-service -> ops-service: the faults of the lab
 #   browser -> keycloak (8180)
 #   every service -> jaeger (16686) and prometheus (9090) <- grafana (3000)
 name: pedimova
@@ -379,6 +380,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://payment-provider-db:5432/provider
       # Where it says that a PIX was paid.
       PEDIMOVA_PROVIDER_WEBHOOK_ADDRESS: http://payment-service:8084/webhooks/provider
+      # Who knows the faults of the lab (ADR 0035). Without an answer there are none.
+      PEDIMOVA_PROVIDER_LAB: http://ops-service:8087
     ports:
       - "127.0.0.1:8085:8085"
     depends_on:
@@ -439,6 +442,8 @@ services:
       # (RN18).
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_MAIL_HOST: mailpit
+      # Who knows the faults of the lab (ADR 0035). Without an answer there are none.
+      PEDIMOVA_NOTIFICATIONS_LAB: http://ops-service:8087
     depends_on:
       notification-db:
         condition: service_healthy

@@ -74,8 +74,8 @@ class PaymentTableTests {
 	}
 
 	@ParameterizedTest
-	@ValueSource(
-			strings = { "amount_cents = 1", "order_number = 7", "method = 'CARD'", "order_id = gen_random_uuid()" })
+	@ValueSource(strings = { "amount_cents = 1", "order_number = 7", "method = 'CARD'", "order_id = gen_random_uuid()",
+			"lab_session = 'lab-7f3kq2m5xw4tb6ha'" })
 	void neverChangesWhatIsCharged(String change) {
 		this.payments.payment(1001, "PIX", 100, "AWAITING_PROVIDER", NOW);
 

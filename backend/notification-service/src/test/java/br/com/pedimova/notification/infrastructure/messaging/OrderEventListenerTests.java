@@ -10,6 +10,7 @@ import java.util.UUID;
 import br.com.pedimova.notification.PostgresTestConfiguration;
 import br.com.pedimova.notification.RabbitTestConfiguration;
 import br.com.pedimova.notification.TrailQueue;
+import br.com.pedimova.notification.core.tracing.LabSession;
 import br.com.pedimova.notification.domain.model.NotificationKind;
 import br.com.pedimova.notification.domain.model.OrderNews;
 import br.com.pedimova.notification.domain.service.CustomerMail;
@@ -60,6 +61,8 @@ class OrderEventListenerTests {
 
 	private final List<String> traces = Collections.synchronizedList(new ArrayList<>());
 
+	private final List<String> sessions = Collections.synchronizedList(new ArrayList<>());
+
 	private volatile int failures;
 
 	@MockitoBean
@@ -95,6 +98,7 @@ class OrderEventListenerTests {
 			OrderNews news = call.getArgument(0);
 			this.attempts.add(news);
 			this.traces.add(Span.current().getSpanContext().getTraceId());
+			this.sessions.add(LabSession.current());
 			if (news.orderId().equals(this.order) && this.failures-- > 0) {
 				throw new MailNotSentException("Refused");
 			}
@@ -191,6 +195,28 @@ class OrderEventListenerTests {
 		eventually("SENT 6");
 	}
 
+	// A visitor waits to see it: the shortest pause every time, and the message still
+	// says
+	// whose it is.
+	@Test
+	void waitsLittleInTheLab() {
+		this.failures = 5;
+		long start = System.nanoTime();
+
+		this.orders.send("pedimova.events", "order.paid",
+				message(UUID.randomUUID().toString(), news("order.paid", this.order))
+					.setHeader("baggage", "pedimova.lab=lab-7f3kq2m5xw4tb6ha")
+					.build());
+
+		eventually("FAILED 5");
+		// The others would have waited for a second in all.
+		assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(950));
+		assertThat(this.sessions).hasSize(5).containsOnly("lab-7f3kq2m5xw4tb6ha");
+		Message dead = this.operator.receive("notifications.orders.dlq", 5000);
+		assertThat(dead.getMessageProperties().<String>getHeader("baggage"))
+			.isEqualTo("pedimova.lab=lab-7f3kq2m5xw4tb6ha");
+	}
+
 	// Nothing about an order may come without the customer to tell it to, and what
 	// happened may not be a mystery.
 	@ParameterizedTest
@@ -237,13 +263,15 @@ class OrderEventListenerTests {
 
 	private String send(String type, String body) {
 		String id = UUID.randomUUID().toString();
-		this.orders.send("pedimova.events", type,
-				MessageBuilder.withBody(body.getBytes(StandardCharsets.UTF_8))
-					.setContentType("application/json")
-					.setMessageId(id)
-					.setHeader("traceparent", "00-" + TRACE + "-00f067aa0ba902b7-01")
-					.build());
+		this.orders.send("pedimova.events", type, message(id, body).build());
 		return id;
+	}
+
+	private static MessageBuilder message(String id, String body) {
+		return (MessageBuilder) MessageBuilder.withBody(body.getBytes(StandardCharsets.UTF_8))
+			.setContentType("application/json")
+			.setMessageId(id)
+			.setHeader("traceparent", "00-" + TRACE + "-00f067aa0ba902b7-01");
 	}
 
 	private CachingConnectionFactory connection(String account) {

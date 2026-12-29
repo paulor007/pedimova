@@ -40,6 +40,10 @@ export type DeadMessage = Readonly<{
   reason: string | null;
   attempts: number | null;
   traceId: string | null;
+  /** The session of the lab of its order; null for the others (RN27) */
+  labSession: string | null;
+  /** That session is open, and only its own browser decides (RN30) */
+  reserved: boolean;
 }>;
 
 /** The first ones of each queue, and how many there are in all. */

@@ -1,6 +1,7 @@
 import { CircleAlert, CreditCard, RotateCw, SearchX } from "lucide-react";
 import { useRef } from "react";
 
+import { LabBadge } from "../../../components/app/LabBadge";
 import { ScreenHeader } from "../../../components/app/ScreenHeader";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
@@ -135,9 +136,16 @@ const COLUMNS: readonly Column<PaymentSummary>[] = [
     id: "order",
     header: "Pedido",
     cell: (row) => (
-      <TextLink to={orderPath(row.orderNumber)}>
-        Pedido {row.orderNumber}
-      </TextLink>
+      <>
+        <TextLink to={orderPath(row.orderNumber)}>
+          Pedido {row.orderNumber}
+        </TextLink>
+        {row.labSession && (
+          <span className="mt-1 block">
+            <LabBadge />
+          </span>
+        )}
+      </>
     ),
   },
   {
@@ -173,9 +181,10 @@ const COLUMNS: readonly Column<PaymentSummary>[] = [
 function PaymentCard({ payment }: { payment: PaymentSummary }) {
   return (
     <div className="grid gap-2">
-      <div className="flex items-center justify-between gap-3">
-        <span className="font-semibold text-fg">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <span className="flex flex-wrap items-center gap-2 font-semibold text-fg">
           Pedido {payment.orderNumber}
+          {payment.labSession && <LabBadge />}
         </span>
         <PaymentStatusBadge status={payment.status} />
       </div>

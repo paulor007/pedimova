@@ -77,12 +77,22 @@ class ApiSecurityTests {
 				route(HttpMethod.GET, "/ops/monitoring", 200, 403, 403, 403),
 				route(HttpMethod.POST, DEAD_LETTER + "/redelivery", 503, 403, 403, 403),
 				route(HttpMethod.DELETE, DEAD_LETTER, 503, 403, 403, 403),
+				// Past the security, and with no session of the lab.
+				route(HttpMethod.GET, "/ops/lab", 200, 403, 403, 403),
+				route(HttpMethod.GET, "/ops/lab/session/circuit", 409, 403, 403, 403),
+				route(HttpMethod.POST, "/ops/lab/sessions", 201, 403, 403, 403),
+				route(HttpMethod.PUT, "/ops/lab/session/faults/MAIL_FAILING", 409, 403, 403, 403),
+				route(HttpMethod.DELETE, "/ops/lab/session/faults/MAIL_FAILING", 409, 403, 403, 403),
+				route(HttpMethod.DELETE, "/ops/lab/session/faults", 409, 403, 403, 403),
+				route(HttpMethod.DELETE, "/ops/lab/session", 409, 403, 403, 403),
 				// Nobody writes in the trail, or erases from it.
 				route(HttpMethod.POST, ROUTE, 403, 403, 403, 403), route(HttpMethod.PUT, EVENT, 403, 403, 403, 403),
 				route(HttpMethod.PATCH, EVENT, 403, 403, 403, 403), route(HttpMethod.DELETE, EVENT, 403, 403, 403, 403),
 				route(HttpMethod.DELETE, "/ops/dead-letters", 403, 403, 403, 403),
 				// A route no rule names is closed to every profile.
 				route(HttpMethod.GET, "/ops", 403, 403, 403, 403),
+				route(HttpMethod.GET, "/ops/lab/sessions", 403, 403, 403, 403),
+				route(HttpMethod.PUT, "/lab/faults/lab-aaaaaaaaaaaaaaaa", 403, 403, 403, 403),
 				route(HttpMethod.GET, "/internal", 403, 403, 403, 403));
 	}
 

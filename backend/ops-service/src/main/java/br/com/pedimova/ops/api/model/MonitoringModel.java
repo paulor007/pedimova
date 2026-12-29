@@ -63,14 +63,16 @@ public record MonitoringModel(Instant checkedAt, List<ProgramModel> programs, Li
 	/**
 	 * A circuit breaker.
 	 *
+	 * @param session the session of the lab it is of, by its code; null for the one that
+	 * everybody uses (RN28)
 	 * @param state null when its program does not say how it is
 	 */
-	public record CircuitModel(PlatformProgram origin, PlatformProgram destination, Circuit.State state, int calls,
-			int failures) {
+	public record CircuitModel(PlatformProgram origin, PlatformProgram destination, String session, Circuit.State state,
+			int calls, int failures) {
 
-		static CircuitModel of(Circuit circuit) {
-			return new CircuitModel(circuit.origin(), circuit.destination(), circuit.state(), circuit.calls(),
-					circuit.failures());
+		public static CircuitModel of(Circuit circuit) {
+			return new CircuitModel(circuit.origin(), circuit.destination(), circuit.session(), circuit.state(),
+					circuit.calls(), circuit.failures());
 		}
 
 	}

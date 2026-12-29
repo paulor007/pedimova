@@ -120,7 +120,7 @@ class ChargesTests extends ProviderTest {
 		try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
 			Future<Charge> made = threads.submit(() -> {
 				together.await();
-				return this.charges.make(this.reference, new ChargeRequest(Method.PIX, 100L, null, 900));
+				return this.charges.make(this.reference, new ChargeRequest(Method.PIX, 100L, null, 900), false);
 			});
 			Future<Charge> cancelled = threads.submit(() -> {
 				together.await();
