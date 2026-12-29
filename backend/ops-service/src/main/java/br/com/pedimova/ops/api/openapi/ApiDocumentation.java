@@ -44,12 +44,12 @@ class ApiDocumentation {
 
 	@Bean
 	OpenAPI opsOpenApi() {
-		return new OpenAPI()
-			.info(new Info().title("Pedimova ops service")
-				.version("1")
-				.description("The trail of the events, and the messages that failed. Errors follow RFC 9457 "
-						+ "(application/problem+json). Every route needs an access token of the Pedimova "
-						+ "identity provider, and the profiles of the token decide what it may do."))
+		return new OpenAPI().info(new Info().title("Pedimova ops service")
+			.version("1")
+			.description(
+					"The trail of the events, the messages that failed, and how the platform is. Errors follow RFC 9457 "
+							+ "(application/problem+json). Every route needs an access token of the Pedimova "
+							+ "identity provider, and the profiles of the token decide what it may do."))
 			.components(new Components().addSecuritySchemes(SECURITY_SCHEME,
 					new SecurityScheme().type(SecurityScheme.Type.HTTP)
 						.scheme("bearer")
@@ -80,6 +80,10 @@ class ApiDocumentation {
 			allowNull(schemas.get("DeliveryModel"), "attempts", "nextTryAt", "reason", "decidedBy", "decidedAt");
 			allowNull(schemas.get("DeadLetterModel"), "eventId", "type", "orderNumber", "diedAt", "reason", "attempts",
 					"traceId");
+			allowNull(schemas.get("MonitoringModel"), "queues");
+			allowNull(schemas.get("ProgramModel"), "answerMs", "calls");
+			allowNull(schemas.get("CallsModel"), "p95Ms");
+			allowNull(schemas.get("CircuitModel"), "state");
 		};
 	}
 
@@ -107,9 +111,19 @@ class ApiDocumentation {
 	private static void allowNull(Schema<?> schema, String... properties) {
 		for (String property : properties) {
 			Schema<?> field = schema.getProperties().get(property);
+			if (field.get$ref() != null) {
+				// Another object, or null.
+				schema.getProperties()
+					.put(property, new JsonSchema().anyOf(
+							List.of(new JsonSchema().$ref(field.get$ref()), new JsonSchema().types(Set.of("null")))));
+				continue;
+			}
 			Set<String> types = new LinkedHashSet<>(field.getTypes());
 			types.add("null");
 			field.setTypes(types);
+			if (field.getEnum() != null) {
+				field.addEnumItemObject(null);
+			}
 		}
 	}
 

@@ -42,7 +42,8 @@ class ApiDocumentationTests {
 	@Test
 	void describesEveryAnswerWithItsType() {
 		assertThat(apiDocs()).doesNotContain("*/*");
-		for (String path : List.of("/ops/events", "/ops/events/{id}", "/ops/dead-letters", "/ops/dead-letters/count")) {
+		for (String path : List.of("/ops/events", "/ops/events/{id}", "/ops/dead-letters", "/ops/dead-letters/count",
+				"/ops/monitoring")) {
 			assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
 				.extractingPath("$.paths['" + path + "'].get.responses['200'].content")
 				.asMap()
@@ -61,6 +62,7 @@ class ApiDocumentationTests {
 		assertThat(responsesOf("/ops/events", "get")).containsOnlyKeys("200", "400", "401", "403", "503");
 		assertThat(responsesOf("/ops/events/{id}", "get")).containsOnlyKeys("200", "400", "401", "403", "404", "503");
 		assertThat(responsesOf("/ops/dead-letters", "get")).containsOnlyKeys("200", "400", "401", "403", "503");
+		assertThat(responsesOf("/ops/monitoring", "get")).containsOnlyKeys("200", "400", "401", "403", "503");
 		assertThat(responsesOf("/ops/dead-letters/{queue}/{key}/redelivery", "post")).containsOnlyKeys("204", "400",
 				"401", "403", "404", "503");
 		assertThat(responsesOf("/ops/dead-letters/{queue}/{key}", "delete")).containsOnlyKeys("204", "400", "401",

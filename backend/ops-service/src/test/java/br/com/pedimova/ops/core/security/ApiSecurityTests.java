@@ -74,6 +74,7 @@ class ApiSecurityTests {
 				route(HttpMethod.GET, ROUTE, 200, 403, 403, 403), route(HttpMethod.GET, EVENT, 404, 403, 403, 403),
 				route(HttpMethod.GET, "/ops/dead-letters", 503, 403, 403, 403),
 				route(HttpMethod.GET, "/ops/dead-letters/count", 503, 403, 403, 403),
+				route(HttpMethod.GET, "/ops/monitoring", 200, 403, 403, 403),
 				route(HttpMethod.POST, DEAD_LETTER + "/redelivery", 503, 403, 403, 403),
 				route(HttpMethod.DELETE, DEAD_LETTER, 503, 403, 403, 403),
 				// Nobody writes in the trail, or erases from it.

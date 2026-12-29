@@ -1,6 +1,89 @@
 {
   "components" : {
     "schemas" : {
+      "CallsModel" : {
+        "properties" : {
+          "count" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "errorRate" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "p95Ms" : {
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "count",
+          "errorRate",
+          "p95Ms"
+        ],
+        "type" : "object"
+      },
+      "CircuitModel" : {
+        "properties" : {
+          "calls" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "destination" : {
+            "enum" : [
+              "GATEWAY",
+              "MASTERDATA",
+              "INVENTORY",
+              "ORDERS",
+              "PAYMENTS",
+              "PAYMENT_PROVIDER",
+              "NOTIFICATIONS",
+              "OPS"
+            ],
+            "type" : "string"
+          },
+          "failures" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "origin" : {
+            "enum" : [
+              "GATEWAY",
+              "MASTERDATA",
+              "INVENTORY",
+              "ORDERS",
+              "PAYMENTS",
+              "PAYMENT_PROVIDER",
+              "NOTIFICATIONS",
+              "OPS"
+            ],
+            "type" : "string"
+          },
+          "state" : {
+            "enum" : [
+              "CLOSED",
+              "HALF_OPEN",
+              "OPEN",
+              null
+            ],
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "calls",
+          "destination",
+          "failures",
+          "origin",
+          "state"
+        ],
+        "type" : "object"
+      },
       "DeadLetterCountModel" : {
         "properties" : {
           "total" : {
@@ -88,7 +171,8 @@
               "ORDER_SHIPPED",
               "ORDER_DELIVERED",
               "ORDER_CANCELLED",
-              "REFUND_COMPLETED"
+              "REFUND_COMPLETED",
+              null
             ],
             "type" : [
               "string",
@@ -355,6 +439,42 @@
         ],
         "type" : "object"
       },
+      "MonitoringModel" : {
+        "properties" : {
+          "checkedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "circuits" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CircuitModel"
+            },
+            "type" : "array"
+          },
+          "programs" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProgramModel"
+            },
+            "type" : "array"
+          },
+          "queues" : {
+            "items" : {
+              "$ref" : "#/components/schemas/QueueModel"
+            },
+            "type" : [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "checkedAt",
+          "circuits",
+          "programs",
+          "queues"
+        ],
+        "type" : "object"
+      },
       "PageModelEventModel" : {
         "properties" : {
           "first" : {
@@ -421,6 +541,103 @@
           "title"
         ],
         "type" : "object"
+      },
+      "ProgramModel" : {
+        "properties" : {
+          "answerMs" : {
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "calls" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/CallsModel"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "program" : {
+            "enum" : [
+              "GATEWAY",
+              "MASTERDATA",
+              "INVENTORY",
+              "ORDERS",
+              "PAYMENTS",
+              "PAYMENT_PROVIDER",
+              "NOTIFICATIONS",
+              "OPS"
+            ],
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [
+              "UP",
+              "SLOW",
+              "DOWN"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "answerMs",
+          "calls",
+          "program",
+          "status"
+        ],
+        "type" : "object"
+      },
+      "QueueModel" : {
+        "properties" : {
+          "dead" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "processing" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "queue" : {
+            "type" : "string"
+          },
+          "readers" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "ready" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "retrying" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "service" : {
+            "enum" : [
+              "MASTERDATA",
+              "INVENTORY",
+              "ORDERS",
+              "PAYMENTS",
+              "NOTIFICATIONS",
+              "OPS"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "dead",
+          "processing",
+          "queue",
+          "readers",
+          "ready",
+          "retrying",
+          "service"
+        ],
+        "type" : "object"
       }
     },
     "securitySchemes" : {
@@ -433,7 +650,7 @@
     }
   },
   "info" : {
-    "description" : "The trail of the events, and the messages that failed. Errors follow RFC 9457 (application/problem+json). Every route needs an access token of the Pedimova identity provider, and the profiles of the token decide what it may do.",
+    "description" : "The trail of the events, the messages that failed, and how the platform is. Errors follow RFC 9457 (application/problem+json). Every route needs an access token of the Pedimova identity provider, and the profiles of the token decide what it may do.",
     "title" : "Pedimova ops service",
     "version" : "1"
   },
@@ -920,6 +1137,66 @@
         },
         "tags" : [
           "event-controller"
+        ]
+      }
+    },
+    "/ops/monitoring" : {
+      "get" : {
+        "operationId" : "now",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MonitoringModel"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A parameter that does not convert, such as a number with letters"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "No access token, or one that is not valid: signature, issuer, audience or validity. WWW-Authenticate says which"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The profiles of the token do not allow this route; only ADMIN may call it"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The token could not be checked, because the identity provider does not answer"
+          }
+        },
+        "tags" : [
+          "monitoring-controller"
         ]
       }
     }

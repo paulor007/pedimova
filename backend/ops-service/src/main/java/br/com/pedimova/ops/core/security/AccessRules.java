@@ -12,12 +12,12 @@ import org.springframework.web.util.pattern.PathPatternParser;
 
 /**
  * Who may call each route of the service: the permission matrix of the functional
- * specification (RF02) for the trail and the dead letters, kept in this one place.
- * SecurityConfiguration enforces it and the OpenAPI description shows it; a route that no
- * rule names is refused to everyone.
+ * specification (RF02) for the operations, kept in this one place. SecurityConfiguration
+ * enforces it and the OpenAPI description shows it; a route that no rule names is refused
+ * to everyone.
  *
  * <p>
- * Both are for whoever takes care of the platform, and no other profile gets here.
+ * All of them are for whoever takes care of the platform, and no other profile gets here.
  */
 public final class AccessRules {
 
@@ -25,8 +25,8 @@ public final class AccessRules {
 	 * The rules in the order they are checked: the first that matches a request decides.
 	 */
 	public static final List<Rule> RULES = List.of(
-			Rule.reads(List.of("/ops/events", "/ops/events/*", "/ops/dead-letters", "/ops/dead-letters/count"),
-					EnumSet.of(AccessProfile.ADMIN)),
+			Rule.reads(List.of("/ops/events", "/ops/events/*", "/ops/dead-letters", "/ops/dead-letters/count",
+					"/ops/monitoring"), EnumSet.of(AccessProfile.ADMIN)),
 			Rule.creations(List.of("/ops/dead-letters/*/*/redelivery"), EnumSet.of(AccessProfile.ADMIN)),
 			Rule.deletions(List.of("/ops/dead-letters/*/*"), EnumSet.of(AccessProfile.ADMIN)));
 

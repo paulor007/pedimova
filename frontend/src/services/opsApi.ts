@@ -6,6 +6,36 @@
  * and generate this file again.
  */
 
+export interface CallsModel {
+  count: number;
+  errorRate: number;
+  p95Ms: number | null;
+}
+
+export interface CircuitModel {
+  calls: number;
+  destination:
+    | "GATEWAY"
+    | "MASTERDATA"
+    | "INVENTORY"
+    | "ORDERS"
+    | "PAYMENTS"
+    | "PAYMENT_PROVIDER"
+    | "NOTIFICATIONS"
+    | "OPS";
+  failures: number;
+  origin:
+    | "GATEWAY"
+    | "MASTERDATA"
+    | "INVENTORY"
+    | "ORDERS"
+    | "PAYMENTS"
+    | "PAYMENT_PROVIDER"
+    | "NOTIFICATIONS"
+    | "OPS";
+  state: "CLOSED" | "HALF_OPEN" | "OPEN" | null;
+}
+
 export interface DeadLetterCountModel {
   total: number;
 }
@@ -131,6 +161,13 @@ export interface EventModel {
     | "REFUND_COMPLETED";
 }
 
+export interface MonitoringModel {
+  checkedAt: string;
+  circuits: CircuitModel[];
+  programs: ProgramModel[];
+  queues: QueueModel[] | null;
+}
+
 export interface PageModelEventModel {
   first: number;
   items: EventModel[];
@@ -147,6 +184,37 @@ export interface Problem {
   status: number;
   title: string;
   type?: string;
+}
+
+export interface ProgramModel {
+  answerMs: number | null;
+  calls: CallsModel | null;
+  program:
+    | "GATEWAY"
+    | "MASTERDATA"
+    | "INVENTORY"
+    | "ORDERS"
+    | "PAYMENTS"
+    | "PAYMENT_PROVIDER"
+    | "NOTIFICATIONS"
+    | "OPS";
+  status: "UP" | "SLOW" | "DOWN";
+}
+
+export interface QueueModel {
+  dead: number;
+  processing: number;
+  queue: string;
+  readers: number;
+  ready: number;
+  retrying: number;
+  service:
+    | "MASTERDATA"
+    | "INVENTORY"
+    | "ORDERS"
+    | "PAYMENTS"
+    | "NOTIFICATIONS"
+    | "OPS";
 }
 
 /** The routes of the service, with what each one takes and answers. */
@@ -248,6 +316,17 @@ export interface OpsPaths {
         401: Problem;
         403: Problem;
         404: Problem;
+        503: Problem;
+      };
+    };
+  };
+  "/ops/monitoring": {
+    get: {
+      responses: {
+        200: MonitoringModel;
+        400: Problem;
+        401: Problem;
+        403: Problem;
         503: Problem;
       };
     };

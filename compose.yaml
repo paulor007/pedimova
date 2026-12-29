@@ -16,6 +16,7 @@
 #   payment-service <-> payment-provider: the charges, and what came of them
 #   order-service -> rabbitmq -> notification-service -> mailpit: the e-mails to the customers
 #   every service <-> rabbitmq <-> ops-service: the trail of the events, and the messages that failed
+#   ops-service -> every service and prometheus: how each part of the platform is
 #   browser -> keycloak (8180)
 #   every service -> jaeger (16686) and prometheus (9090) <- grafana (3000)
 name: pedimova
@@ -496,6 +497,18 @@ services:
       # Not among the dependencies below: without RabbitMQ the trail is late, and
       # what it already has can still be read.
       SPRING_RABBITMQ_HOST: rabbitmq
+      # Where it asks how each program is, itself included, and reads the metrics
+      # (ADR 0034). None of them is among the dependencies below either: to say who
+      # is out is what these are for.
+      PEDIMOVA_MONITORING_PROGRAMS_GATEWAY: http://gateway:8080
+      PEDIMOVA_MONITORING_PROGRAMS_MASTERDATA: http://masterdata-service:8081
+      PEDIMOVA_MONITORING_PROGRAMS_INVENTORY: http://inventory-service:8082
+      PEDIMOVA_MONITORING_PROGRAMS_ORDERS: http://order-service:8083
+      PEDIMOVA_MONITORING_PROGRAMS_PAYMENTS: http://payment-service:8084
+      PEDIMOVA_MONITORING_PROGRAMS_PAYMENT_PROVIDER: http://payment-provider:8085
+      PEDIMOVA_MONITORING_PROGRAMS_NOTIFICATIONS: http://notification-service:8086
+      PEDIMOVA_MONITORING_PROGRAMS_OPS: http://127.0.0.1:8087
+      PEDIMOVA_MONITORING_PROMETHEUS: http://prometheus:9090
     depends_on:
       ops-db:
         condition: service_healthy
