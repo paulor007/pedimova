@@ -19,7 +19,7 @@ export function LatestOrders({ orders }: { orders: readonly OrderSummary[] }) {
           key={order.id}
           className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-3 hover:bg-surface-raised/50"
         >
-          <span className="min-w-0 basis-52 grow">
+          <span className="min-w-0 basis-48 grow">
             <Link
               to={orderPath(order.number)}
               className="font-medium text-fg after:absolute after:inset-0 after:rounded-control focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-accent"
@@ -29,9 +29,9 @@ export function LatestOrders({ orders }: { orders: readonly OrderSummary[] }) {
             <span className="block text-sm wrap-anywhere text-fg-muted">
               {order.customer.name}
             </span>
-          </span>
-          <span className="text-sm text-fg-muted tabular-nums">
-            {formatDateTime(order.createdAt)}
+            <span className="block text-sm text-fg-muted tabular-nums">
+              {formatDateTime(order.createdAt)}
+            </span>
           </span>
           <span className="flex grow items-center justify-between gap-3 sm:grow-0">
             <span className="text-sm text-fg tabular-nums">
