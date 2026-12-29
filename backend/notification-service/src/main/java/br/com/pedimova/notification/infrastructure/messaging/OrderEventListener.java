@@ -1,6 +1,9 @@
 package br.com.pedimova.notification.infrastructure.messaging;
 
+import java.util.Optional;
+
 import br.com.pedimova.notification.domain.service.NotificationService;
+import br.com.pedimova.notification.domain.service.NotificationService.NextTry;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.amqp.core.Message;
@@ -22,19 +25,29 @@ class OrderEventListener {
 
 	private final RetryQueues retryQueues;
 
+	private final Receipts receipts;
+
 	private final JsonMapper jsonMapper;
 
-	OrderEventListener(NotificationService notificationService, RetryQueues retryQueues, JsonMapper jsonMapper) {
+	OrderEventListener(NotificationService notificationService, RetryQueues retryQueues, Receipts receipts,
+			JsonMapper jsonMapper) {
 		this.notificationService = notificationService;
 		this.retryQueues = retryQueues;
+		this.receipts = receipts;
 		this.jsonMapper = jsonMapper;
 	}
 
 	@RabbitListener(queues = QUEUE)
 	void receive(Message message) {
 		OrderEvent event = this.jsonMapper.readValue(message.getBody(), OrderEvent.class);
-		this.notificationService.tell(event.toNews())
-			.ifPresent((nextTry) -> this.retryQueues.waitForNextTry(message, nextTry));
+		Optional<NextTry> nextTry = this.notificationService.tell(event.toNews());
+		if (nextTry.isEmpty()) {
+			this.receipts.processed(message);
+			return;
+		}
+		// The word first: once the copy waits, nothing may bring this message again.
+		this.receipts.waitsForNextTry(message, nextTry.get());
+		this.retryQueues.waitForNextTry(message, nextTry.get());
 	}
 
 }

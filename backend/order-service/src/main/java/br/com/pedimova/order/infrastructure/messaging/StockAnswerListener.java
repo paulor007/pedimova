@@ -17,10 +17,13 @@ class StockAnswerListener {
 
 	private final StockAnswerService stockAnswerService;
 
+	private final Receipts receipts;
+
 	private final JsonMapper jsonMapper;
 
-	StockAnswerListener(StockAnswerService stockAnswerService, JsonMapper jsonMapper) {
+	StockAnswerListener(StockAnswerService stockAnswerService, Receipts receipts, JsonMapper jsonMapper) {
 		this.stockAnswerService = stockAnswerService;
+		this.receipts = receipts;
 		this.jsonMapper = jsonMapper;
 	}
 
@@ -32,6 +35,7 @@ class StockAnswerListener {
 			case "stock.rejected" -> this.stockAnswerService.rejected(event.id(), event.reservation().orderId());
 			default -> throw new IllegalArgumentException("Unknown type of event");
 		}
+		this.receipts.processed(message);
 	}
 
 }

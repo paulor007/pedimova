@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import br.com.pedimova.inventory.PostgresTestConfiguration;
 import br.com.pedimova.inventory.RabbitTestConfiguration;
+import br.com.pedimova.inventory.TrailQueue;
 import br.com.pedimova.inventory.Stock;
 import org.awaitility.Awaitility;
 import org.awaitility.core.ThrowingRunnable;
@@ -62,9 +63,11 @@ class OrderNewsListenerTests {
 
 	private RabbitTemplate operator;
 
+	private TrailQueue trail;
+
 	private UUID thermos;
 
-	// No account of the platform reads the dead letter queue: that takes a person.
+	// No account of a service reads the dead letter queue: that takes a person.
 	@BeforeEach
 	void connect() throws Exception {
 		this.rabbit.execInContainer("rabbitmqctl", "add_user", "operator", "operator");
@@ -73,6 +76,7 @@ class OrderNewsListenerTests {
 		this.orders = new RabbitTemplate(this.connectionOfTheOrders);
 		this.connectionOfAnOperator = connection("operator");
 		this.operator = new RabbitTemplate(this.connectionOfAnOperator);
+		this.trail = new TrailQueue(this.operator);
 		this.thermos = new Stock(this.jdbc).product("COZ-001", "Garrafa térmica 1 L", 0, 5, 0);
 	}
 
@@ -93,8 +97,9 @@ class OrderNewsListenerTests {
 			.contains(order.toString());
 		assertThat(reserved()).isEqualTo(3);
 
-		send("order.cancelled", event("order.cancelled", order, this.thermos, 3));
+		String cancelled = send("order.cancelled", event("order.cancelled", order, this.thermos, 3));
 		eventually(() -> assertThat(reserved()).isZero());
+		eventually(() -> assertThat(this.trail.saidOf(cancelled)).containsExactly("inventory.orders PROCESSED"));
 	}
 
 	@Test
@@ -130,12 +135,15 @@ class OrderNewsListenerTests {
 			"{\"id\":\"8f7d2a34-0000-4000-8000-000000000001\",\"type\":\"order.created\",\"order\":{\"id\":\"8f7d2a34-0000-4000-8000-000000000002\",\"number\":1,\"items\":[{\"productId\":\"8f7d2a34-0000-4000-8000-000000000003\",\"quantity\":0}]}}",
 			"{\"id\":\"8f7d2a34-0000-4000-8000-000000000001\",\"type\":\"order.painted\",\"order\":{\"id\":\"8f7d2a34-0000-4000-8000-000000000002\",\"number\":1,\"items\":[]}}" })
 	void setsAsideAMessageThatWillNeverWork(String body, CapturedOutput output) {
-		send("order.created", body);
+		String bad = send("order.created", body);
 		send("order.created", event("order.created", UUID.randomUUID(), this.thermos, 1));
 
 		eventually(() -> assertThat(reserved()).isEqualTo(1));
 		assertThat(bodyOf(this.operator.receive(DEAD, 5000))).isEqualTo(body);
 		assertThat(output).contains("goes to the dead letter queue");
+		eventually(() -> assertThat(this.trail.saidOf(bad)).singleElement()
+			.asString()
+			.matches("inventory\\.orders DEAD \\w+Exception"));
 		this.orders.receive("orders.stock", 5000);
 	}
 
@@ -146,12 +154,14 @@ class OrderNewsListenerTests {
 			.single();
 	}
 
-	private void send(String type, String body) {
+	private String send(String type, String body) {
+		String id = UUID.randomUUID().toString();
 		this.orders.send("pedimova.events", type,
 				MessageBuilder.withBody(body.getBytes(StandardCharsets.UTF_8))
 					.setContentType("application/json")
-					.setMessageId(UUID.randomUUID().toString())
+					.setMessageId(id)
 					.build());
+		return id;
 	}
 
 	private static String bodyOf(Message message) {

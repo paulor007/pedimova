@@ -9,12 +9,14 @@ import java.util.UUID;
 
 import br.com.pedimova.notification.PostgresTestConfiguration;
 import br.com.pedimova.notification.RabbitTestConfiguration;
+import br.com.pedimova.notification.TrailQueue;
 import br.com.pedimova.notification.domain.model.NotificationKind;
 import br.com.pedimova.notification.domain.model.OrderNews;
 import br.com.pedimova.notification.domain.service.CustomerMail;
 import br.com.pedimova.notification.domain.service.MailNotSentException;
 import io.opentelemetry.api.trace.Span;
 import org.awaitility.Awaitility;
+import org.awaitility.core.ThrowingRunnable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,7 +79,9 @@ class OrderEventListenerTests {
 
 	private RabbitTemplate operator;
 
-	// No account of the platform reads the dead letter queue: that takes a person.
+	private TrailQueue trail;
+
+	// No account of a service reads the dead letter queue: that takes a person.
 	@BeforeEach
 	void connect() throws Exception {
 		this.rabbit.execInContainer("rabbitmqctl", "add_user", "operator", "operator");
@@ -86,6 +90,7 @@ class OrderEventListenerTests {
 		this.orders = new RabbitTemplate(this.connectionOfTheOrders);
 		this.connectionOfAnOperator = connection("operator");
 		this.operator = new RabbitTemplate(this.connectionOfAnOperator);
+		this.trail = new TrailQueue(this.operator);
 		willAnswer((call) -> {
 			OrderNews news = call.getArgument(0);
 			this.attempts.add(news);
@@ -124,9 +129,13 @@ class OrderEventListenerTests {
 	void triesAgainUntilTheMailIsSent() {
 		this.failures = 3;
 
-		send("order.paid", news("order.paid", this.order));
+		String id = send("order.paid", news("order.paid", this.order));
 
 		eventually("SENT 4");
+		eventually(() -> assertThat(this.trail.saidOf(id)).containsExactly(
+				"notifications.orders RETRYING 1 MailNotSentException",
+				"notifications.orders RETRYING 2 MailNotSentException",
+				"notifications.orders RETRYING 3 MailNotSentException", "notifications.orders PROCESSED"));
 		assertThat(this.attempts).hasSize(4);
 		assertThat(this.traces).hasSize(4).containsOnly(TRACE);
 	}
@@ -168,12 +177,15 @@ class OrderEventListenerTests {
 		this.failures = 5;
 		String body = news("order.paid", this.order);
 
-		send("order.paid", body);
+		String id = send("order.paid", body);
 
 		eventually("FAILED 5");
 		Message dead = this.operator.receive("notifications.orders.dlq", 5000);
 		assertThat(dead).isNotNull();
 		assertThat(new String(dead.getBody(), StandardCharsets.UTF_8)).isEqualTo(body);
+		eventually(() -> assertThat(this.trail.saidOf(id)).hasSize(5)
+			.last()
+			.isEqualTo("notifications.orders DEAD 5 NotificationGivenUpException"));
 
 		send("order.paid", body);
 		eventually("SENT 6");
@@ -186,7 +198,7 @@ class OrderEventListenerTests {
 			"{\"id\":\"8f7d2a34-0000-4000-8000-000000000001\",\"type\":\"order.paid\",\"occurredAt\":\"2026-12-28T12:00:00Z\",\"order\":{\"id\":\"8f7d2a34-0000-4000-8000-000000000002\",\"number\":1}}",
 			"{\"id\":\"8f7d2a34-0000-4000-8000-000000000001\",\"type\":\"order.painted\",\"occurredAt\":\"2026-12-28T12:00:00Z\",\"order\":{\"id\":\"8f7d2a34-0000-4000-8000-000000000002\",\"number\":1,\"totalCents\":1,\"customer\":{\"name\":\"A\",\"email\":\"a@example.com\"}}}" })
 	void setsAsideAMessageThatWillNeverWork(String body) {
-		send("order.paid", body);
+		String bad = send("order.paid", body);
 		send("order.paid", news("order.paid", this.order));
 
 		eventually("SENT 1");
@@ -194,6 +206,13 @@ class OrderEventListenerTests {
 		assertThat(dead).isNotNull();
 		assertThat(new String(dead.getBody(), StandardCharsets.UTF_8)).isEqualTo(body);
 		assertThat(this.attempts).hasSize(1);
+		eventually(() -> assertThat(this.trail.saidOf(bad)).singleElement()
+			.asString()
+			.matches("notifications\\.orders DEAD \\w+Exception"));
+	}
+
+	private static void eventually(ThrowingRunnable assertion) {
+		Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(assertion);
 	}
 
 	private void eventually(String state) {
@@ -216,13 +235,15 @@ class OrderEventListenerTests {
 				"order.cancelled".equals(type) ? "\"USER_REQUEST\"" : null);
 	}
 
-	private void send(String type, String body) {
+	private String send(String type, String body) {
+		String id = UUID.randomUUID().toString();
 		this.orders.send("pedimova.events", type,
 				MessageBuilder.withBody(body.getBytes(StandardCharsets.UTF_8))
 					.setContentType("application/json")
-					.setMessageId(UUID.randomUUID().toString())
+					.setMessageId(id)
 					.setHeader("traceparent", "00-" + TRACE + "-00f067aa0ba902b7-01")
 					.build());
+		return id;
 	}
 
 	private CachingConnectionFactory connection(String account) {

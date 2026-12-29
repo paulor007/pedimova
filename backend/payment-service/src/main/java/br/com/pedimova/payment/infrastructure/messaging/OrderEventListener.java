@@ -17,10 +17,13 @@ class OrderEventListener {
 
 	private final OrderNewsService orderNewsService;
 
+	private final Receipts receipts;
+
 	private final JsonMapper jsonMapper;
 
-	OrderEventListener(OrderNewsService orderNewsService, JsonMapper jsonMapper) {
+	OrderEventListener(OrderNewsService orderNewsService, Receipts receipts, JsonMapper jsonMapper) {
 		this.orderNewsService = orderNewsService;
+		this.receipts = receipts;
 		this.jsonMapper = jsonMapper;
 	}
 
@@ -33,6 +36,7 @@ class OrderEventListener {
 				this.orderNewsService.orderCancelled(event.id(), event.order().id(), event.order().wasPaid());
 			default -> throw new IllegalArgumentException("Unknown type of event");
 		}
+		this.receipts.processed(message);
 	}
 
 }

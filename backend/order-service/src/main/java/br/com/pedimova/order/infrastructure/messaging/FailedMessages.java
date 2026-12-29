@@ -35,14 +35,16 @@ class FailedMessages {
 	}
 
 	@Bean
-	MessageRecoverer afterTheLastTry() {
+	MessageRecoverer afterTheLastTry(Receipts receipts) {
 		return (message, failure) -> {
 			String cause = NestedExceptionUtils.getMostSpecificCause(failure).getClass().getSimpleName();
 			if (isSolvedByTime(failure)) {
 				logger.warn("The message {} goes back to its queue: {}", idOf(message), cause);
+				receipts.goesBack(message, cause);
 				throw new ImmediateRequeueAmqpException(cause);
 			}
 			logger.error("The message {} goes to the dead letter queue: {}", idOf(message), cause);
+			receipts.isDead(message, cause);
 			throw new AmqpRejectAndDontRequeueException(cause);
 		};
 	}
@@ -51,7 +53,8 @@ class FailedMessages {
 		for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
 			if (cause instanceof TransientDataAccessException || cause instanceof RecoverableDataAccessException
 					|| cause instanceof NonTransientDataAccessResourceException
-					|| cause instanceof CannotCreateTransactionException || isLostConnection(cause)) {
+					|| cause instanceof CannotCreateTransactionException || cause instanceof ReceiptNotKeptException
+					|| isLostConnection(cause)) {
 				return true;
 			}
 		}
