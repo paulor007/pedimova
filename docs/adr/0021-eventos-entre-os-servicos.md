@@ -2,6 +2,7 @@
 
 - Situação: Aceita
 - Data: 2026-12-27
+- Complementado pelos registros [0032](0032-trilha-de-eventos.md), com a cópia de cada evento e os recibos para a trilha, e [0033](0033-mensagens-com-falha-pela-tela.md), com o tratamento das mensagens com falha.
 
 ## Contexto
 
@@ -25,7 +26,7 @@ Gravar no banco e enviar uma mensagem são duas operações, e nada as torna uma
 
 - Um produto novo aparece no estoque em cerca de um segundo, e não na hora.
 - `outbox_event` e `processed_event` só crescem. A limpeza dos registros antigos fica para quando houver volume que a justifique.
-- Uma mensagem na DLQ espera alguém olhar. Até a E8, que a traz para dentro do sistema, ela é vista pela linha de comando do RabbitMQ.
+- Uma mensagem na DLQ espera alguém olhar. Ela é vista e tratada pela tela de eventos (registro [0033](0033-mensagens-com-falha-pela-tela.md)); até a versão 0.7.0, só pela linha de comando do RabbitMQ.
 - Um campo novo no evento chega a cada produto só na próxima mudança dele. Quem precisar antes grava eventos novos por uma migration.
 - Mudar as filas é mudar o arquivo. Uma fila que já existe não muda de argumentos sozinha: precisa ser apagada antes.
 - As senhas do RabbitMQ no repositório são de desenvolvimento, e a porta atende só neste computador.

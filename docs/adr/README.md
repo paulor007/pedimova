@@ -26,7 +26,7 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0018](0018-gateway-e-a-plataforma-com-um-comando.md) | Gateway e a plataforma com um comando | Aceita, complementada por 0019 |
 | [0019](0019-token-conferido-no-gateway.md) | Token conferido no gateway e com vida mais curta | Aceita, complementada por 0020 |
 | [0020](0020-servico-de-estoque.md) | Serviço de estoque com banco próprio e uso registrado antes da movimentação | Aceita, complementada por 0022 |
-| [0021](0021-eventos-entre-os-servicos.md) | Eventos entre os serviços, com RabbitMQ, outbox e consumidor idempotente | Aceita, complementada por 0023 |
+| [0021](0021-eventos-entre-os-servicos.md) | Eventos entre os serviços, com RabbitMQ, outbox e consumidor idempotente | Aceita, complementada por 0023, 0032 e 0033 |
 | [0022](0022-servico-de-pedidos.md) | Serviço de pedidos com cadastros confirmados antes da gravação | Aceita, complementada por 0023 |
 | [0023](0023-reserva-do-estoque-por-eventos.md) | Reserva do estoque por eventos, sem coordenador | Aceita |
 | [0024](0024-rastreamento-com-opentelemetry-e-jaeger.md) | Rastreamento com OpenTelemetry e Jaeger | Aceita, complementada por 0031 |
@@ -34,9 +34,11 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0026](0026-pagamento-e-estorno-por-eventos.md) | Pagamento e estorno por eventos | Aceita |
 | [0027](0027-entrega-do-pedido-e-baixa-do-estoque.md) | Entrega do pedido e baixa do estoque | Aceita |
 | [0028](0028-servico-de-notificacoes-e-emails-de-teste.md) | Serviço de notificações e e-mails de teste | Aceita |
-| [0029](0029-novas-tentativas-espacadas-de-email.md) | Novas tentativas espaçadas de e-mail | Aceita |
+| [0029](0029-novas-tentativas-espacadas-de-email.md) | Novas tentativas espaçadas de e-mail | Aceita, complementada por 0033 |
 | [0030](0030-indicadores-do-painel.md) | Indicadores do Painel | Aceita |
 | [0031](0031-metricas-com-prometheus-e-grafana.md) | Métricas com Prometheus e Grafana | Aceita |
+| [0032](0032-trilha-de-eventos.md) | Trilha de eventos no serviço de operações | Aceita |
+| [0033](0033-mensagens-com-falha-pela-tela.md) | Mensagens com falha tratadas pela tela | Aceita |
 
 ## Modelo
 

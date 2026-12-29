@@ -27,7 +27,7 @@ Esses números estão em três serviços: os pedidos, os pagamentos e o estoque.
 - O número de um período passado muda: um pedido de ontem cancelado hoje sai do faturamento de ontem. O Painel mostra a operação como está, e não um fechamento contábil.
 - Cada Painel aberto faz até quatro leituras a cada 15 segundos, e a soma é refeita em todas. Se o volume crescer a ponto de pesar, a troca fica dentro do serviço de pedidos, sem mudar a tela.
 - A atualização automática não conta como uso: a sessão continua terminando depois de 30 minutos sem interação (registro [0015](0015-fim-da-sessao-por-inatividade.md)).
-- As mensagens com falha, que a especificação põe no Painel do Administrador, chegam com a tela de eventos, na E8. Até lá, elas aparecem no Grafana (registro [0031](0031-metricas-com-prometheus-e-grafana.md)).
+- As mensagens com falha, que a especificação põe no Painel do Administrador, chegaram na E8 (registro [0033](0033-mensagens-com-falha-pela-tela.md)).
 
 ## Alternativas consideradas
 
