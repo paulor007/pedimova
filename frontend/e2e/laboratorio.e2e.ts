@@ -94,9 +94,12 @@ async function aSession(): Promise<Own> {
 
 const end = (own: Own) => admin.delete("/ops/lab/session", mine(own));
 
-// Whatever happens to a test, its places are free for the next one.
+// Whatever happens to a test, its places are free for the next run. The calls
+// of the others may be over by now: these are its own.
 after(async () => {
-  for (const own of opened) await end(own);
+  const last = apiAs("Administrador");
+  for (const own of opened) await last.delete("/ops/lab/session", mine(own));
+  await last.dispose();
 });
 
 const labOf = async (options?: { headers: Record<string, string> }) =>
@@ -511,12 +514,20 @@ async function enter(browser: Browser, width = 1440): Promise<Page> {
   return page;
 }
 
-async function startOn(page: Page): Promise<string> {
+/** Starts a session on the screen, whose short code it shows. */
+async function startOn(page: Page): Promise<Own> {
   await page.goto(`${APP_URL}/app/laboratorio`);
   await page.getByRole("button", { name: "Iniciar sessão" }).click();
   const heading = page.getByRole("heading", { name: /^Sessão lab-/ });
   await heading.waitFor();
-  return (await heading.innerText()).replace("Sessão ", "");
+  const own = {
+    key: await page.evaluate<string>(
+      'localStorage.getItem("pedimova.laboratorio")',
+    ),
+    code: (await heading.innerText()).replace("Sessão ", ""),
+  };
+  opened.push(own);
+  return own;
 }
 
 async function endOn(page: Page) {
@@ -546,8 +557,8 @@ for (const name of CHOSEN) {
       try {
         const one = await enter(browser);
         const other = await enter(browser);
-        const [code, another] = [await startOn(one), await startOn(other)];
-        assert.notEqual(code, another);
+        const { code } = await startOn(one);
+        assert.notEqual((await startOn(other)).code, code);
 
         await one.getByRole("switch", { name: "Provedor fora do ar" }).click();
         await one.getByText(/Desliga sozinha em/).waitFor();
@@ -613,8 +624,12 @@ for (const name of CHOSEN) {
       const browser = await BROWSERS[name]!.launch();
       try {
         const phone = await enter(browser, 320);
-        await startOn(phone);
-        await orderOn(phone);
+        const { number } = await anOrder(await startOn(phone));
+        await paymentOf(number, "AWAITING_PAYMENT");
+        await phone.goto(`${APP_URL}/app/pedidos/${number}`);
+        await phone
+          .getByRole("button", { name: "Pagar no simulador" })
+          .waitFor();
         assert.equal(
           await phone.evaluate("document.documentElement.scrollWidth"),
           320,
