@@ -29,6 +29,7 @@ const SORT_COLUMN: Record<
 > = {
   createdAt: "CREATED_AT",
   amount: "AMOUNT",
+  expiresAt: "EXPIRES_AT",
 };
 
 const LIST: CallMessages = {
@@ -69,6 +70,7 @@ function summaryOf(model: PaymentSummaryModel): PaymentSummary {
     method: model.method,
     amountCents: model.amountCents,
     status: model.status,
+    expiresAt: model.expiresAt,
     createdAt: model.createdAt,
     updatedAt: model.updatedAt,
   };
@@ -76,7 +78,7 @@ function summaryOf(model: PaymentSummaryModel): PaymentSummary {
 
 function recordOf(model: PaymentModel): PaymentRecord {
   return {
-    ...summaryOf(model),
+    ...summaryOf({ ...model, expiresAt: model.charge?.expiresAt ?? null }),
     charge: model.charge,
     nextAttemptAt: model.nextAttemptAt,
     declineReason: model.declineReason,

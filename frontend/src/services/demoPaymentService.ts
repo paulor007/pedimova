@@ -1,5 +1,5 @@
 import type { PaymentId } from "../domain/ids";
-import type { Payment } from "../domain/payment";
+import type { Payment, PixCharge } from "../domain/payment";
 import { shortPaymentId } from "../domain/paymentRules";
 import type { PlatformData } from "../domain/platformData";
 import type { Page } from "../lib/pagination";
@@ -31,7 +31,14 @@ const SORT_VALUES: SortValues<PaymentSummary, PaymentSortColumn> = {
   // way on any computer.
   createdAt: (row) => Date.parse(row.createdAt),
   amount: (row) => row.amountCents,
+  // What never expires comes last.
+  expiresAt: (row) =>
+    row.expiresAt === null ? Infinity : Date.parse(row.expiresAt),
 };
+
+function pixOf(payment: Payment): PixCharge | null {
+  return payment.method === "PIX" ? payment.charge : null;
+}
 
 /** A line of the payment list. */
 function paymentSummary(payment: Payment): PaymentSummary {
@@ -42,6 +49,7 @@ function paymentSummary(payment: Payment): PaymentSummary {
     method: payment.method,
     amountCents: payment.amountCents,
     status: payment.status,
+    expiresAt: pixOf(payment)?.expiresAt ?? null,
     createdAt: payment.createdAt,
     updatedAt: payment.updatedAt,
   };

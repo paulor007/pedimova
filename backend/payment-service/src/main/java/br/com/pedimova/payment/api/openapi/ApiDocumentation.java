@@ -78,6 +78,7 @@ class ApiDocumentation {
 				}
 			});
 			Map<String, Schema> schemas = openApi.getComponents().getSchemas();
+			allowNull(schemas.get("PaymentSummaryModel"), "expiresAt");
 			allowNull(schemas.get("PaymentModel"), "declineReason", "nextAttemptAt", "charge", "refund");
 			allowNull(schemas.get("ChargeModel"), "pixCode", "expiresAt", "cardLastDigits");
 			allowNull(schemas.get("ProviderAttemptModel"), "responseTimeMs");

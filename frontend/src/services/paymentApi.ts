@@ -67,6 +67,7 @@ export interface PaymentModel {
 export interface PaymentSummaryModel {
   amountCents: number;
   createdAt: string;
+  expiresAt: string | null;
   id: string;
   method: "PIX" | "CARD";
   orderNumber: number;
@@ -122,7 +123,7 @@ export interface PaymentPaths {
         method?: ("PIX" | "CARD")[];
         createdFrom?: string;
         createdBefore?: string;
-        sortColumn?: "CREATED_AT" | "AMOUNT";
+        sortColumn?: "CREATED_AT" | "AMOUNT" | "EXPIRES_AT";
         direction?: "ASC" | "DESC";
         page?: number;
       };
