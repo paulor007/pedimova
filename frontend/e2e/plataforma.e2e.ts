@@ -321,7 +321,6 @@ describe("A plataforma com um comando", () => {
       },
     });
     assert.equal(product.status(), 201);
-    await api.dispose();
 
     // Each program sends its own, every 15 seconds.
     const all = [
@@ -376,20 +375,26 @@ describe("A plataforma com um comando", () => {
           })),
         }),
       };
-      // What is counted by the second needs two readings to show something.
+      // What is counted by the second needs two readings to show something, and
+      // a route only has a pace when it is called again after the first one.
       await eventually(`something in "${title}"`, async () => {
         const answer = await fetch(`${GRAFANA_URL}/api/ds/query`, query);
         assert.equal(answer.status, 200, title);
         const { results } = (await answer.json()) as {
           results: Record<string, { frames: { data: { values: [] } }[] }>;
         };
-        return Object.values(results).every(({ frames }) =>
-          frames.some(({ data }) => data.values.length > 0),
-        )
-          ? results
-          : undefined;
+        if (
+          Object.values(results).every(({ frames }) =>
+            frames.some(({ data }) => data.values.length > 0),
+          )
+        ) {
+          return results;
+        }
+        assert.equal((await api.get(`/customers/${id}`)).status(), 200);
+        return undefined;
       });
     }
+    await api.dispose();
     const administration = await fetch(`${GRAFANA_URL}/api/admin/settings`);
     assert.equal(administration.status, 403);
   });
