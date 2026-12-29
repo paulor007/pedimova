@@ -1,8 +1,11 @@
 package br.com.pedimova.payment.infrastructure.provider;
 
+import java.time.Duration;
+
 import br.com.pedimova.payment.domain.exception.ProviderNotAnsweringException;
 import br.com.pedimova.payment.domain.model.ProviderAttempt;
 import br.com.pedimova.payment.infrastructure.provider.ProviderCircuit.Reading;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,6 +31,17 @@ class ProviderCircuitTests {
 		fail(5);
 
 		assertThat(this.circuit.reading()).isEqualTo(new Reading("payment-provider", null, "OPEN", 5, 5));
+	}
+
+	// The monitoring never says that it is open when it is ready to try again. With no
+	// other call, nobody but the clock would move it.
+	@Test
+	void triesAgainByItself() {
+		fail(5);
+
+		Awaitility.await()
+			.atMost(Duration.ofSeconds(15))
+			.untilAsserted(() -> assertThat(this.circuit.reading().state()).isEqualTo("HALF_OPEN"));
 	}
 
 	private void fail(int times) {
