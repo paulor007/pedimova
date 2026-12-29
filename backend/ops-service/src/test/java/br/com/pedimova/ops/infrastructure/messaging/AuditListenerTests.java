@@ -101,6 +101,24 @@ class AuditListenerTests {
 		eventually(() -> assertThat(deliveries()).containsExactly("notifications.orders PROCESSED"));
 	}
 
+	// Held up behind others, it comes after the decision of the person.
+	@Test
+	void keepsADiscardFromWhatWasSaidBeforeIt() {
+		tell("order.paid");
+		eventually(() -> assertThat(deliveries()).containsExactly("notifications.orders WAITING"));
+		discarded("2026-12-29T12:00:02Z");
+
+		receipt("notifications.orders", "DEAD", ",\"attempts\":5,\"reason\":\"NotificationGivenUpException\"");
+		tellAnother();
+		eventually(() -> assertThat(events()).isEqualTo(2));
+		assertThat(deliveries()).containsExactly("notifications.orders DISCARDED");
+
+		// The same event, sent twice by its service, was dealt with after all.
+		discarded("2026-12-29T12:00:00Z");
+		receipt("notifications.orders", "PROCESSED", "");
+		eventually(() -> assertThat(deliveries()).containsExactly("notifications.orders PROCESSED"));
+	}
+
 	// It does not stop the ones behind it, and is not lost.
 	@ParameterizedTest
 	@ValueSource(strings = { "Isto não é um JSON", "{\"type\":\"order.paid\"}",
@@ -134,6 +152,13 @@ class AuditListenerTests {
 
 	private void receipt(String queue, String status, String more) {
 		this.platform.receipt(this.event, queue, status, more);
+	}
+
+	private void discarded(String at) {
+		this.jdbc.sql("""
+				UPDATE delivery SET status = 'DISCARDED', updated_at = :at::timestamptz, decided_by = 'Ana Souza',
+					decided_at = :at::timestamptz WHERE event_id = :event
+				""").param("at", at).param("event", this.event).update();
 	}
 
 	private int events() {

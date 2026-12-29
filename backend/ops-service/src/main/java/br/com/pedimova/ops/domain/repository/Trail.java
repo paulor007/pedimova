@@ -70,7 +70,10 @@ public class Trail {
 			.update();
 	}
 
-	/** Writes down what the service said, in place of what it said before. */
+	/**
+	 * Writes down what the service said, in place of what it said before. What it said
+	 * before the message was discarded, and only arrives now, changes nothing.
+	 */
 	public void settle(Receipt receipt) {
 		this.jdbcClient.sql("""
 				INSERT INTO delivery (event_id, queue, status, attempts, next_try_at, reason, updated_at)
@@ -78,6 +81,7 @@ public class Trail {
 				ON CONFLICT ON CONSTRAINT delivery_pk DO UPDATE
 				SET status = EXCLUDED.status, attempts = EXCLUDED.attempts, next_try_at = EXCLUDED.next_try_at,
 					reason = EXCLUDED.reason, updated_at = EXCLUDED.updated_at
+				WHERE delivery.status <> 'DISCARDED' OR EXCLUDED.updated_at > delivery.updated_at
 				""")
 			.param("event", receipt.eventId())
 			.param("queue", receipt.queue().queueName())
