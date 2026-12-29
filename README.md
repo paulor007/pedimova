@@ -6,7 +6,7 @@
 
 <p align="center">Gestão de pedidos, estoque e pagamentos em uma só plataforma.</p>
 
-> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está concluída, na versão 0.2.0: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. A E3 — Estoque está concluída, na versão 0.3.0: um segundo serviço, com banco próprio, recebe os produtos por eventos, mostra os saldos, faz ajustes com motivo e guarda cada movimentação. A E4 — Pedidos e reserva está concluída, na versão 0.4.0: um terceiro serviço cria os pedidos, o estoque separa todos os itens ou nenhum, por eventos, e a tela mostra o pedido mudar de situação sozinho. A E5 — Pagamentos está concluída, na versão 0.5.0: um serviço de pagamentos cobra cada pedido por PIX ou cartão num provedor simulado, cancela o que não é pago, e devolve o valor de um pedido pago que é cancelado. A E6 — Entrega e e-mails está concluída, na versão 0.6.0: a equipe separa, envia e entrega o pedido, o estoque baixa no envio, e um serviço de notificações avisa o cliente por e-mail em cada etapa, com novas tentativas quando o servidor de e-mail falha. A E7 — Painel está concluída, na versão 0.7.0: o Painel mostra os indicadores calculados dos pedidos de verdade, o que precisa de atenção e os últimos pedidos, e o Grafana, as métricas técnicas dos serviços. Com ela, o fluxo de negócio está completo, do cadastro à entrega. A E8 — Eventos está concluída, na versão 0.8.0: um serviço de operações guarda o que cada serviço avisou aos outros e como cada aviso foi tratado, e o Administrador vê essa trilha e decide, pela tela, o que fazer com uma mensagem que falhou.
+> **Estado atual:** A base do frontend está concluída: página pública, área interna com os quatro perfis, biblioteca de componentes e uma camada de serviços. A E1 — Cadastros está concluída, na versão 0.1.0: um comando sobe a plataforma inteira, com as telas, um gateway na frente da API e o serviço de cadastros, em Java, com PostgreSQL, que cadastra, altera, ativa e desativa produtos e clientes e exclui os que nunca foram usados. A E2 — Acesso e perfis está concluída, na versão 0.2.0: a entrada usa usuário e senha no Keycloak, o perfil vem da conta, o gateway só deixa passar quem entrou, e a API recusa quem não tem permissão. A E3 — Estoque está concluída, na versão 0.3.0: um segundo serviço, com banco próprio, recebe os produtos por eventos, mostra os saldos, faz ajustes com motivo e guarda cada movimentação. A E4 — Pedidos e reserva está concluída, na versão 0.4.0: um terceiro serviço cria os pedidos, o estoque separa todos os itens ou nenhum, por eventos, e a tela mostra o pedido mudar de situação sozinho. A E5 — Pagamentos está concluída, na versão 0.5.0: um serviço de pagamentos cobra cada pedido por PIX ou cartão num provedor simulado, cancela o que não é pago, e devolve o valor de um pedido pago que é cancelado. A E6 — Entrega e e-mails está concluída, na versão 0.6.0: a equipe separa, envia e entrega o pedido, o estoque baixa no envio, e um serviço de notificações avisa o cliente por e-mail em cada etapa, com novas tentativas quando o servidor de e-mail falha. A E7 — Painel está concluída, na versão 0.7.0: o Painel mostra os indicadores calculados dos pedidos de verdade, o que precisa de atenção e os últimos pedidos, e o Grafana, as métricas técnicas dos serviços. Com ela, o fluxo de negócio está completo, do cadastro à entrega. A E8 — Eventos está concluída, na versão 0.8.0: um serviço de operações guarda o que cada serviço avisou aos outros e como cada aviso foi tratado, e o Administrador vê essa trilha e decide, pela tela, o que fazer com uma mensagem que falhou. A E9 — Monitoramento está concluída, na versão 0.9.0: uma tela diz como está agora cada serviço, cada circuit breaker e cada fila, e muda sozinha quando algo cai ou volta.
 
 ## O que é
 
@@ -64,7 +64,7 @@ A partir daqui, cada entrega liga um serviço Java às telas que o usam, de pont
 | E6 — Entrega e e-mails | Separar, enviar e entregar; o cliente recebe os e-mails             | Concluída    |
 | E7 — Painel            | Indicadores do período e métricas técnicas                          | Concluída    |
 | E8 — Eventos           | Ver a trilha de eventos e tratar a DLQ dentro do sistema            | Concluída    |
-| E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Planejada    |
+| E9 — Monitoramento     | Saúde, circuit breakers e filas numa tela só                        | Concluída    |
 | E10 — Laboratório      | Provocar falhas isoladas e ver a recuperação                        | Planejada    |
 
 **Mudança de ordem:** a E2 começou antes do fim da E1. As duas estão completas. Da E2 fazem parte a E2.1 (Keycloak com os quatro perfis), a E2.2 (o token conferido também no gateway, no registro [0019](docs/adr/0019-token-conferido-no-gateway.md)), a E2.3 (permissões conferidas no serviço, com 401 e 403), a E2.4 (entrada OIDC com PKCE nas telas, menu por perfil e tela de acesso negado) e a E2.5 (a senha só pela página de entrada, o [roteiro de verificação](#roteiro-de-verificação-da-e2) e a versão 0.2.0). O motivo da mudança está no registro [0014](docs/adr/0014-acesso-com-keycloak.md). Do acesso, a AS.2 encerra a sessão depois de 30 minutos sem interação (registro [0015](docs/adr/0015-fim-da-sessao-por-inatividade.md)); as pendências que restam estão em [`docs/pendencias-do-acesso.md`](docs/pendencias-do-acesso.md). A R1 leva o visual da plataforma às telas de produtos e de clientes, guarda os filtros na volta à lista e pergunta antes de sair de um cadastro com alterações não salvas (registro [0016](docs/adr/0016-sair-de-um-cadastro-sem-perder-trabalho.md)). A R2 põe as ações secundárias de um cadastro num menu ao lado da situação. A R3 permite ao Administrador excluir de vez um cadastro que nunca foi usado (registro [0017](docs/adr/0017-exclusao-definitiva-de-cadastros.md)). A E1.8 põe o gateway na frente do serviço e a plataforma inteira num comando (registro [0018](docs/adr/0018-gateway-e-a-plataforma-com-um-comando.md)), e a E1.9 fecha a entrega com o [roteiro de verificação](#roteiro-de-verificação-da-e1).
@@ -80,6 +80,8 @@ Da E6 fazem parte a E6.1 (a separação, o envio e a entrega, com a baixa do est
 Da E7 fazem parte a E7.1 (os indicadores do período e a quantidade de pedidos de cada cliente) e a E7.3 (o Painel, que se atualiza sozinho), no registro [0030](docs/adr/0030-indicadores-do-painel.md), a E7.2 (as métricas com Prometheus e Grafana, no registro [0031](docs/adr/0031-metricas-com-prometheus-e-grafana.md)), a E7.4 (a página pública revista: ela conta só o que a plataforma já faz) e a E7.5 (o [roteiro de verificação](#roteiro-de-verificação-da-e7) e a versão 0.7.0).
 
 Da E8 fazem parte a E8.1 (o serviço de operações, que guarda a trilha) e a E8.2 (as telas dos eventos, os eventos no pedido e as mensagens com falha no Painel), no registro [0032](docs/adr/0032-trilha-de-eventos.md), a E8.3 (reprocessar ou descartar uma mensagem com falha, no registro [0033](docs/adr/0033-mensagens-com-falha-pela-tela.md)) e a E8.4 (o [roteiro de verificação](#roteiro-de-verificação-da-e8) e a versão 0.8.0).
+
+Da E9 fazem parte a E9.1 (a saúde de cada serviço e o estado dos circuit breakers), a E9.2 (as filas e as mensagens que esperam) e a E9.3 (a tela de monitoramento, o [roteiro de verificação](#roteiro-de-verificação-da-e9) e a versão 0.9.0), no registro [0034](docs/adr/0034-monitoramento-da-plataforma.md).
 
 A E7 fecha o primeiro marco, o M1 (o fluxo de negócio completo), e a E10 fecha o segundo. A primeira publicação pública acontece depois da E10, com o sistema completo; até lá, a execução é local ou em ambientes privados de teste.
 
@@ -612,6 +614,34 @@ Com a plataforma de pé, um cliente ativo e um produto ativo com 10 unidades no 
 
 11. Entre com os outros três perfis: o menu não tem **Plataforma**, o pedido não mostra os eventos, e o endereço `/app/eventos` responde com a tela de acesso negado.
 
+### Roteiro de verificação da E9
+
+Com a plataforma de pé, um cliente ativo e um produto ativo com 10 unidades no estoque. Entre como **Administrador** e abra **Monitoramento**.
+
+**Tudo funcionando**
+
+1. Os oito serviços estão **No ar**. Crie um pedido com o cartão `4111 1111 1111 1111` e volte: em até 15 segundos, os serviços usados mostram o tempo de resposta e a taxa de erro.
+2. Os dois circuit breakers estão **Fechados**, com quantas das últimas chamadas falharam. As sete filas têm quem as leia.
+3. **Abrir no Grafana** mostra os mesmos números com o histórico, e **Abrir no Jaeger**, os rastros.
+
+**Um serviço que cai**
+
+4. Rode `docker compose stop notification-service`. Em até 10 segundos, sem recarregar, a tela diz **Fora do ar: notification-service**. Crie um pedido com o mesmo cartão: ele é pago, e a fila `notifications.orders` mostra uma mensagem pronta, sem ninguém lendo.
+5. Rode `docker compose up -d --wait notification-service`. O serviço volta a **No ar**, e a fila se esvazia.
+
+**Um circuito que abre**
+
+6. Comece dois pedidos com cartão em duas abas, até o botão de confirmar. Rode `docker compose stop payment-provider` e confirme os dois. O circuito `payment-service → payment-provider` passa a **Aberto**, depois a **Semiaberto**, e o outro continua **Fechado**.
+7. Rode `docker compose up -d --wait payment-provider`. Em até um minuto o circuito fecha, e os dois pedidos ficam pagos.
+
+**Sem as medidas**
+
+8. Rode `docker compose stop prometheus`. Os serviços continuam **No ar**, e a tela diz que não tem as medidas nem o tamanho das filas. Rode `docker compose up -d --wait prometheus`.
+
+**Cada perfil**
+
+9. Entre com os outros três perfis: o menu não tem **Monitoramento**, e o endereço `/app/monitoramento` responde com a tela de acesso negado.
+
 ### Scripts disponíveis
 
 | Comando                | Finalidade                                       |
@@ -633,13 +663,15 @@ Com a plataforma de pé, um cliente ativo e um produto ativo com 10 unidades no 
 | `npm run e2e:entregas` | Executa o teste de ponta a ponta da entrega      |
 | `npm run e2e:notificacoes` | Executa o teste de ponta a ponta dos e-mails   |
 | `npm run e2e:painel`   | Executa o teste de ponta a ponta do Painel       |
+| `npm run e2e:eventos`  | Executa o teste de ponta a ponta dos eventos     |
+| `npm run e2e:monitoramento` | Executa o teste de ponta a ponta do monitoramento |
 | `npm run e2e:acesso`   | Executa o teste de ponta a ponta do acesso       |
 | `npm run e2e:inatividade` | Executa o teste de ponta a ponta da inatividade |
 | `npm run e2e:plataforma` | Executa o teste de ponta a ponta da plataforma no Docker |
 
 Para rodar os testes de componentes em outros navegadores, instale-os com `npx playwright install firefox webkit` e indique quais usar: `TEST_BROWSERS=firefox,webkit npx vitest run --project browser`.
 
-Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque, dos pedidos, dos pagamentos, da entrega, dos e-mails, do Painel e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
+Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque, dos pedidos, dos pagamentos, da entrega, dos e-mails, do Painel, dos eventos, do monitoramento e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
 
 ```bash
 docker compose stop
@@ -653,6 +685,7 @@ E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:entregas
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:notificacoes
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:painel
 E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:eventos
+E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:monitoramento
 npm run e2e
 npm run e2e:acesso
 npm run e2e:inatividade
@@ -668,6 +701,7 @@ docker compose -p pedimova-e2e down -v
 - `e2e/notificacoes.e2e.ts` prova os e-mails: um em cada etapa, para o endereço do cliente e uma vez só, o que o cancelamento diz do dinheiro, o registro no pedido, que os quatro perfis leem, e nenhum dado do cliente nos logs nem no banco das notificações. Para o servidor de e-mail, o serviço de notificações e o RabbitMQ, um de cada vez, e adianta a contagem das tentativas no banco para ver a última. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/painel.e2e.ts` prova o Painel: os indicadores de um cliente contados um a um, os mesmos números na tela e no serviço, um pedido novo que aparece sem recarregar, a lista que abre com tantos pedidos quantos a barra diz, a cobrança PIX perto de expirar, o produto abaixo do mínimo e o que cada perfil vê. Para os serviços de pagamentos e de estoque, um de cada vez. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/eventos.e2e.ts` prova a trilha: cada evento de um pedido, do começo à entrega, e quem já o tratou, o rastro de cada um no Jaeger, nenhum dado do cliente no banco da trilha nem nos logs, uma mensagem com falha que volta ao serviço e outra que é descartada, e só o Administrador com acesso. Para o servidor de e-mail, o serviço de operações e o RabbitMQ, um de cada vez, e adianta a contagem das tentativas no banco das notificações. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
+- `e2e/monitoramento.e2e.ts` prova o monitoramento: cada serviço, circuito e fila como estão de verdade, a tela que muda sozinha quando um serviço cai e volta, o circuito que abre, testa a volta e fecha, e só o Administrador com acesso. Para o serviço de notificações, o provedor simulado, o Prometheus, o RabbitMQ e o serviço de estoque, um de cada vez. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/acesso.e2e.ts` prova o acesso: a página de entrada de cada perfil e a entrada nos quatro, a senha errada, o endereço direto sem sessão, a conta sem o perfil escolhido, o perfil sem permissão na tela e na API, os dados do navegador alterados, a recarga, a saída e a API com tokens reais, inválidos e de outro destino. Com `E2E_KEYCLOAK_ADMIN_PASSWORD` (a senha da conta do console do Keycloak, cujo usuário vai em `E2E_KEYCLOAK_ADMIN_USER` quando não é `admin`), prova também o bloqueio depois de senhas erradas e a sessão encerrada pelo Keycloak com as telas abertas; com `E2E_KEYCLOAK_CONTAINER` (o nome do contêiner), para e sobe o Keycloak para provar que ninguém entra sem ele. Essas três provas mudam o realm por um momento: rode-as num Keycloak descartável.
 - `e2e/inatividade.e2e.ts` prova o fim da sessão depois de 30 minutos sem interação, com o relógio do navegador adiantado pelo próprio teste: duas abas, o aviso aos 28 minutos, continuar numa aba, o fim em todas e no Keycloak, o computador que acorda além do limite, a recarga que não restaura a sessão, a chamada sem token enquanto o fim está a caminho, a tela que não abre com uma renovação terminada depois do limite, a recarga pouco antes do limite que não pede a sessão depois dele, a renovação que chega depois do fim e não reabre a conta anterior e o fim que não espera por um formulário com alterações não salvas. Ele responde às chamadas da API por conta própria e precisa só das telas e do Keycloak.
 
