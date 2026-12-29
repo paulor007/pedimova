@@ -22,6 +22,7 @@ import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,8 +37,10 @@ import static org.mockito.BDDMockito.willAnswer;
 
 /*
  * The calls of the lab beside those of the shop (RN28): a provider that takes forever to
- * answer one session, and what happens meanwhile to everybody else.
+ * answer one session, and what happens meanwhile to everybody else. Who makes the call of
+ * another waits forever too: that has to fail, and not to stop the tests.
  */
+@Timeout(30)
 @SpringBootTest
 @Import(PostgresTestConfiguration.class)
 class LabLanesTests {
