@@ -22,10 +22,12 @@ export function CircuitLine({ circuit }: { circuit: Circuit }) {
             {PLATFORM_PROGRAM[destination].name}
           </span>
           {session !== null && (
-            <span className="text-domain-platform">
+            <>
               {" "}
-              (sessão {shortLabCode(session)})
-            </span>
+              <span className="whitespace-nowrap text-domain-platform">
+                (sessão {shortLabCode(session)})
+              </span>
+            </>
           )}
         </span>
         <StatusBadge tone={appearance?.tone ?? "neutral"}>

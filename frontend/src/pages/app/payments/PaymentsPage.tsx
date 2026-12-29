@@ -141,10 +141,9 @@ const COLUMNS: readonly Column<PaymentSummary>[] = [
           Pedido {row.orderNumber}
         </TextLink>
         {row.labSession && (
-          <>
-            {" "}
+          <span className="mt-1 block">
             <LabBadge />
-          </>
+          </span>
         )}
       </>
     ),
@@ -182,7 +181,7 @@ const COLUMNS: readonly Column<PaymentSummary>[] = [
 function PaymentCard({ payment }: { payment: PaymentSummary }) {
   return (
     <div className="grid gap-2">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <span className="flex flex-wrap items-center gap-2 font-semibold text-fg">
           Pedido {payment.orderNumber}
           {payment.labSession && <LabBadge />}

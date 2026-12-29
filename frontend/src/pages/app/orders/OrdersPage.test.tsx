@@ -110,8 +110,8 @@ describe("the order list (T04)", () => {
         .getByRole("row")
         .elements()
         .slice(1)
-        .map((row) => row.textContent.slice(0, 16));
-    expect(rows()[0]).toContain("1044 Laboratório");
+        .map((row) => row.textContent);
+    expect(rows()[0]).toMatch(/^1044.*Ana SouzaLaboratório/);
     expect(rows()[1]).not.toContain("Laboratório");
     expect(lastQuery()).toMatchObject({ lab: undefined });
 
@@ -130,6 +130,41 @@ describe("the order list (T04)", () => {
     await expect.poll(rows).toHaveLength(1);
     expect(lastQuery()).toMatchObject({ lab: true });
   });
+
+  it("keeps the situation in sight, also with the mark of the lab", async () => {
+    await showOrders({
+      api: ordersApi([
+        orderOf(1044, { labSession: LAB_CODE, status: "AWAITING_PAYMENT" }),
+      ]),
+    });
+    await expect.element(table()).toBeVisible();
+
+    const place = table().element().parentElement!;
+    // What the menu leaves for it in a window of 1280 px.
+    place.style.width = "876px";
+    expect(place.scrollWidth).toBeLessThanOrEqual(place.clientWidth);
+  });
+
+  it.each([320, 640])(
+    "fits %i pixels with the mark of the lab",
+    async (width) => {
+      await page.viewport(width, 800);
+      await showOrders({
+        api: ordersApi([
+          orderOf(1044, { labSession: LAB_CODE, status: "AWAITING_PAYMENT" }),
+          orderOf(1043, { labSession: LAB_CODE, status: "AWAITING_PAYMENT" }),
+        ]),
+      });
+      await expect
+        .element(page.getByRole("link", { name: /Pedido 1044/ }))
+        .toBeVisible();
+
+      for (const card of page.getByRole("listitem").elements()) {
+        expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+      }
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    },
+  );
 
   it("filters by several situations, by period and by number, in the address", async () => {
     const { router, lastQuery } = await showOrders();

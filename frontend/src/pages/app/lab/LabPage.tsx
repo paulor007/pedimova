@@ -1,4 +1,4 @@
-import { FlaskConical, Plus } from "lucide-react";
+import { ChevronDown, FlaskConical, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -175,10 +175,12 @@ function Session({ lab, session, onEnded, onChanged }: SessionProps) {
     <>
       <SessionCard lab={lab} session={session} onEnded={onEnded} />
       <div className="grid items-start gap-6 xl:grid-cols-2">
-        <LabFaults session={session} onChanged={onChanged} />
+        <div className="grid min-w-0 gap-6">
+          <LabFaults session={session} onChanged={onChanged} />
+          <SessionCircuit code={session.code} />
+        </div>
         <div className="grid min-w-0 gap-6">
           <LabSimulator code={session.code} />
-          <SessionCircuit code={session.code} />
           <SessionOrders code={session.code} />
         </div>
       </div>
@@ -379,8 +381,12 @@ function Scenarios() {
 function Scenario({ scenario }: { scenario: LabScenario }) {
   return (
     <details className="group rounded-card border border-line bg-surface">
-      <summary className="flex min-h-11 cursor-pointer items-center px-4 py-3 text-sm font-medium marker:text-fg-muted hover:text-accent sm:px-6">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium hover:text-accent sm:px-6 [&::-webkit-details-marker]:hidden">
         {scenario.title}
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 shrink-0 text-fg-muted transition-transform group-open:rotate-180"
+        />
       </summary>
       <div className="grid gap-3 border-t border-line px-4 py-4 text-sm sm:px-6">
         <ol className="grid list-decimal gap-1.5 pl-5">

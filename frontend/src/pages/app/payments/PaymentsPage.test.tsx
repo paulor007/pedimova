@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../../index.css";
 import { ServiceError } from "../../../services/serviceCall";
+import { LAB_CODE } from "../lab/fakeLab";
 import { renderScreen } from "../records/screenHarness";
 import { PaymentsPage } from "./PaymentsPage";
 import { paymentsApi, pixOf } from "./fakePayments";
@@ -55,6 +56,28 @@ describe("the payments (T12)", () => {
     ]);
     await userEvent.click(page.getByRole("link", { name: "Pedido 1042" }));
     expect(router.state.location.pathname).toBe("/app/pedidos/1042");
+  });
+
+  it("of the lab have its mark, on the computer and on the phone", async () => {
+    await page.viewport(1280, 800);
+    await showPayments({
+      api: paymentsApi([pixOf(1044, { labSession: LAB_CODE }), pixOf(1042)]),
+    });
+    await expect.element(table()).toBeVisible();
+    expect(rows()[0]).toMatch(/Pedido 1044Laboratório/);
+    expect(rows()[1]).not.toMatch(/Laboratório/);
+    const place = table().element().parentElement!;
+    // What the menu leaves for it in a window of 1280 px.
+    place.style.width = "876px";
+    expect(place.scrollWidth).toBeLessThanOrEqual(place.clientWidth);
+
+    await page.viewport(320, 800);
+    await expect
+      .element(page.getByRole("listitem").first())
+      .toMatchTextContent(/Pedido 1044Laboratório/);
+    for (const card of page.getByRole("listitem").elements()) {
+      expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+    }
   });
 
   it("are filtered by the way of paying, the situation and the days", async () => {

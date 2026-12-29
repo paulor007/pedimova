@@ -598,7 +598,7 @@ for (const name of CHOSEN) {
         // The other one sees the order in the list, and cannot play with it.
         await other.goto(`${APP_URL}/app/pedidos?busca=${stuck}`);
         await other
-          .getByRole("row", { name: new RegExp(`${stuck}\\s*Laboratório`) })
+          .getByRole("row", { name: new RegExp(`${stuck}.*Laboratório`) })
           .waitFor();
         await picture(other, name, "laboratorio-lista-de-pedidos");
 

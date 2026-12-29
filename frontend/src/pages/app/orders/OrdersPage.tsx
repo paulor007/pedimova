@@ -152,17 +152,7 @@ const COLUMNS: readonly Column<OrderSummary>[] = [
   {
     id: "number",
     header: "Número",
-    cell: (row) => (
-      <>
-        {row.number}
-        {row.labSession && (
-          <>
-            {" "}
-            <LabBadge />
-          </>
-        )}
-      </>
-    ),
+    cell: (row) => row.number,
   },
   {
     id: "createdAt",
@@ -173,9 +163,16 @@ const COLUMNS: readonly Column<OrderSummary>[] = [
   {
     id: "customer",
     header: "Cliente",
+    // The mark goes below the name: at its side, or by the number, it would push
+    // the situation out of the table.
     cell: (row) => (
       <span className="block max-w-72 min-w-40 whitespace-normal wrap-anywhere">
         {row.customer.name}
+        {row.labSession && (
+          <span className="mt-1 block">
+            <LabBadge />
+          </span>
+        )}
       </span>
     ),
   },
@@ -207,7 +204,7 @@ const COLUMNS: readonly Column<OrderSummary>[] = [
 function OrderCard({ order }: { order: OrderSummary }) {
   return (
     <div className="grid gap-2">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <span className="flex flex-wrap items-center gap-2 font-semibold text-fg">
           Pedido {order.number}
           {order.labSession && <LabBadge />}

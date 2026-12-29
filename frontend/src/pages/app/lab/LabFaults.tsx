@@ -144,11 +144,19 @@ function FaultLine({ fault, until, changing, onChange }: FaultLineProps) {
   const { label, effect } = LAB_FAULT[fault];
 
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div className="grid min-w-0 gap-1 text-sm">
-        <h3 id={`${id}-nome`} className="font-medium text-fg">
-          {label}
-        </h3>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
+      <h3 id={`${id}-nome`} className="font-medium text-fg">
+        {label}
+      </h3>
+      <Switch
+        checked={until !== undefined}
+        labelledBy={`${id}-nome`}
+        describedBy={`${id}-efeito`}
+        changing={changing}
+        onChange={onChange}
+      />
+      {/* On a phone it needs the whole line. */}
+      <div className="grid gap-1 max-sm:col-span-2">
         <p id={`${id}-efeito`} className="text-fg-muted">
           {effect}
         </p>
@@ -158,13 +166,6 @@ function FaultLine({ fault, until, changing, onChange }: FaultLineProps) {
           </p>
         )}
       </div>
-      <Switch
-        checked={until !== undefined}
-        labelledBy={`${id}-nome`}
-        describedBy={`${id}-efeito`}
-        changing={changing}
-        onChange={onChange}
-      />
     </div>
   );
 }
