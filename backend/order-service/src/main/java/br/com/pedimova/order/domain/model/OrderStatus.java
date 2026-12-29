@@ -20,6 +20,14 @@ public enum OrderStatus {
 
 	DELIVERED,
 
-	CANCELLED
+	CANCELLED;
+
+	/** Whether the order is paid for, and the money stays. */
+	public boolean isPaid() {
+		return switch (this) {
+			case PAID, PICKING, SHIPPED, DELIVERED -> true;
+			case PENDING, AWAITING_PAYMENT, CANCELLED -> false;
+		};
+	}
 
 }

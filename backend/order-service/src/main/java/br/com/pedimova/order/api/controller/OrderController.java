@@ -2,16 +2,20 @@ package br.com.pedimova.order.api.controller;
 
 import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 import br.com.pedimova.order.api.assembler.OrderModelAssembler;
+import br.com.pedimova.order.api.model.CustomerOrdersModel;
+import br.com.pedimova.order.api.model.OrderIndicatorsModel;
 import br.com.pedimova.order.api.model.OrderModel;
 import br.com.pedimova.order.api.model.OrderSummaryModel;
 import br.com.pedimova.order.api.model.PageModel;
 import br.com.pedimova.order.api.model.input.CancellationInput;
 import br.com.pedimova.order.api.model.input.OrderInput;
 import br.com.pedimova.order.api.model.input.ShipmentInput;
+import br.com.pedimova.order.core.data.Paging;
 import br.com.pedimova.order.core.web.ApiHeaders;
 import br.com.pedimova.order.core.web.EntityTags;
 import br.com.pedimova.order.domain.filter.OrderFilter;
@@ -24,6 +28,7 @@ import br.com.pedimova.order.domain.service.OrderDeliveryService;
 import br.com.pedimova.order.domain.service.OrderService;
 import io.opentelemetry.api.trace.Span;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpHeaders;
@@ -41,7 +46,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
- * The HTTP routes of the orders (T04 to T06). An order goes by its number, the one people
+ * The HTTP routes of the orders (T03 to T06). An order goes by its number, the one people
  * use and see in the address of the screen (RN05). A value that does not convert, such as
  * status=LOST, answers 400 before reaching this class.
  */
@@ -79,6 +84,23 @@ class OrderController {
 		OrderFilter filter = new OrderFilter(search, status, customerId, createdFrom, createdBefore);
 		return PageModel
 			.of(this.orderService.list(filter, sortColumn, direction, page).map(this.orderModelAssembler::toSummary));
+	}
+
+	// The numbers of the panel, for the orders created in the period, and of a customer,
+	// for all of his. The filters are those of the list: each number is a list one can
+	// open.
+	@GetMapping("/indicators")
+	OrderIndicatorsModel indicators(@RequestParam(required = false) UUID customerId,
+			@RequestParam(required = false) Instant createdFrom,
+			@RequestParam(required = false) Instant createdBefore) {
+		OrderFilter filter = new OrderFilter(null, null, customerId, createdFrom, createdBefore);
+		return this.orderModelAssembler.toModel(this.orderService.indicators(filter));
+	}
+
+	// customerId, repeated, asks for as many customers as fit in one page of their list.
+	@GetMapping("/customers")
+	List<CustomerOrdersModel> countByCustomer(@RequestParam @Size(max = Paging.ROWS_PER_PAGE) Set<UUID> customerId) {
+		return this.orderService.countByCustomer(customerId).stream().map(this.orderModelAssembler::toModel).toList();
 	}
 
 	// The ETag carries the version, which a change of the order sends back in

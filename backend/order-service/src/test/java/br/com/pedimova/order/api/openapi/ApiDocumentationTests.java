@@ -60,6 +60,8 @@ class ApiDocumentationTests {
 		assertThat(responsesOf("/orders", "post")).containsOnlyKeys("201", "400", "401", "403", "422", "503");
 		assertThat(responsesOf("/orders/{number}", "get")).containsOnlyKeys("200", "304", "400", "401", "403", "404",
 				"503");
+		assertThat(responsesOf("/orders/indicators", "get")).containsOnlyKeys("200", "400", "401", "403", "503");
+		assertThat(responsesOf("/orders/customers", "get")).containsOnlyKeys("200", "400", "401", "403", "503");
 		for (String change : List.of("picking", "shipment", "delivery", "cancellation")) {
 			assertThat(responsesOf("/orders/{number}/" + change, "post")).as(change)
 				.containsOnlyKeys("200", "400", "401", "403", "404", "409", "412", "428", "503");
@@ -139,6 +141,14 @@ class ApiDocumentationTests {
 			.extractingPath("$.components.schemas.OrderModel.properties.cancellationReason.type")
 			.asArray()
 			.containsExactlyInAnyOrder("string", "null");
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.OrderIndicatorsModel.required")
+			.asArray()
+			.containsExactlyInAnyOrder("createdOrders", "paidOrders", "paidCents", "averageTicketCents", "byStatus");
+		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
+			.extractingPath("$.components.schemas.OrderIndicatorsModel.properties.averageTicketCents.type")
+			.asArray()
+			.containsExactlyInAnyOrder("integer", "null");
 		assertThat(this.mvc.get().uri("/v3/api-docs")).bodyJson()
 			.extractingPath("$.components.schemas.PageModelOrderSummaryModel.required")
 			.asArray()

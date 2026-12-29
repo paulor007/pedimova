@@ -10,6 +10,11 @@ export interface CancellationInput {
   reason: string;
 }
 
+export interface CustomerOrdersModel {
+  customerId: string;
+  orders: number;
+}
+
 /** A field of a request that a rule refused */
 export interface FieldProblem {
   /** The rule that refused the field, such as NotNull, Size, Max, Enum or Type */
@@ -39,6 +44,14 @@ export interface OrderChangeModel {
 export interface OrderCustomerModel {
   id: string;
   name: string;
+}
+
+export interface OrderIndicatorsModel {
+  averageTicketCents: number | null;
+  byStatus: StatusCountModel[];
+  createdOrders: number;
+  paidCents: number;
+  paidOrders: number;
 }
 
 export interface OrderInput {
@@ -141,6 +154,18 @@ export interface ShipmentInput {
   trackingCode?: string | null;
 }
 
+export interface StatusCountModel {
+  orders: number;
+  status:
+    | "PENDING"
+    | "AWAITING_PAYMENT"
+    | "PAID"
+    | "PICKING"
+    | "SHIPPED"
+    | "DELIVERED"
+    | "CANCELLED";
+}
+
 /** The routes of the service, with what each one takes and answers. */
 export interface OrderPaths {
   "/orders": {
@@ -183,6 +208,36 @@ export interface OrderPaths {
         401: Problem;
         403: Problem;
         422: Problem;
+        503: Problem;
+      };
+    };
+  };
+  "/orders/customers": {
+    get: {
+      query: {
+        customerId: string[];
+      };
+      responses: {
+        200: CustomerOrdersModel[];
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        503: Problem;
+      };
+    };
+  };
+  "/orders/indicators": {
+    get: {
+      query: {
+        customerId?: string;
+        createdFrom?: string;
+        createdBefore?: string;
+      };
+      responses: {
+        200: OrderIndicatorsModel;
+        400: Problem;
+        401: Problem;
+        403: Problem;
         503: Problem;
       };
     };

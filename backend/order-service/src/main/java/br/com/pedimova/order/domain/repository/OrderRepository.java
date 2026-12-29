@@ -1,10 +1,13 @@
 package br.com.pedimova.order.domain.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import br.com.pedimova.order.domain.exception.OrderNotFoundException;
 import br.com.pedimova.order.domain.exception.OutdatedVersionException;
+import br.com.pedimova.order.domain.model.CustomerOrders;
 import br.com.pedimova.order.domain.model.Order;
 import jakarta.persistence.LockModeType;
 
@@ -21,6 +24,13 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
 	Optional<Order> findByNumber(long number);
 
 	Optional<Order> findByIdempotencyKey(UUID key);
+
+	/** How many orders each of these customers has; one without orders is left out. */
+	@Query("""
+			select new br.com.pedimova.order.domain.model.CustomerOrders(o.customerId, count(o))
+			from CustomerOrder o where o.customerId in :customerIds group by o.customerId
+			""")
+	List<CustomerOrders> countByCustomer(Collection<UUID> customerIds);
 
 	/**
 	 * The order with its row locked until the end of the transaction: a person and the
