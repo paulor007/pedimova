@@ -8,6 +8,7 @@ import { allowed, fakeAuthClient } from "./auth/fakeAuthClient";
 import { ToastProvider } from "./components/ui/toast/ToastProvider";
 import type { ProductId } from "./domain/ids";
 import type { UserProfile } from "./domain/userProfile";
+import { labApi, labSessionOf } from "./pages/app/lab/fakeLab";
 import { ordersApi } from "./pages/app/orders/fakeOrders";
 import { paymentsApi, pixOf } from "./pages/app/payments/fakePayments";
 import { servicesWith } from "./pages/app/records/screenHarness";
@@ -98,7 +99,11 @@ function someStock(): InventoryService {
 }
 
 /** The routes of the application, opened at the address, in a session. */
-async function openApp(path: string, profile: UserProfile) {
+async function openApp(
+  path: string,
+  profile: UserProfile,
+  lab = labApi().service,
+) {
   configureAuth(fakeAuthClient({ session: allowed(profile) }));
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   await render(
@@ -109,6 +114,7 @@ async function openApp(path: string, profile: UserProfile) {
         inventory: someStock(),
         orders: ordersApi().service,
         payments: paymentsApi([pixOf(1042)]).service,
+        lab,
       })}
     >
       <ToastProvider>
@@ -273,6 +279,41 @@ describe("the routes of the payments", () => {
     "refuse STOCK_CLERK at %s",
     async (path) => {
       await openApp(path, "STOCK_CLERK");
+
+      await expect
+        .element(page.getByText("Seu perfil não tem acesso a esta área"))
+        .toBeVisible();
+    },
+  );
+});
+
+describe("the lab", () => {
+  const banner = () =>
+    page.getByRole("complementary", { name: "Sessão de laboratório" });
+
+  it("opens to ADMIN, and its session follows to the other screens", async () => {
+    const { service } = labApi({ session: labSessionOf() });
+    const router = await openApp("/app/laboratorio", "ADMIN", service);
+
+    await expect
+      .element(page.getByRole("heading", { level: 1, name: "Laboratório" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("region", { name: "Sessão lab-7F3K" }))
+      .toBeVisible();
+    // The page of the lab already says it.
+    expect(banner().elements()).toEqual([]);
+
+    await router.navigate("/app/produtos");
+    await expect
+      .element(banner())
+      .toMatchTextContent(/Sessão de laboratório ativa/);
+  });
+
+  it.each<UserProfile>(["ATTENDANT", "STOCK_CLERK", "FINANCE"])(
+    "refuses %s",
+    async (profile) => {
+      await openApp("/app/laboratorio", profile);
 
       await expect
         .element(page.getByText("Seu perfil não tem acesso a esta área"))

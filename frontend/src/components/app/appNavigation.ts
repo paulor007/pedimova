@@ -2,6 +2,7 @@ import {
   Activity,
   Boxes,
   CreditCard,
+  FlaskConical,
   LayoutDashboard,
   Package,
   ShoppingCart,
@@ -21,7 +22,8 @@ export type AppModuleId =
   | "inventory"
   | "payments"
   | "events"
-  | "monitoring";
+  | "monitoring"
+  | "lab";
 
 export type AppNavigationItem = {
   id: AppModuleId;
@@ -106,6 +108,13 @@ export const APP_NAVIGATION: readonly AppNavigationGroup[] = [
         to: "/app/monitoramento",
         icon: Activity,
         permission: "monitoring:view",
+      },
+      {
+        id: "lab",
+        label: "Laboratório",
+        to: "/app/laboratorio",
+        icon: FlaskConical,
+        permission: "lab:use",
       },
     ],
   },

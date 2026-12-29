@@ -162,6 +162,18 @@ export const APP_MODULES: Record<AppModuleId, AppModule> = {
       },
     ],
   },
+  // RF30, RF31
+  lab: {
+    summary:
+      "Falhas provocadas de propósito, só nos pedidos da sua sessão, para ver a plataforma se recuperar.",
+    capabilities: [
+      {
+        permission: "lab:use",
+        label: "Provocar falhas em uma sessão própria",
+        shortLabel: "usar",
+      },
+    ],
+  },
 };
 const accessList = new Intl.ListFormat("pt-BR", {
   type: "conjunction",

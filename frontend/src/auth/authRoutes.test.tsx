@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { render } from "vitest-browser-react";
 
 import { ToastProvider } from "../components/ui/toast/ToastProvider";
+import { labApi } from "../pages/app/lab/fakeLab";
 import { servicesWith } from "../pages/app/records/screenHarness";
 import { routes } from "../routes";
 import type { ProductService } from "../services/productService";
@@ -45,7 +46,9 @@ async function open(path: string, options: FakeAuthOptions = {}) {
   configureAuth(auth);
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   await render(
-    <ServicesContext value={servicesWith({ products: noProducts() })}>
+    <ServicesContext
+      value={servicesWith({ products: noProducts(), lab: labApi().service })}
+    >
       <ToastProvider>
         <RouterProvider router={router} />
       </ToastProvider>

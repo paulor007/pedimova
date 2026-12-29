@@ -8,10 +8,12 @@ import {
 import { render } from "vitest-browser-react";
 
 import { ToastProvider } from "../../../components/ui/toast/ToastProvider";
+import type { LabSession } from "../../../domain/lab";
 import type { UserProfile } from "../../../domain/userProfile";
 import type { PlatformServices } from "../../../services/platformServices";
 import { ServicesContext } from "../../../services/servicesContext";
 import { APP_ROUTE_ID } from "../../../auth/authRoutes";
+import { LabSessionContext } from "../lab/labSessionContext";
 
 /*
  * For the tests of the screens: a screen inside the internal area, with a
@@ -39,12 +41,15 @@ export async function renderScreen({
   routes,
   services,
   profile = "ADMIN",
+  labSession = null,
 }: {
   /** The address, or an entry of the history with its state */
   path: InitialEntry;
   routes: RouteObject[];
   services: Partial<PlatformServices>;
   profile?: UserProfile;
+  /** The open session of the lab of this browser, if any */
+  labSession?: LabSession | null;
 }) {
   const router = createMemoryRouter(
     [
@@ -55,9 +60,11 @@ export async function renderScreen({
         HydrateFallback: () => null,
         element: (
           // The same space at the sides as in the layout.
-          <main className="page-container">
-            <Outlet />
-          </main>
+          <LabSessionContext value={labSession}>
+            <main className="page-container">
+              <Outlet />
+            </main>
+          </LabSessionContext>
         ),
         children: routes,
       },
