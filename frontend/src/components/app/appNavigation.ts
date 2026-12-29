@@ -1,4 +1,5 @@
 import {
+  Activity,
   Boxes,
   CreditCard,
   LayoutDashboard,
@@ -19,7 +20,8 @@ export type AppModuleId =
   | "products"
   | "inventory"
   | "payments"
-  | "events";
+  | "events"
+  | "monitoring";
 
 export type AppNavigationItem = {
   id: AppModuleId;
@@ -97,6 +99,13 @@ export const APP_NAVIGATION: readonly AppNavigationGroup[] = [
         to: "/app/eventos",
         icon: Waypoints,
         permission: "events:view",
+      },
+      {
+        id: "monitoring",
+        label: "Monitoramento",
+        to: "/app/monitoramento",
+        icon: Activity,
+        permission: "monitoring:view",
       },
     ],
   },

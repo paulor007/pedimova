@@ -36,9 +36,10 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0028](0028-servico-de-notificacoes-e-emails-de-teste.md) | Serviço de notificações e e-mails de teste | Aceita |
 | [0029](0029-novas-tentativas-espacadas-de-email.md) | Novas tentativas espaçadas de e-mail | Aceita, complementada por 0033 |
 | [0030](0030-indicadores-do-painel.md) | Indicadores do Painel | Aceita |
-| [0031](0031-metricas-com-prometheus-e-grafana.md) | Métricas com Prometheus e Grafana | Aceita |
+| [0031](0031-metricas-com-prometheus-e-grafana.md) | Métricas com Prometheus e Grafana | Aceita, complementada por 0034 |
 | [0032](0032-trilha-de-eventos.md) | Trilha de eventos no serviço de operações | Aceita |
 | [0033](0033-mensagens-com-falha-pela-tela.md) | Mensagens com falha tratadas pela tela | Aceita |
+| [0034](0034-monitoramento-da-plataforma.md) | Monitoramento da plataforma numa tela | Aceita |
 
 ## Modelo
 

@@ -53,7 +53,8 @@ class HttpProviderTests {
 		requests.setReadTimeout(Duration.ofMillis(300));
 		this.provider = new HttpProvider(RestClient.builder().requestFactory(requests),
 				new ProviderProperties(URI.create(this.service.address()), "the-key"),
-				new PaymentProperties(Duration.ofMinutes(15), Duration.ofMinutes(10)), JsonMapper.builder().build());
+				new PaymentProperties(Duration.ofMinutes(15), Duration.ofMinutes(10)), new ProviderCircuit(),
+				JsonMapper.builder().build());
 	}
 
 	@AfterEach

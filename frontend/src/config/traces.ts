@@ -9,6 +9,11 @@ export function traceUrl(traceId: string, base: string = TRACES_URL): string {
   return `${base.replace(/\/+$/, "")}/trace/${traceId}`;
 }
 
+/** The address where Jaeger lets one look for any trace. */
+export function tracesUrl(base: string = TRACES_URL): string {
+  return `${base.replace(/\/+$/, "")}/search`;
+}
+
 /** Around the first and the last change: the calls start a little before. */
 const MARGIN_MS = 60_000;
 

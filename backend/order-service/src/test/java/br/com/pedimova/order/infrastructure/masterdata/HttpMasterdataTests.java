@@ -239,7 +239,7 @@ class HttpMasterdataTests {
 
 	private Masterdata calling(String address) {
 		return new HttpMasterdata(this.builder.clone(), new MasterdataProperties(URI.create(address)),
-				this.serviceTokens, this.clients, this.jsonMapper);
+				new MasterdataCalls(), this.serviceTokens, this.clients, this.jsonMapper);
 	}
 
 	private OrderRecords take() {

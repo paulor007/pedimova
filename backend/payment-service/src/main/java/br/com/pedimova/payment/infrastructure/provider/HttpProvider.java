@@ -33,7 +33,7 @@ import org.springframework.web.client.RestClientException;
 @EnableConfigurationProperties({ ProviderProperties.class, PaymentProperties.class })
 class HttpProvider implements Provider {
 
-	private final ProviderCircuit circuit = new ProviderCircuit();
+	private final ProviderCircuit circuit;
 
 	private final RestClient provider;
 
@@ -42,11 +42,12 @@ class HttpProvider implements Provider {
 	private final PaymentProperties payments;
 
 	HttpProvider(RestClient.Builder builder, ProviderProperties properties, PaymentProperties payments,
-			JsonMapper jsonMapper) {
+			ProviderCircuit circuit, JsonMapper jsonMapper) {
 		this.provider = builder.baseUrl(properties.address().toString())
 			.defaultHeaders((headers) -> headers.setBearerAuth(properties.apiKey()))
 			.build();
 		this.payments = payments;
+		this.circuit = circuit;
 		this.jsonMapper = jsonMapper;
 	}
 

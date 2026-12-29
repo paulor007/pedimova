@@ -3,6 +3,7 @@
 - Situação: Aceita
 - Data: 2026-12-29
 - Complementa o registro [0024](0024-rastreamento-com-opentelemetry-e-jaeger.md): os rastros contam o que houve com um pedido, e as métricas, como vai o conjunto.
+- Complementado pelo registro [0034](0034-monitoramento-da-plataforma.md), com a saúde, os circuitos e as filas numa tela.
 
 ## Contexto
 
@@ -27,11 +28,11 @@ Os serviços não publicam porta nenhuma, e as rotas de administração deles fi
 - A plataforma passa de 18 para 20 contêineres.
 - Um serviço que cai para de mandar métricas em vez de aparecer como fora do ar. O primeiro número do painel conta quantos mandaram nos últimos 45 segundos.
 - Falta avisar alguém quando algo sai do normal: os alertas do Grafana estão desligados.
-- A saúde de cada parte, os circuitos e a fila de saída dos eventos ficam para a tela de monitoramento, na E9.
+- A saúde de cada parte e os circuitos estão na tela de monitoramento (registro [0034](0034-monitoramento-da-plataforma.md)).
 - Numa publicação aberta, o Prometheus e o Grafana continuam sem endereço público, ou ganham acesso com senha.
 
 ## Alternativas consideradas
 
 - **O Prometheus ler `/actuator/prometheus` de cada serviço.** É o caminho mais comum. Descartado: exigiria uma biblioteca a mais e uma rota sem token em sete programas.
 - **Um coletor do OpenTelemetry no meio.** Descartado pelo mesmo motivo do registro 0024: mais uma parte de pé, sem nada para fazer.
-- **Mostrar as métricas dentro da Pedimova.** Fica para a E9, só com o que ajuda quem opera; o Grafana é de quem desenvolve.
+- **Mostrar todas as métricas dentro da Pedimova.** Descartado: a tela de monitoramento (registro [0034](0034-monitoramento-da-plataforma.md)) traz só o que ajuda quem opera; o Grafana é de quem desenvolve.
