@@ -118,7 +118,7 @@ beforeEach(async () => {
 });
 
 describe("the customer list (T07)", () => {
-  it("shows name, kind, document, e-mail, phone and situation, by name", async () => {
+  it("shows name, document, kind, e-mail, phone and situation, by name", async () => {
     await showCustomers(customersOver(CUSTOMERS).service);
 
     await expect.element(table()).toBeVisible();
@@ -127,25 +127,17 @@ describe("the customer list (T07)", () => {
         .getByRole("columnheader")
         .elements()
         .map((th) => th.textContent),
-    ).toEqual([
-      "Nome",
-      "Tipo",
-      "Documento",
-      "E-mail",
-      "Telefone",
-      "Situação",
-      "Pedidos",
-    ]);
+    ).toEqual(["Nome", "Documento", "Contato", "Situação", "Pedidos"]);
     const rows = table().getByRole("row");
     await expect
       .element(rows.nth(1))
       .toHaveTextContent(
-        "Ana SouzaPessoa física529.982.247-25contato1@exemplo.com.br(31) 98765-4321Ativo2",
+        "Ana Souza529.982.247-25Pessoa físicacontato1@exemplo.com.br(31) 98765-4321Ativo2",
       );
     await expect
       .element(rows.nth(3))
       .toMatchTextContent(
-        /Comércio Alfa LtdaPessoa jurídica12\.ABC\.345\/01DE-35/,
+        /Comércio Alfa Ltda12\.ABC\.345\/01DE-35Pessoa jurídica/,
       );
   });
 

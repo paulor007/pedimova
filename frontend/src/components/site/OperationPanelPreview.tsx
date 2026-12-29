@@ -254,7 +254,7 @@ export function OperationPanelPreview() {
           ))}
         </div>
 
-        <div className="grid gap-px bg-line lg:grid-cols-[1.3fr_1fr]">
+        <div className="grid grid-cols-1 gap-px bg-line lg:grid-cols-[1.3fr_1fr]">
           {/* Orders by status and latest orders. */}
           <div className="space-y-8 bg-surface p-5 md:p-6">
             <div>

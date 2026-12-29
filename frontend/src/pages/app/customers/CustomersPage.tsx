@@ -82,6 +82,16 @@ const SORT_OPTIONS = [
 /** How many orders a customer has, read from the orders apart from the list. */
 type OrdersOf = (customer: CustomerSummary) => ReactNode;
 
+/** Two facts of a kind in one column, so all of them fit beside the menu. */
+function TwoLines({ first, second }: { first: ReactNode; second: ReactNode }) {
+  return (
+    <span className="grid gap-0.5">
+      <span>{first}</span>
+      <span className="text-fg-muted">{second}</span>
+    </span>
+  );
+}
+
 function columnsWith(ordersOf: OrdersOf): readonly Column<CustomerSummary>[] {
   return [
     {
@@ -91,25 +101,27 @@ function columnsWith(ordersOf: OrdersOf): readonly Column<CustomerSummary>[] {
       sortValue: (row) => row.name,
     },
     {
-      id: "kind",
-      header: "Tipo",
-      cell: (row) => CUSTOMER_KIND[row.kind].label,
-    },
-    {
       id: "document",
       header: "Documento",
       cell: (row) => (
-        <span className="font-mono text-sm whitespace-nowrap">
-          {maskDocument(row.document)}
-        </span>
+        <TwoLines
+          first={
+            <span className="font-mono text-sm">
+              {maskDocument(row.document)}
+            </span>
+          }
+          second={CUSTOMER_KIND[row.kind].label}
+        />
       ),
     },
-    { id: "email", header: "E-mail", cell: (row) => row.email },
     {
-      id: "phone",
-      header: "Telefone",
+      id: "contact",
+      header: "Contato",
       cell: (row) => (
-        <span className="tabular-nums">{maskPhone(row.phone)}</span>
+        <TwoLines
+          first={row.email}
+          second={<span className="tabular-nums">{maskPhone(row.phone)}</span>}
+        />
       ),
     },
     {
