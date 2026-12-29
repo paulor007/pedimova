@@ -14,7 +14,7 @@ Com o backend, a `main` passa a ter dois lados que precisam funcionar juntos.
 A `main` é protegida por um ruleset do GitHub:
 
 - **Exige pull request:** nada chega à `main` por push direto. Não há aprovação obrigatória de outra pessoa, porque há um único desenvolvedor.
-- **Exige as verificações:** o merge só é liberado com todos os jobs da integração contínua verdes (`Frontend`, `Browsers (firefox)`, `Browsers (webkit)` e `Masterdata service`; desde 2026-12-27, também `Gateway`, `Platform` e `Inventory service`; desde 2026-12-28, também `Order service` e `Payment service`), e com o ramo atualizado em relação à `main`.
+- **Exige as verificações:** o merge só é liberado com todos os jobs da integração contínua verdes (`Frontend`, `Browsers (firefox)`, `Browsers (webkit)` e `Masterdata service`; desde 2026-12-27, também `Gateway`, `Platform` e `Inventory service`; desde 2026-12-28, também `Order service`, `Payment service` e `Notification service`), e com o ramo atualizado em relação à `main`.
 - **Bloqueia push forçado e exclusão** da `main`.
 - **Ninguém fica de fora das regras**, nem o dono do repositório.
 
