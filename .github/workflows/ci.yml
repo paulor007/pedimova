@@ -302,6 +302,10 @@ jobs:
         run: npm run e2e:notificacoes
         working-directory: frontend
 
+      - name: Panel
+        run: npm run e2e:painel
+        working-directory: frontend
+
       - name: Access and profiles
         run: npm run e2e:acesso
         working-directory: frontend
