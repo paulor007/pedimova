@@ -9,4 +9,5 @@ export const MODULE_COLOR: Record<AppModuleId, string> = {
   inventory: "var(--color-domain-inventory)",
   payments: "var(--color-domain-payments)",
   events: "var(--color-domain-platform)",
+  monitoring: "var(--color-domain-platform)",
 };

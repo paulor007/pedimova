@@ -54,6 +54,7 @@ it("asks the API for every area", async () => {
     payments,
     notifications,
     events,
+    monitoring,
   } = browserServices(
     { accessToken: async () => "token-da-sessao", onUnauthorized: () => {} },
     "https://api.example.com",
@@ -65,6 +66,7 @@ it("asks the API for every area", async () => {
   await orders.list({ statuses: ["PAID", "PICKING"] });
   await payments.list({ methods: ["PIX"] });
   await events.list({ orderNumber: 1042, status: "DEAD" });
+  await monitoring.now();
   fetch.mockResolvedValue(Response.json([]));
   await notifications.ofOrder(1042);
 
@@ -75,13 +77,14 @@ it("asks the API for every area", async () => {
     "https://api.example.com/orders?status=PAID&status=PICKING",
     "https://api.example.com/payments?method=PIX",
     "https://api.example.com/ops/events?orderNumber=1042&status=DEAD",
+    "https://api.example.com/ops/monitoring",
     "https://api.example.com/notifications/orders/1042",
   ]);
   expect(
     fetch.mock.calls.map(([, init]) =>
       new Headers(init?.headers).get("Authorization"),
     ),
-  ).toEqual(Array(7).fill("Bearer token-da-sessao"));
+  ).toEqual(Array(8).fill("Bearer token-da-sessao"));
 });
 
 it("uses /api when the build names no address", async () => {

@@ -8,4 +8,6 @@ interface ImportMetaEnv {
   readonly VITE_AUTH_CLIENT_ID?: string;
   /** The Jaeger the order links to; the one of compose.yaml when unset */
   readonly VITE_TRACES_URL?: string;
+  /** The Grafana of the technical metrics; the one of compose.yaml when unset */
+  readonly VITE_METRICS_URL?: string;
 }

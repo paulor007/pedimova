@@ -28,6 +28,7 @@ import { CustomersPage } from "./pages/app/customers/CustomersPage";
 import { EventPage } from "./pages/app/events/EventPage";
 import { EventsPage } from "./pages/app/events/EventsPage";
 import { InventoryPage } from "./pages/app/inventory/InventoryPage";
+import { MonitoringPage } from "./pages/app/monitoring/MonitoringPage";
 import { NewOrderPage } from "./pages/app/orders/NewOrderPage";
 import { OrderPage } from "./pages/app/orders/OrderPage";
 import { OrdersPage } from "./pages/app/orders/OrdersPage";
@@ -204,6 +205,11 @@ export const routes: RouteObject[] = [
             path: "eventos/:id",
             Component: EventPage,
             ...recordScreen("events", "Evento"),
+          },
+          {
+            path: "monitoramento",
+            Component: MonitoringPage,
+            ...moduleScreen("monitoring"),
           },
           {
             path: "*",

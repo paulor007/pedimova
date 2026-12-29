@@ -150,6 +150,18 @@ export const APP_MODULES: Record<AppModuleId, AppModule> = {
       },
     ],
   },
+  // RF29
+  monitoring: {
+    summary:
+      "A saúde de cada serviço, as chamadas entre eles e as mensagens que esperam nas filas.",
+    capabilities: [
+      {
+        permission: "monitoring:view",
+        label: "Acompanhar a saúde dos serviços e das filas",
+        shortLabel: "ver",
+      },
+    ],
+  },
 };
 const accessList = new Intl.ListFormat("pt-BR", {
   type: "conjunction",
