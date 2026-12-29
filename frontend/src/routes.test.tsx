@@ -8,6 +8,7 @@ import { allowed, fakeAuthClient } from "./auth/fakeAuthClient";
 import { ToastProvider } from "./components/ui/toast/ToastProvider";
 import type { ProductId } from "./domain/ids";
 import type { UserProfile } from "./domain/userProfile";
+import { ordersApi } from "./pages/app/orders/fakeOrders";
 import { paymentsApi, pixOf } from "./pages/app/payments/fakePayments";
 import { servicesWith } from "./pages/app/records/screenHarness";
 import type { CustomerService } from "./services/customerService";
@@ -106,6 +107,7 @@ async function openApp(path: string, profile: UserProfile) {
         products: someProducts(),
         customers: someCustomers(),
         inventory: someStock(),
+        orders: ordersApi().service,
         payments: paymentsApi([pixOf(1042)]).service,
       })}
     >

@@ -24,5 +24,13 @@ export const ORDER_STATUS: Record<
   CANCELLED: { label: "Cancelado", tone: "danger" },
 };
 
+/** The situations of an order that is paid for, and whose money stays. */
+export const PAID_ORDER_STATUSES: readonly OrderStatus[] = [
+  "PAID",
+  "PICKING",
+  "SHIPPED",
+  "DELIVERED",
+];
+
 /** Every situation, in the order an order goes through them. */
 export const ORDER_STATUSES = Object.keys(ORDER_STATUS) as OrderStatus[];

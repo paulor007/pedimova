@@ -1,15 +1,19 @@
+import { Plus } from "lucide-react";
 import type { CSSProperties } from "react";
 import { Link } from "react-router";
 
-import { APP_MODULES } from "../../components/app/appModules";
-import { navigationFor } from "../../components/app/appNavigation";
-import { MODULE_COLOR } from "../../components/app/moduleAppearance";
-import { PROFILE_APPEARANCE } from "../../components/app/profileAppearance";
-import { StatusBadge } from "../../components/ui/StatusBadge";
-import { USER_PROFILE } from "../../domain/userProfile";
-import { useSession } from "../../auth/useSession";
+import { APP_MODULES } from "../../../components/app/appModules";
+import { navigationFor } from "../../../components/app/appNavigation";
+import { MODULE_COLOR } from "../../../components/app/moduleAppearance";
+import { PROFILE_APPEARANCE } from "../../../components/app/profileAppearance";
+import { ButtonLink } from "../../../components/ui/ButtonLink";
+import { can } from "../../../domain/permissions";
+import { USER_PROFILE } from "../../../domain/userProfile";
+import { useSession } from "../../../auth/useSession";
+import { NEW_ORDER_PATH } from "../orders/orderPaths";
+import { OperationPanel } from "./OperationPanel";
 
-/** Starting point of every profile; indicators arrive with the panel module. */
+/** T03, the starting point of every profile: the operation, and their areas. */
 export function DashboardPage() {
   const session = useSession();
   const profile = USER_PROFILE[session.profile];
@@ -53,7 +57,16 @@ export function DashboardPage() {
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-fg-muted">
           {profile.responsibility}
         </p>
+
+        {can(session.profile, "orders:create") && (
+          <ButtonLink to={NEW_ORDER_PATH} className="mt-5">
+            <Plus aria-hidden="true" className="size-4" />
+            Novo pedido
+          </ButtonLink>
+        )}
       </section>
+
+      <OperationPanel profile={session.profile} />
 
       <section aria-labelledby="painel-areas">
         <h2 id="painel-areas" className="text-lg font-semibold">
@@ -96,19 +109,6 @@ export function DashboardPage() {
             </li>
           ))}
         </ul>
-      </section>
-
-      <section
-        aria-labelledby="painel-indicadores"
-        className="rounded-card border border-dashed border-line p-5 sm:p-6"
-      >
-        <StatusBadge tone="info">Em preparação</StatusBadge>
-        <h2 id="painel-indicadores" className="mt-3 text-lg font-semibold">
-          Indicadores da operação
-        </h2>
-        <p className="mt-2 max-w-2xl text-sm text-fg-muted">
-          {APP_MODULES.dashboard.summary}
-        </p>
       </section>
     </div>
   );

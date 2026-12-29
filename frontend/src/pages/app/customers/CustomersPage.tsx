@@ -1,5 +1,5 @@
 import { CircleAlert, Plus, RotateCw, SearchX, UsersRound } from "lucide-react";
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { ScreenHeader } from "../../../components/app/ScreenHeader";
 import { Button } from "../../../components/ui/Button";
@@ -13,9 +13,11 @@ import {
 } from "../../../components/ui/DataTable";
 import { Pagination } from "../../../components/ui/Pagination";
 import { SelectField } from "../../../components/ui/SelectField";
+import { Skeleton } from "../../../components/ui/Skeleton";
 import { StateMessage } from "../../../components/ui/StateMessage";
 import { TextField } from "../../../components/ui/TextField";
 import { CUSTOMER_KIND } from "../../../domain/customer";
+import type { CustomerId } from "../../../domain/ids";
 import { can } from "../../../domain/permissions";
 import { formatCount } from "../../../lib/count";
 import { maskDocument } from "../../../lib/documents";
@@ -77,12 +79,10 @@ const SORT_OPTIONS = [
   { value: "desc", label: "Nome, de Z a A" },
 ];
 
-function columnsFor(
-  rows: readonly CustomerSummary[],
-): readonly Column<CustomerSummary>[] {
-  // The API of customers does not count their orders, which are of another
-  // service: the column stays out instead of showing a count nobody made.
-  const knowsOrders = rows.some((row) => row.orderCount !== null);
+/** How many orders a customer has, read from the orders apart from the list. */
+type OrdersOf = (customer: CustomerSummary) => ReactNode;
+
+function columnsWith(ordersOf: OrdersOf): readonly Column<CustomerSummary>[] {
   return [
     {
       id: "name",
@@ -117,20 +117,17 @@ function columnsFor(
       header: "Situação",
       cell: (row) => <SituationBadge active={row.active} />,
     },
-    ...(knowsOrders
-      ? [
-          {
-            id: "orderCount",
-            header: "Pedidos",
-            align: "end",
-            cell: (row) => row.orderCount,
-          } satisfies Column<CustomerSummary>,
-        ]
-      : []),
+    { id: "orders", header: "Pedidos", align: "end", cell: ordersOf },
   ];
 }
 
-function CustomerCard({ customer }: { customer: CustomerSummary }) {
+function CustomerCard({
+  customer,
+  orders,
+}: {
+  customer: CustomerSummary;
+  orders: ReactNode;
+}) {
   return (
     <div className="grid gap-2">
       <div className="flex items-center justify-between gap-3">
@@ -145,6 +142,9 @@ function CustomerCard({ customer }: { customer: CustomerSummary }) {
           </span>
         </span>
         <span className="break-all">{customer.email}</span>
+        <span>
+          Pedidos: <span className="text-fg tabular-nums">{orders}</span>
+        </span>
       </div>
     </div>
   );
@@ -152,7 +152,7 @@ function CustomerCard({ customer }: { customer: CustomerSummary }) {
 
 /** T07: the customers, with search, situation, order and pages of 20. */
 export function CustomersPage() {
-  const { customers } = useServices();
+  const { customers, orders } = useServices();
   const session = useSession();
   const canManage = can(session.profile, "customers:manage");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -176,6 +176,25 @@ export function CustomersPage() {
 
   const hasFilter = filters.search.trim() !== "" || filters.situation !== "";
   const page = list.data;
+
+  // The orders are another service: the list does not wait for it, and works
+  // without it, with only this column saying so.
+  const ids = page?.items.map((customer) => customer.id) ?? [];
+  const counts = useLoad(`orders of ${ids.join()}`, async (signal) =>
+    ids.length === 0
+      ? new Map<CustomerId, number>()
+      : orders.countByCustomer(ids, { signal }),
+  );
+
+  function ordersOf(customer: CustomerSummary): ReactNode {
+    if (counts.status === "loading") {
+      return <Skeleton className="ml-auto inline-block h-4 w-8" />;
+    }
+    if (counts.status === "error") {
+      return <span className="text-fg-muted">indisponível agora</span>;
+    }
+    return counts.data.get(customer.id) ?? "—";
+  }
 
   function clearFilters() {
     searchBox.replace("");
@@ -333,7 +352,7 @@ export function CustomersPage() {
               <div className="hidden lg:block">
                 <DataTable
                   caption="Clientes"
-                  columns={columnsFor(page.items)}
+                  columns={columnsWith(ordersOf)}
                   rows={page.items}
                   getRowKey={(customer) => customer.id}
                   getRowHref={customerHref}
@@ -350,7 +369,10 @@ export function CustomersPage() {
                   getRowHref={customerHref}
                   rowState={listState}
                   renderCard={(customer) => (
-                    <CustomerCard customer={customer} />
+                    <CustomerCard
+                      customer={customer}
+                      orders={ordersOf(customer)}
+                    />
                   )}
                 />
               </div>

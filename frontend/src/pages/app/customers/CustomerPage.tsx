@@ -635,6 +635,10 @@ function OrderHistory({ customerId }: { customerId: CustomerId }) {
     orders.list({ customerId }, { signal }),
   );
   const page = loaded.data;
+  // The orders may come without the total, and the other way round.
+  const bought = useLoad(`bought by ${customerId}`, (signal) =>
+    orders.indicators({ customerId }, { signal }),
+  );
 
   return (
     <Card className="grid gap-4" aria-busy={loaded.status === "loading"}>
@@ -664,6 +668,28 @@ function OrderHistory({ customerId }: { customerId: CustomerId }) {
       )}
       {page && page.total === 0 && (
         <p className="text-sm text-fg-muted">Nenhum pedido ainda.</p>
+      )}
+      {page && page.total > 0 && (
+        <p className="text-sm text-fg-muted">
+          Total comprado:{" "}
+          {bought.status === "loading" && (
+            <Skeleton className="inline-block h-4 w-24 align-middle" />
+          )}
+          {bought.status === "error" && "indisponível agora"}
+          {bought.status === "ready" && (
+            <>
+              <span className="font-semibold text-fg tabular-nums">
+                {formatCents(bought.data.paidCents)}
+              </span>{" "}
+              em{" "}
+              {formatCount(
+                bought.data.paidOrders,
+                "pedido pago",
+                "pedidos pagos",
+              )}
+            </>
+          )}
+        </p>
       )}
       {page && page.total > 0 && (
         <ul className="divide-y divide-line" aria-label="Pedidos do cliente">

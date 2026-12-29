@@ -1,4 +1,8 @@
 import type { Order } from "../domain/order";
+import {
+  orderIndicators,
+  type OrderIndicators,
+} from "../domain/orderIndicators";
 import { orderTotalCents } from "../domain/orderRules";
 import type { PlatformData } from "../domain/platformData";
 import type { Page } from "../lib/pagination";
@@ -18,10 +22,13 @@ import type {
   OrderRecord,
   OrderService,
   OrderSortColumn,
+  OrdersToCount,
   OrderSummary,
 } from "./orderService";
 
 const LIST_FAILURE = "Não foi possível carregar os pedidos agora.";
+const INDICATORS_FAILURE =
+  "Não foi possível carregar os números dos pedidos agora.";
 const DETAIL_FAILURE = "Não foi possível carregar o pedido agora.";
 
 /** True when the order passes every filter of the query. */
@@ -67,6 +74,16 @@ function listOrders(data: PlatformData, query: OrderQuery): Page<OrderSummary> {
   });
 }
 
+/** The numbers as the server would work them out, over the same filters. */
+function indicatorsOf(
+  data: PlatformData,
+  which: OrdersToCount,
+): OrderIndicators {
+  return orderIndicators(
+    data.orders.filter((order) => matches(order, which)).map(orderSummary),
+  );
+}
+
 function orderRecord(order: Order): OrderRecord {
   return {
     ...orderSummary(order),
@@ -103,6 +120,26 @@ export function demoOrderService(
         backend,
         { area: "ORDERS", failure: LIST_FAILURE, signal },
         async () => listOrders(await store.read(), query),
+      ),
+    indicators: (which, { signal } = {}) =>
+      serve(
+        backend,
+        { area: "ORDERS", failure: INDICATORS_FAILURE, signal },
+        async () => indicatorsOf(await store.read(), which),
+      ),
+    countByCustomer: (customers, { signal } = {}) =>
+      serve(
+        backend,
+        { area: "ORDERS", failure: INDICATORS_FAILURE, signal },
+        async () => {
+          const { orders } = await store.read();
+          return new Map(
+            customers.map((id) => [
+              id,
+              orders.filter((order) => order.customer.id === id).length,
+            ]),
+          );
+        },
       ),
     get: (number, { signal } = {}) =>
       serve(

@@ -4,11 +4,8 @@ import type { Page } from "../lib/pagination";
 import { masterdataInputRules } from "./masterdataApi";
 import type { CallOptions, ListQuery } from "./serviceCall";
 
-/**
- * The demonstration sorts by both; the API of customers sorts by name only,
- * since the orders are of another service.
- */
-export const CUSTOMER_SORT_COLUMNS = ["name", "orderCount"] as const;
+/** How many orders each one has is of another service, which does not sort them. */
+export const CUSTOMER_SORT_COLUMNS = ["name"] as const;
 
 export type CustomerSortColumn = (typeof CUSTOMER_SORT_COLUMNS)[number];
 
@@ -21,7 +18,10 @@ export type CustomerQuery = ListQuery<CustomerSortColumn> &
     active?: boolean;
   }>;
 
-/** A line of the customer list: what T07 shows of each customer. */
+/**
+ * A line of the customer list: what T07 shows of each customer. How many orders
+ * it has is asked of the orders.
+ */
 export type CustomerSummary = Readonly<{
   id: CustomerId;
   kind: CustomerKind;
@@ -30,9 +30,6 @@ export type CustomerSummary = Readonly<{
   email: string;
   phone: string;
   active: boolean;
-  /** Orders of the customer, or null where they are not known: the API of
-   * customers does not have them */
-  orderCount: number | null;
 }>;
 
 /** A customer, as T08 shows it; its orders are asked of the orders (RF05). */

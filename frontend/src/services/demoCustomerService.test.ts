@@ -50,7 +50,6 @@ describe("the customer list (RF04)", () => {
       email: "compras.serraazul@exemplo.com.br",
       phone: "3135550101",
       active: true,
-      orderCount: 2,
     });
   });
 
@@ -83,21 +82,6 @@ describe("the customer list (RF04)", () => {
     expect(names((await setup().customers.list(query)).items)).toEqual(
       expected,
     );
-  });
-
-  it("sorts by number of orders, with ties in order of name", async () => {
-    const page = await setup().customers.list({
-      sortColumn: "orderCount",
-      direction: "asc",
-    });
-
-    expect(page.items.map((r) => [r.name, r.orderCount])).toEqual([
-      ["Lucas Pereira Alves", 1],
-      ["Ana Beatriz Souza", 2],
-      ["Cantina Bela Vista Ltda", 2],
-      ["Empório Serra Azul Ltda", 2],
-      ["Papelaria Ponto Final Ltda", 2],
-    ]);
   });
 });
 

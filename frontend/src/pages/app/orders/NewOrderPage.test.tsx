@@ -62,9 +62,7 @@ async function newOrder({ stockDown = false } = {}) {
   const api = ordersApi();
   const payments = paymentsApi().service;
   const customers = {
-    list: vi.fn<CustomerService["list"]>(async () =>
-      paginate([{ ...ANA, orderCount: null }], 1, 20),
-    ),
+    list: vi.fn<CustomerService["list"]>(async () => paginate([ANA], 1, 20)),
     get: async () => ({ customer: ANA }),
   };
   const products = {

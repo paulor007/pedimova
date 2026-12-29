@@ -13,6 +13,17 @@ export function formatDateTime(iso: string): string {
   return dateTime.format(new Date(iso));
 }
 
+const time = new Intl.DateTimeFormat("pt-BR", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "America/Sao_Paulo",
+});
+
+/** The time of a moment in milliseconds, as the screen shows it: "14:26". */
+export function formatTime(milliseconds: number): string {
+  return time.format(new Date(milliseconds));
+}
+
 // Brazil has had no daylight saving time since 2019, so Brasília is always
 // three hours behind UTC; a fixed offset keeps the written times readable.
 const BRASILIA_OFFSET_MS = -3 * 60 * 60 * 1000;
@@ -100,6 +111,14 @@ export function secondsBetween(from: string, to: string): number {
 /** True for a day as a date field writes it, "2026-10-19", from 2000 on. */
 export function isCalendarDay(text: string): boolean {
   return /^2\d{3}-/.test(text) && isValidInstant(startOfDay(text));
+}
+
+/** The day in Brasília some days before a moment: today, with zero. */
+export function calendarDay(milliseconds: number, daysBefore = 0): string {
+  return toInstant(milliseconds - daysBefore * 24 * 60 * 60 * 1000).slice(
+    0,
+    10,
+  );
 }
 
 /** Midnight in Brasília at the start of the day. */

@@ -56,10 +56,6 @@ const DELETE: CallMessages = {
 };
 
 function listParameters(query: CustomerQuery): ListParameters {
-  // The orders, and their count, come with the order service (E4).
-  if (query.sortColumn === "orderCount") {
-    throw new Error("The API of customers sorts by name only");
-  }
   return {
     search: query.search?.trim() || undefined,
     active: query.active,
@@ -78,7 +74,6 @@ function summaryOf(model: CustomerSummaryModel): CustomerSummary {
     email: model.email,
     phone: model.phone,
     active: model.active,
-    orderCount: null,
   };
 }
 
