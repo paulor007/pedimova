@@ -40,6 +40,7 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0032](0032-trilha-de-eventos.md) | Trilha de eventos no serviço de operações | Aceita |
 | [0033](0033-mensagens-com-falha-pela-tela.md) | Mensagens com falha tratadas pela tela | Aceita |
 | [0034](0034-monitoramento-da-plataforma.md) | Monitoramento da plataforma numa tela | Aceita |
+| [0035](0035-laboratorio-de-falhas-isolado-por-sessao.md) | Laboratório de falhas isolado por sessão | Aceita |
 
 ## Modelo
 
