@@ -1,0 +1,14 @@
+# What Prometheus keeps (ADR 0031). The services are not here: each one sends its
+# own metrics, by OTLP, every fifteen seconds.
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  # RabbitMQ, queue by queue: how many messages wait and how many programs read.
+  - job_name: rabbitmq
+    metrics_path: /metrics/detailed
+    params:
+      vhost: [pedimova]
+      family: [queue_coarse_metrics, queue_consumer_count]
+    static_configs:
+      - targets: [rabbitmq:15692]
