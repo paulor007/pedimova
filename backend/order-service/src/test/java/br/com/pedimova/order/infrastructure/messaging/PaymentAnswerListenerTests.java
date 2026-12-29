@@ -8,7 +8,9 @@ import java.util.UUID;
 import br.com.pedimova.order.Orders;
 import br.com.pedimova.order.PostgresTestConfiguration;
 import br.com.pedimova.order.RabbitTestConfiguration;
+import br.com.pedimova.order.TrailQueue;
 import org.awaitility.Awaitility;
+import org.awaitility.core.ThrowingRunnable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,9 +59,11 @@ class PaymentAnswerListenerTests {
 
 	private RabbitTemplate operator;
 
+	private TrailQueue trail;
+
 	private Orders orders;
 
-	// No account of the platform reads the dead letter queue: that takes a person.
+	// No account of a service reads the dead letter queue: that takes a person.
 	@BeforeEach
 	void connect() throws Exception {
 		this.rabbit.execInContainer("rabbitmqctl", "add_user", "operator", "operator");
@@ -68,6 +72,7 @@ class PaymentAnswerListenerTests {
 		this.payments = new RabbitTemplate(this.connectionOfThePayments);
 		this.connectionOfAnOperator = connection("operator");
 		this.operator = new RabbitTemplate(this.connectionOfAnOperator);
+		this.trail = new TrailQueue(this.operator);
 		this.orders = new Orders(this.jdbc, this.transaction);
 	}
 
@@ -100,9 +105,10 @@ class PaymentAnswerListenerTests {
 	void movesTheOrderOnWithTheAnswer(String type, String declineReason, String status, String cancellationReason) {
 		UUID order = order("AWAITING_PAYMENT");
 
-		send(type, event(type, order, declineReason, null));
+		String answer = send(type, event(type, order, declineReason, null));
 
 		eventually(order, status + ((cancellationReason != null) ? " " + cancellationReason : ""));
+		eventually(() -> assertThat(this.trail.saidOf(answer)).containsExactly("orders.payments PROCESSED"));
 	}
 
 	@ParameterizedTest
@@ -123,18 +129,25 @@ class PaymentAnswerListenerTests {
 	void setsAsideAMessageThatWillNeverWork(String body) {
 		UUID next = order("AWAITING_PAYMENT");
 
-		send("payment.approved", body);
+		String bad = send("payment.approved", body);
 		send("payment.approved", event("payment.approved", next, null, null));
 
 		eventually(next, "PAID");
 		Message dead = this.operator.receive("orders.payments.dlq", 5000);
 		assertThat(dead).isNotNull();
 		assertThat(new String(dead.getBody(), StandardCharsets.UTF_8)).isEqualTo(body);
+		eventually(() -> assertThat(this.trail.saidOf(bad)).singleElement()
+			.asString()
+			.matches("orders\\.payments DEAD \\w+Exception"));
 	}
 
 	private UUID order(String status) {
 		long number = this.orders.order(UUID.randomUUID(), "Ana Lima", 2, 100, status, Instant.now().minusSeconds(60));
 		return this.jdbc.sql("SELECT id FROM customer_order WHERE number = ?").param(number).query(UUID.class).single();
+	}
+
+	private static void eventually(ThrowingRunnable assertion) {
+		Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(assertion);
 	}
 
 	private void eventually(UUID order, String state) {
@@ -155,12 +168,14 @@ class PaymentAnswerListenerTests {
 				(declineReason != null) ? "\"" + declineReason + "\"" : null, late);
 	}
 
-	private void send(String type, String body) {
+	private String send(String type, String body) {
+		String id = UUID.randomUUID().toString();
 		this.payments.send("pedimova.events", type,
 				MessageBuilder.withBody(body.getBytes(StandardCharsets.UTF_8))
 					.setContentType("application/json")
-					.setMessageId(UUID.randomUUID().toString())
+					.setMessageId(id)
 					.build());
+		return id;
 	}
 
 	private CachingConnectionFactory connection(String account) {

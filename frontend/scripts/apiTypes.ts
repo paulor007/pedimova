@@ -17,6 +17,8 @@ export interface JsonSchema {
   readonly anyOf?: readonly JsonSchema[];
   readonly items?: JsonSchema;
   readonly properties?: Readonly<Record<string, JsonSchema>>;
+  /** An object of any fields, as in the content of an event */
+  readonly additionalProperties?: unknown;
   readonly required?: readonly string[];
   readonly description?: string;
   readonly format?: string;
@@ -60,7 +62,7 @@ export interface OpenApiDescription {
 export interface ApiService {
   /** Its name, which the generated names start with, as in MasterdataPaths */
   readonly name:
-    "masterdata" | "inventory" | "order" | "payment" | "notification";
+    "masterdata" | "inventory" | "order" | "payment" | "notification" | "ops";
   /** The contract in the repository and the file generated from it. */
   readonly contract: URL;
   readonly output: URL;
@@ -72,6 +74,7 @@ export const API_SERVICES = [
   apiService("order"),
   apiService("payment"),
   apiService("notification"),
+  apiService("ops"),
 ] as const;
 
 function apiService(name: ApiService["name"]): ApiService {
@@ -174,7 +177,9 @@ function singleType(schema: JsonSchema): string {
       }
       return `${wrapUnion(typeExpression(schema.items))}[]`;
     case "object":
-      return objectType(schema);
+      return schema.properties === undefined && schema.additionalProperties
+        ? "Record<string, unknown>"
+        : objectType(schema);
     default:
       throw new Error(`A type the generator does not know: ${schema.type}`);
   }

@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import br.com.pedimova.order.Orders;
 import br.com.pedimova.order.PostgresTestConfiguration;
 import br.com.pedimova.order.RabbitTestConfiguration;
+import br.com.pedimova.order.TrailQueue;
 import br.com.pedimova.order.domain.service.StockAnswerService;
 import org.awaitility.Awaitility;
 import org.awaitility.core.ThrowingRunnable;
@@ -73,9 +74,11 @@ class StockAnswerListenerTests {
 
 	private RabbitTemplate operator;
 
+	private TrailQueue trail;
+
 	private Orders orders;
 
-	// No account of the platform reads the dead letter queue: that takes a person.
+	// No account of a service reads the dead letter queue: that takes a person.
 	@BeforeEach
 	void connect() throws Exception {
 		this.rabbit.execInContainer("rabbitmqctl", "add_user", "operator", "operator");
@@ -84,6 +87,7 @@ class StockAnswerListenerTests {
 		this.inventory = new RabbitTemplate(this.connectionOfTheInventory);
 		this.connectionOfAnOperator = connection("operator");
 		this.operator = new RabbitTemplate(this.connectionOfAnOperator);
+		this.trail = new TrailQueue(this.operator);
 		this.orders = new Orders(this.jdbc, this.transaction);
 	}
 
@@ -103,9 +107,10 @@ class StockAnswerListenerTests {
 
 		assertThat(bodyOf(this.inventory.receive("inventory.orders", 10_000))).contains("\"order.created\"")
 			.contains(order.toString());
-		send("stock.reserved", event("stock.reserved", order));
+		String answer = send("stock.reserved", event("stock.reserved", order));
 
 		eventually(() -> assertThat(statusOf(order)).isEqualTo("AWAITING_PAYMENT"));
+		eventually(() -> assertThat(this.trail.saidOf(answer)).containsExactly("orders.stock PROCESSED"));
 	}
 
 	@Test
@@ -146,12 +151,15 @@ class StockAnswerListenerTests {
 	void setsAsideAMessageThatWillNeverWork(String body, CapturedOutput output) {
 		UUID next = pending();
 
-		send("stock.reserved", body);
+		String bad = send("stock.reserved", body);
 		send("stock.reserved", event("stock.reserved", next));
 
 		eventually(() -> assertThat(statusOf(next)).isEqualTo("AWAITING_PAYMENT"));
 		assertThat(bodyOf(this.operator.receive(DEAD, 5000))).isEqualTo(body);
 		assertThat(output).contains("goes to the dead letter queue");
+		eventually(() -> assertThat(this.trail.saidOf(bad)).singleElement()
+			.asString()
+			.matches("orders\\.stock DEAD \\w+Exception"));
 	}
 
 	// The database out of reach for longer than all the tries of one delivery: the
@@ -167,10 +175,12 @@ class StockAnswerListenerTests {
 			return call.callRealMethod();
 		}).given(this.stockAnswers).reserved(any(), any());
 
-		send("stock.reserved", event("stock.reserved", order));
+		String answer = send("stock.reserved", event("stock.reserved", order));
 
 		eventually(() -> assertThat(statusOf(order)).isEqualTo("AWAITING_PAYMENT"));
 		assertThat(output).contains("goes back to its queue");
+		eventually(() -> assertThat(this.trail.saidOf(answer))
+			.contains("orders.stock RETRYING CannotCreateTransactionException", "orders.stock PROCESSED"));
 		assertThat(this.operator.receive(DEAD)).isNull();
 	}
 
@@ -187,12 +197,14 @@ class StockAnswerListenerTests {
 			.single();
 	}
 
-	private void send(String type, String body) {
+	private String send(String type, String body) {
+		String id = UUID.randomUUID().toString();
 		this.inventory.send("pedimova.events", type,
 				MessageBuilder.withBody(body.getBytes(StandardCharsets.UTF_8))
 					.setContentType("application/json")
-					.setMessageId(UUID.randomUUID().toString())
+					.setMessageId(id)
 					.build());
+		return id;
 	}
 
 	private static String bodyOf(Message message) {

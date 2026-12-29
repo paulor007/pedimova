@@ -9,13 +9,14 @@ Cada arquivo é a descrição OpenAPI de um serviço, como o código Java a gera
 | `order-service.openapi.json`        | Serviço de pedidos      | `frontend/src/services/orderApi.ts`        |
 | `payment-service.openapi.json`      | Serviço de pagamentos   | `frontend/src/services/paymentApi.ts`      |
 | `notification-service.openapi.json` | Serviço de notificações | `frontend/src/services/notificationApi.ts` |
+| `ops-service.openapi.json`          | Serviço de operações    | `frontend/src/services/opsApi.ts`          |
 
 As rotas com que um serviço chama outro (`/internal`, no de cadastros) não estão aqui: o gateway não as abre, e nenhuma tela as usa. Elas estão nos registros [0020](../docs/adr/0020-servico-de-estoque.md) e [0022](../docs/adr/0022-servico-de-pedidos.md). Também não está a do aviso do provedor de pagamentos, no registro [0025](../docs/adr/0025-servico-de-pagamentos-e-provedor-simulado.md).
 
 ## Quando a API muda
 
 1. Mude o código do serviço. O teste `ApiDocumentationTests` falha enquanto este arquivo não for a descrição do código.
-2. Regrave o arquivo, na pasta do serviço (`backend/masterdata-service`, `backend/inventory-service`, `backend/order-service`, `backend/payment-service` ou `backend/notification-service`):
+2. Regrave o arquivo, na pasta do serviço (`backend/masterdata-service`, `backend/inventory-service`, `backend/order-service`, `backend/payment-service`, `backend/notification-service` ou `backend/ops-service`):
 
    ```
    ./mvnw test -Dtest=ApiDocumentationTests -Dopenapi.contract.update=true

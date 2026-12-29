@@ -69,6 +69,20 @@ describe("the types of the API", () => {
     expect(types).toContain('export type Direction = "IN" | "OUT" | null;');
   });
 
+  it("write an object of any fields", async () => {
+    const types = await generateApiTypes(
+      description({
+        Event: {
+          type: "object",
+          properties: { content: { type: "object", additionalProperties: {} } },
+          required: ["content"],
+        },
+      }),
+    );
+
+    expect(types).toContain("content: Record<string, unknown>;");
+  });
+
   it("write an object that may be null", async () => {
     const types = await generateApiTypes(
       description({

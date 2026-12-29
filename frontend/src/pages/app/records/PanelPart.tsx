@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Alert } from "../../../components/ui/Alert";
 import { Button } from "../../../components/ui/Button";
 import { formatTime } from "../../../lib/dates";
-import { errorMessage } from "../records/errorMessage";
+import { errorMessage } from "./errorMessage";
 import type { Fresh } from "./useFreshLoad";
 
 type PanelPartProps<T> = Readonly<{
@@ -14,8 +14,8 @@ type PanelPartProps<T> = Readonly<{
 }>;
 
 /**
- * A part of the panel in the state it is: on its way, here, here but old, or
- * failed. The rest of the panel does not depend on it.
+ * A part of a screen in the state it is: on its way, here, here but old, or
+ * failed. The rest of the screen does not depend on it.
  */
 export function PanelPart<T>({
   part,

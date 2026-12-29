@@ -29,6 +29,11 @@
       "name": "notifications",
       "password": "notifications",
       "tags": []
+    },
+    {
+      "name": "ops",
+      "password": "ops",
+      "tags": []
     }
   ],
   "permissions": [
@@ -36,36 +41,43 @@
       "user": "masterdata",
       "vhost": "pedimova",
       "configure": "^$",
-      "write": "^pedimova\\.events$",
+      "write": "^pedimova\\.(events|audit)$",
       "read": "^$"
     },
     {
       "user": "inventory",
       "vhost": "pedimova",
       "configure": "^$",
-      "write": "^pedimova\\.events$",
+      "write": "^pedimova\\.(events|audit)$",
       "read": "^inventory\\.(products|orders)$"
     },
     {
       "user": "orders",
       "vhost": "pedimova",
       "configure": "^$",
-      "write": "^pedimova\\.events$",
+      "write": "^pedimova\\.(events|audit)$",
       "read": "^orders\\.(stock|payments)$"
     },
     {
       "user": "payments",
       "vhost": "pedimova",
       "configure": "^$",
-      "write": "^pedimova\\.events$",
+      "write": "^pedimova\\.(events|audit)$",
       "read": "^payments\\.orders$"
     },
     {
       "user": "notifications",
       "vhost": "pedimova",
       "configure": "^$",
-      "write": "^pedimova\\.retry$",
+      "write": "^pedimova\\.(retry|audit)$",
       "read": "^notifications\\.orders$"
+    },
+    {
+      "user": "ops",
+      "vhost": "pedimova",
+      "configure": "^$",
+      "write": "^pedimova\\.redelivery$",
+      "read": "^(ops\\.events|.+\\.dlq)$"
     }
   ],
   "exchanges": [
@@ -89,6 +101,24 @@
     },
     {
       "name": "pedimova.retry",
+      "vhost": "pedimova",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "pedimova.audit",
+      "vhost": "pedimova",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "pedimova.redelivery",
       "vhost": "pedimova",
       "type": "direct",
       "durable": true,
@@ -239,6 +269,23 @@
         "x-dead-letter-exchange": "pedimova.retry",
         "x-dead-letter-routing-key": "notifications.orders"
       }
+    },
+    {
+      "name": "ops.events",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "pedimova.dead",
+        "x-dead-letter-routing-key": "ops.events"
+      }
+    },
+    {
+      "name": "ops.events.dlq",
+      "vhost": "pedimova",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
     }
   ],
   "bindings": [
@@ -456,6 +503,78 @@
       "destination": "notifications.orders.retry-4",
       "destination_type": "queue",
       "routing_key": "notifications.orders.retry-4",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.audit",
+      "vhost": "pedimova",
+      "destination": "ops.events",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.dead",
+      "vhost": "pedimova",
+      "destination": "ops.events.dlq",
+      "destination_type": "queue",
+      "routing_key": "ops.events",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.redelivery",
+      "vhost": "pedimova",
+      "destination": "inventory.products",
+      "destination_type": "queue",
+      "routing_key": "inventory.products",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.redelivery",
+      "vhost": "pedimova",
+      "destination": "inventory.orders",
+      "destination_type": "queue",
+      "routing_key": "inventory.orders",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.redelivery",
+      "vhost": "pedimova",
+      "destination": "orders.stock",
+      "destination_type": "queue",
+      "routing_key": "orders.stock",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.redelivery",
+      "vhost": "pedimova",
+      "destination": "orders.payments",
+      "destination_type": "queue",
+      "routing_key": "orders.payments",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.redelivery",
+      "vhost": "pedimova",
+      "destination": "payments.orders",
+      "destination_type": "queue",
+      "routing_key": "payments.orders",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.redelivery",
+      "vhost": "pedimova",
+      "destination": "notifications.orders",
+      "destination_type": "queue",
+      "routing_key": "notifications.orders",
+      "arguments": {}
+    },
+    {
+      "source": "pedimova.redelivery",
+      "vhost": "pedimova",
+      "destination": "ops.events",
+      "destination_type": "queue",
+      "routing_key": "ops.events",
       "arguments": {}
     }
   ]

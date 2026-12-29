@@ -2,11 +2,14 @@ package br.com.pedimova.inventory.infrastructure.messaging;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import br.com.pedimova.inventory.PostgresTestConfiguration;
 import br.com.pedimova.inventory.RabbitTestConfiguration;
+import br.com.pedimova.inventory.TrailQueue;
 import br.com.pedimova.inventory.domain.service.ProductNewsService;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
@@ -68,7 +71,9 @@ class ProductNewsListenerTests {
 
 	private RabbitTemplate operator;
 
-	// No account of the platform reads the dead letter queue: that takes a person.
+	private TrailQueue trail;
+
+	// No account of a service reads the dead letter queue: that takes a person.
 	@BeforeEach
 	void connect() throws Exception {
 		this.rabbit.execInContainer("rabbitmqctl", "add_user", "operator", "operator");
@@ -77,6 +82,7 @@ class ProductNewsListenerTests {
 		this.masterdata = new RabbitTemplate(this.connectionOfMasterdata);
 		this.connectionOfAnOperator = connection("operator");
 		this.operator = new RabbitTemplate(this.connectionOfAnOperator);
+		this.trail = new TrailQueue(this.operator);
 	}
 
 	@AfterEach
@@ -135,11 +141,13 @@ class ProductNewsListenerTests {
 			return call.callRealMethod();
 		}).given(this.productNews).saved(any(), any());
 
-		send("product.created", event("product.created", product, "Persistente", 0));
+		String id = send("product.created", event("product.created", product, "Persistente", 0));
 
 		eventually(() -> assertThat(nameOf(product)).isEqualTo("Persistente"));
 		assertThat(tries).hasValue(6);
 		assertThat(output).contains("goes back to its queue");
+		eventually(() -> assertThat(this.trail.saidOf(id))
+			.contains("inventory.products RETRYING CannotCreateTransactionException", "inventory.products PROCESSED"));
 		assertThat(this.operator.receive(DEAD)).isNull();
 	}
 
@@ -169,6 +177,32 @@ class ProductNewsListenerTests {
 		assertThat(this.operator.receive(DEAD)).isNull();
 	}
 
+	// The work is done, and the word of it finds nowhere to stay: the message comes
+	// again, changes nothing more, and the word is given again.
+	@Test
+	void saysThatItIsDoneEvenIfTheTrailWasNotThere() throws Exception {
+		UUID product = UUID.randomUUID();
+		rabbitmqctl("delete_queue", "-p", "pedimova", "ops.events");
+		String id;
+		try {
+			id = send("product.created", event("product.created", product, "Sem trilha", 0));
+			eventually(() -> assertThat(nameOf(product)).isEqualTo("Sem trilha"));
+		}
+		finally {
+			rabbitmqctl("import_definitions", "/etc/rabbitmq/definitions.json");
+		}
+
+		eventually(() -> assertThat(this.trail.saidOf(id)).contains("inventory.products PROCESSED"));
+		assertThat(this.jdbc.sql("SELECT count(*) FROM processed_event").query(Integer.class).single()).isEqualTo(1);
+		assertThat(this.operator.receive(DEAD)).isNull();
+	}
+
+	private void rabbitmqctl(String... command) throws Exception {
+		List<String> all = new ArrayList<>(List.of("rabbitmqctl"));
+		all.addAll(List.of(command));
+		assertThat(this.rabbit.execInContainer(all.toArray(String[]::new)).getExitCode()).isZero();
+	}
+
 	private String nameOf(UUID product) {
 		return this.jdbc.sql("SELECT name FROM stock_item WHERE product_id = ? AND deleted_at IS NULL")
 			.param(product)
@@ -177,12 +211,14 @@ class ProductNewsListenerTests {
 			.orElse(null);
 	}
 
-	private void send(String type, String body) {
+	private String send(String type, String body) {
+		String id = UUID.randomUUID().toString();
 		this.masterdata.send("pedimova.events", type,
 				MessageBuilder.withBody(body.getBytes(StandardCharsets.UTF_8))
 					.setContentType("application/json")
-					.setMessageId(UUID.randomUUID().toString())
+					.setMessageId(id)
 					.build());
+		return id;
 	}
 
 	private static String event(String type, UUID product, String name, int version) {

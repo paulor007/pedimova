@@ -20,7 +20,9 @@ export type Permission =
   | "products:delete"
   | "inventory:view"
   | "inventory:adjust"
-  | "payments:view";
+  | "payments:view"
+  | "events:view"
+  | "events:manage";
 
 /** Permissions granted to each profile. Anything not listed is denied. */
 const PROFILE_PERMISSIONS: Record<UserProfile, readonly Permission[]> = {
@@ -41,6 +43,8 @@ const PROFILE_PERMISSIONS: Record<UserProfile, readonly Permission[]> = {
     "inventory:view",
     "inventory:adjust",
     "payments:view",
+    "events:view",
+    "events:manage",
   ],
   ATTENDANT: [
     "dashboard:view",

@@ -2,6 +2,7 @@ package br.com.pedimova.notification.infrastructure.messaging;
 
 import java.sql.SQLException;
 
+import br.com.pedimova.notification.domain.service.NotificationGivenUpException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,16 +36,23 @@ class FailedMessages {
 	}
 
 	@Bean
-	MessageRecoverer afterTheLastTry() {
+	MessageRecoverer afterTheLastTry(Receipts receipts) {
 		return (message, failure) -> {
 			String cause = NestedExceptionUtils.getMostSpecificCause(failure).getClass().getSimpleName();
 			if (isSolvedByTime(failure)) {
 				logger.warn("The message {} goes back to its queue: {}", idOf(message), cause);
+				receipts.goesBack(message, cause);
 				throw new ImmediateRequeueAmqpException(cause);
 			}
 			logger.error("The message {} goes to the dead letter queue: {}", idOf(message), cause);
+			receipts.isDead(message, attemptsIn(failure), cause);
 			throw new AmqpRejectAndDontRequeueException(cause);
 		};
+	}
+
+	private static Integer attemptsIn(Throwable failure) {
+		return (NestedExceptionUtils.getMostSpecificCause(failure) instanceof NotificationGivenUpException givenUp)
+				? givenUp.getAttempts() : null;
 	}
 
 	private static boolean isSolvedByTime(Throwable failure) {
@@ -52,7 +60,7 @@ class FailedMessages {
 			if (cause instanceof TransientDataAccessException || cause instanceof RecoverableDataAccessException
 					|| cause instanceof NonTransientDataAccessResourceException
 					|| cause instanceof CannotCreateTransactionException || cause instanceof RetryNotKeptException
-					|| isLostConnection(cause)) {
+					|| cause instanceof ReceiptNotKeptException || isLostConnection(cause)) {
 				return true;
 			}
 		}

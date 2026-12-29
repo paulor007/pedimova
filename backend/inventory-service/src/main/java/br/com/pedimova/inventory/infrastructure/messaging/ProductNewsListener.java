@@ -17,10 +17,13 @@ class ProductNewsListener {
 
 	private final ProductNewsService productNewsService;
 
+	private final Receipts receipts;
+
 	private final JsonMapper jsonMapper;
 
-	ProductNewsListener(ProductNewsService productNewsService, JsonMapper jsonMapper) {
+	ProductNewsListener(ProductNewsService productNewsService, Receipts receipts, JsonMapper jsonMapper) {
 		this.productNewsService = productNewsService;
+		this.receipts = receipts;
 		this.jsonMapper = jsonMapper;
 	}
 
@@ -33,6 +36,7 @@ class ProductNewsListener {
 			case "product.deleted" -> this.productNewsService.deleted(event.id(), event.product().toCopy());
 			default -> throw new IllegalArgumentException("Unknown type of event");
 		}
+		this.receipts.processed(message);
 	}
 
 }

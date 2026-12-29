@@ -19,12 +19,10 @@ import { Alert } from "../../../components/ui/Alert";
 import { Button } from "../../../components/ui/Button";
 import { ButtonLink } from "../../../components/ui/ButtonLink";
 import { Card } from "../../../components/ui/Card";
-import { ExternalLink } from "../../../components/ui/ExternalLink";
 import { Skeleton } from "../../../components/ui/Skeleton";
 import { StateMessage } from "../../../components/ui/StateMessage";
 import { TextLink } from "../../../components/ui/TextLink";
 import { useToast } from "../../../components/ui/toast/useToast";
-import { orderTracesUrl } from "../../../config/traces";
 import { CANCELLATION_REASON, type OrderItem } from "../../../domain/order";
 import { allowedActions, type OrderAction } from "../../../domain/orderRules";
 import { ORDER_STATUS } from "../../../domain/orderStatus";
@@ -37,8 +35,10 @@ import { useServices } from "../../../services/servicesContext";
 import { BackToList } from "../records/BackToList";
 import { errorMessage } from "../records/errorMessage";
 import { useListReturn } from "../records/listReturn";
+import { UpToDate } from "../records/UpToDate";
 import { CancelOrderDialog } from "./CancelOrderDialog";
 import { DeliveryStepDialog } from "./DeliveryStepDialog";
+import { OrderEventsCard } from "./OrderEventsCard";
 import { OrderNotificationsCard } from "./OrderNotificationsCard";
 import { OrderPaymentCard } from "./OrderPaymentCard";
 import { OrderStatusBadge } from "./OrderStatusBadge";
@@ -221,21 +221,7 @@ function OrderContent({
             {formatDateTime(order.createdAt)}
           </time>
         </p>
-        {following && (
-          <p className="flex items-center gap-2 text-sm text-fg-muted">
-            <span
-              aria-hidden="true"
-              className={
-                error
-                  ? "size-2 rounded-full bg-warning"
-                  : "size-2 rounded-full bg-success motion-safe:animate-pulse"
-              }
-            />
-            {error
-              ? "Sem atualização agora; tentando de novo"
-              : "Atualizado agora"}
-          </p>
-        )}
+        {following && <UpToDate failing={Boolean(error)} />}
       </ScreenHeader>
 
       {/* Always present, so a new situation is read aloud */}
@@ -326,18 +312,8 @@ function OrderContent({
 
           <OrderNotificationsCard order={order} />
 
-          {session.profile === "ADMIN" && (
-            <Card className="grid gap-2">
-              <h2 className="text-lg font-semibold">Rastreamento</h2>
-              <p className="text-sm text-fg-muted">
-                O caminho do pedido pelos serviços, enquanto o Jaeger o guarda.
-              </p>
-              <p className="text-sm">
-                <ExternalLink href={orderTracesUrl(order)}>
-                  Abrir no Jaeger
-                </ExternalLink>
-              </p>
-            </Card>
+          {can(session.profile, "events:view") && (
+            <OrderEventsCard order={order} />
           )}
         </div>
       </div>

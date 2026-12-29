@@ -24,6 +24,8 @@ const MATRIX: [Permission, string][] = [
   ["inventory:view", "✓ ✓ ✓ –"],
   ["inventory:adjust", "✓ – ✓ –"],
   ["payments:view", "✓ ✓ – ✓"],
+  ["events:view", "✓ – – –"],
+  ["events:manage", "✓ – – –"],
 ];
 
 describe("the permission matrix", () => {

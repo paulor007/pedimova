@@ -98,6 +98,18 @@ const CALLS: [string, ServiceArea, string, Call][] = [
     "Não foi possível carregar o pagamento agora.",
     (s, options) => s.payments.ofOrder(1043, options),
   ],
+  [
+    "events.list",
+    "EVENTS",
+    "Não foi possível carregar os eventos agora.",
+    (s, options) => s.events.list({}, options),
+  ],
+  [
+    "events.deadMessages",
+    "EVENTS",
+    "Não foi possível consultar as mensagens com falha agora.",
+    (s, options) => s.events.deadMessages(options),
+  ],
 ];
 
 function setup(backend: DemoBackend) {

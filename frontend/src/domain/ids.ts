@@ -19,6 +19,7 @@ export type OrderId = Id<"Order">;
 export type PaymentId = Id<"Payment">;
 export type StockMovementId = Id<"StockMovement">;
 export type NotificationId = Id<"Notification">;
+export type EventId = Id<"Event">;
 
 // Any UUID version is accepted: the backend may choose v4 or v7.
 const UUID_PATTERN =

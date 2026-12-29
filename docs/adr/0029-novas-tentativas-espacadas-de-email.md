@@ -3,6 +3,7 @@
 - Situação: Aceita
 - Data: 2026-12-28
 - Complementa o registro [0021](0021-eventos-entre-os-servicos.md), que trata das falhas que o tempo resolve, com as que dependem de um servidor de fora.
+- Complementado pelo registro [0033](0033-mensagens-com-falha-pela-tela.md): a mensagem de um e-mail não enviado é reprocessada ou descartada pela tela.
 
 ## Contexto
 
@@ -25,7 +26,7 @@ A especificação pede tentativas cada vez mais espaçadas e, esgotadas todas, a
 - As pausas ficam na configuração do serviço, e as filas, em `rabbitmq/definitions.json`. O serviço não sobe com um número de pausas diferente do número de filas.
 - Entre guardar a cópia e soltar a original, uma queda deixa as duas. A segunda encontra o e-mail já enviado e não faz nada, ou conta como mais uma tentativa.
 - A hora da próxima tentativa, na tela, é a prevista: com o serviço parado, ela acontece quando ele volta.
-- Tratar as mensagens com falha pela tela é da E8. Até lá, elas são vistas e devolvidas pela linha de comando do RabbitMQ.
+- As mensagens com falha são tratadas pela tela de eventos (registro [0033](0033-mensagens-com-falha-pela-tela.md)); até a versão 0.7.0, pela linha de comando do RabbitMQ.
 
 ## Alternativas consideradas
 

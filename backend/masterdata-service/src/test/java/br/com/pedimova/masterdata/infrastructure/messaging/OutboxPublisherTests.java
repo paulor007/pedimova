@@ -193,6 +193,51 @@ class OutboxPublisherTests {
 			.containsExactly(event.toString());
 	}
 
+	// The same event, with the trace it belongs to: Jaeger opens it by that.
+	@Test
+	void givesTheTrailACopyOfEachEvent() {
+		inTheTrail();
+		Span request = this.openTelemetry.getTracer("test").spanBuilder("request").startSpan();
+		try (Scope scope = request.makeCurrent()) {
+			this.transactionTemplate.executeWithoutResult((status) -> change());
+		}
+		request.end();
+
+		this.outboxPublisher.publishWaiting();
+
+		Message told = received().getFirst();
+		Message copy = inTheTrail().getFirst();
+		assertThat(copy.getBody()).isEqualTo(told.getBody());
+		assertThat(copy.getMessageProperties().getMessageId()).isEqualTo(told.getMessageProperties().getMessageId());
+		assertThat(copy.getMessageProperties().getType()).isEqualTo(told.getMessageProperties().getType());
+		assertThat(copy.getMessageProperties().<String>getHeader("traceparent"))
+			.startsWith("00-" + request.getSpanContext().getTraceId() + "-");
+	}
+
+	// It goes again to the services, which know it by its id.
+	@Test
+	void keepsAnEventThatTheTrailDoesNotTake() throws Exception {
+		UUID event = waiting("product.created", "Um");
+		rabbitmqctl("delete_queue", "-p", "pedimova", "ops.events");
+		try {
+			this.outboxPublisher.publishWaiting();
+			assertThat(stillWaiting()).isEqualTo(1);
+		}
+		finally {
+			rabbitmqctl("import_definitions", "/etc/rabbitmq/definitions.json");
+		}
+
+		this.outboxPublisher.publishWaiting();
+
+		assertThat(stillWaiting()).isZero();
+		assertThat(received()).hasSize(2)
+			.allSatisfy(
+					(message) -> assertThat(message.getMessageProperties().getMessageId()).isEqualTo(event.toString()));
+		assertThat(inTheTrail()).singleElement()
+			.satisfies(
+					(message) -> assertThat(message.getMessageProperties().getMessageId()).isEqualTo(event.toString()));
+	}
+
 	// Two copies of the service: what one is sending, the other leaves alone.
 	@Test
 	void leavesAloneWhatAnotherCopyOfTheServiceIsSending() throws Exception {
@@ -245,6 +290,28 @@ class OutboxPublisherTests {
 			message = this.inventory.receive(QUEUE);
 		}
 		return messages;
+	}
+
+	// As the service of the trail reads it, with its account.
+	private List<Message> inTheTrail() {
+		CachingConnectionFactory connection = new CachingConnectionFactory(this.rabbit.getHost(),
+				this.rabbit.getAmqpPort());
+		connection.setVirtualHost("pedimova");
+		connection.setUsername("ops");
+		connection.setPassword("ops");
+		try {
+			RabbitTemplate ops = new RabbitTemplate(connection);
+			List<Message> messages = new ArrayList<>();
+			Message message = ops.receive("ops.events");
+			while (message != null) {
+				messages.add(message);
+				message = ops.receive("ops.events");
+			}
+			return messages;
+		}
+		finally {
+			connection.destroy();
+		}
 	}
 
 	private void rabbitmqctl(String... command) throws IOException, InterruptedException {

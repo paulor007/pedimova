@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>br.com.pedimova</groupId>
 	<artifactId>gateway</artifactId>
-	<version>0.7.0</version>
+	<version>0.8.0</version>
 	<name>gateway</name>
 	<description>Pedimova gateway: the single door of the API</description>
 	<url/>

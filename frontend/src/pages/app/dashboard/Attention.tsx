@@ -5,11 +5,12 @@ import { Skeleton } from "../../../components/ui/Skeleton";
 import { TextLink } from "../../../components/ui/TextLink";
 import { formatCount } from "../../../lib/count";
 import { useServices } from "../../../services/servicesContext";
+import { EVENTS_PATH } from "../events/eventPaths";
 import { BELOW_MINIMUM_PATH } from "../inventory/inventoryPaths";
 import { orderPath } from "../orders/orderPaths";
 import { TimeLeft } from "../payments/TimeLeft";
-import { PanelPart } from "./PanelPart";
-import { useFreshLoad } from "./useFreshLoad";
+import { PanelPart } from "../records/PanelPart";
+import { useFreshLoad } from "../records/useFreshLoad";
 
 /** How long before its deadline a PIX asks for attention; it lasts 15 minutes. */
 const SOON_MS = 5 * 60_000;
@@ -132,6 +133,42 @@ export function LowStock() {
                   : "Ver no estoque"}
               </TextLink>
             </>
+          )
+        }
+      </PanelPart>
+    </Topic>
+  );
+}
+
+/** The messages that a service gave up, which wait for a person (RF28). */
+export function DeadLetters() {
+  const { events } = useServices();
+  const waiting = useFreshLoad("dead letters", (signal) =>
+    events.countDeadMessages({ signal }),
+  );
+
+  return (
+    <Topic title="Mensagens com falha entre os serviços">
+      <PanelPart part={waiting} placeholder={WAITING}>
+        {(total) =>
+          total === 0 ? (
+            <p className="text-sm text-fg">Nenhuma agora.</p>
+          ) : (
+            <ul>
+              <Line>
+                <Link
+                  to={EVENTS_PATH}
+                  className="font-medium text-fg after:absolute after:inset-0 after:rounded-control hover:text-accent"
+                >
+                  {formatCount(total, "mensagem", "mensagens")} na DLQ
+                </Link>
+                <span className="text-fg-muted">
+                  {total === 1
+                    ? "Espera ser reprocessada ou descartada"
+                    : "Esperam ser reprocessadas ou descartadas"}
+                </span>
+              </Line>
+            </ul>
           )
         }
       </PanelPart>

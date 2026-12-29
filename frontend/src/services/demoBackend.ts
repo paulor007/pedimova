@@ -8,7 +8,8 @@ export type ServiceArea =
   | "PRODUCTS"
   | "INVENTORY"
   | "PAYMENTS"
-  | "NOTIFICATIONS";
+  | "NOTIFICATIONS"
+  | "EVENTS";
 
 /**
  * How the demonstration answers, in place of the servers of the real

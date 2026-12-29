@@ -16,10 +16,13 @@ class OrderNewsListener {
 
 	private final ReservationService reservationService;
 
+	private final Receipts receipts;
+
 	private final JsonMapper jsonMapper;
 
-	OrderNewsListener(ReservationService reservationService, JsonMapper jsonMapper) {
+	OrderNewsListener(ReservationService reservationService, Receipts receipts, JsonMapper jsonMapper) {
 		this.reservationService = reservationService;
+		this.receipts = receipts;
 		this.jsonMapper = jsonMapper;
 	}
 
@@ -34,6 +37,7 @@ class OrderNewsListener {
 				this.reservationService.deduct(event.id(), event.order().id(), event.order().number());
 			default -> throw new IllegalArgumentException("Unknown type of event");
 		}
+		this.receipts.processed(message);
 	}
 
 }

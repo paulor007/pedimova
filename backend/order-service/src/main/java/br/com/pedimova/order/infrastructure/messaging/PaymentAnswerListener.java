@@ -19,10 +19,13 @@ class PaymentAnswerListener {
 
 	private final PaymentAnswerService paymentAnswerService;
 
+	private final Receipts receipts;
+
 	private final JsonMapper jsonMapper;
 
-	PaymentAnswerListener(PaymentAnswerService paymentAnswerService, JsonMapper jsonMapper) {
+	PaymentAnswerListener(PaymentAnswerService paymentAnswerService, Receipts receipts, JsonMapper jsonMapper) {
 		this.paymentAnswerService = paymentAnswerService;
+		this.receipts = receipts;
 		this.jsonMapper = jsonMapper;
 	}
 
@@ -38,6 +41,7 @@ class PaymentAnswerListener {
 			case "refund.completed" -> this.paymentAnswerService.refunded(event.id(), order, event.toRefund());
 			default -> throw new IllegalArgumentException("Unknown type of event");
 		}
+		this.receipts.processed(message);
 	}
 
 }

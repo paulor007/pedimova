@@ -133,6 +133,23 @@ export const APP_MODULES: Record<AppModuleId, AppModule> = {
       },
     ],
   },
+  // RF27, RF28
+  events: {
+    summary:
+      "O que um serviço avisa ao outro, como cada um tratou o aviso e as mensagens que falharam.",
+    capabilities: [
+      {
+        permission: "events:view",
+        label: "Acompanhar os eventos entre os serviços",
+        shortLabel: "ver",
+      },
+      {
+        permission: "events:manage",
+        label: "Reprocessar ou descartar mensagens com falha",
+        shortLabel: "tratar falhas",
+      },
+    ],
+  },
 };
 const accessList = new Intl.ListFormat("pt-BR", {
   type: "conjunction",

@@ -577,6 +577,25 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ops-service"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Operações"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              }
+            ]
           }
         ]
       },
@@ -761,6 +780,25 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ops-service"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Operações"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
                 }
               }
             ]
@@ -951,6 +989,25 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ops-service"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Operações"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              }
+            ]
           }
         ]
       },
@@ -1135,6 +1192,25 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ops-service"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Operações"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
                 }
               }
             ]
@@ -1325,6 +1401,25 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ops-service"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Operações"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              }
+            ]
           }
         ]
       },
@@ -1509,6 +1604,25 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ops-service"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Operações"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
                 }
               }
             ]
@@ -1699,6 +1813,25 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ops-service"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Operações"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              }
+            ]
           }
         ]
       },
@@ -1797,6 +1930,10 @@
                       "payment-provider": {
                         "text": "Provedor simulado",
                         "index": 6
+                      },
+                      "ops-service": {
+                        "text": "Operações",
+                        "index": 7
                       }
                     }
                   }

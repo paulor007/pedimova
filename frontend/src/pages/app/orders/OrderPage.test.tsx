@@ -5,6 +5,7 @@ import "../../../index.css";
 import type { OrderStatus } from "../../../domain/orderStatus";
 import type { UserProfile } from "../../../domain/userProfile";
 import { ServiceError } from "../../../services/serviceCall";
+import { deliveryOf, eventOf, eventsApi } from "../events/fakeEvents";
 import { paymentsApi, pixOf } from "../payments/fakePayments";
 import { renderScreen } from "../records/screenHarness";
 import { OrderPage } from "./OrderPage";
@@ -18,6 +19,7 @@ async function showOrder({
   api = ordersApi([orderOf(1042)]),
   payments = paymentsApi(),
   notifications = notificationsApi(),
+  events = eventsApi(),
   path = "/app/pedidos/1042",
   profile = "ATTENDANT" as UserProfile,
 } = {}) {
@@ -28,13 +30,15 @@ async function showOrder({
       orders: api.service,
       payments: payments.service,
       notifications: notifications.service,
+      events: events.service,
     },
     routes: [
       { path: "pedidos", element: <h1>Lista de pedidos</h1> },
       { path: "pedidos/:numero", Component: OrderPage },
+      { path: "eventos", element: <h1>Eventos</h1> },
     ],
   });
-  return { api, payments, notifications, router };
+  return { api, payments, notifications, events, router };
 }
 
 const heading = () => page.getByRole("heading", { name: "Pedido 1042" });
@@ -200,6 +204,63 @@ describe("an order (T06)", () => {
       expect(shown("link", /Abrir no Jaeger/)).toBe(traces);
     },
   );
+});
+
+describe("the events of an order (T06)", () => {
+  const card = () => page.getByRole("group", { name: "Eventos do pedido" });
+
+  it("go from the first to the last, with the worst situation of each", async () => {
+    const events = eventsApi([
+      eventOf(1, { type: "ORDER_CREATED" }),
+      eventOf(2, {
+        deliveries: [
+          deliveryOf({ queue: "inventory.orders", service: "INVENTORY" }),
+          deliveryOf({ status: "DEAD" }),
+        ],
+      }),
+      eventOf(3, { orderNumber: 1041 }),
+    ]);
+    const { router } = await showOrder({ events, profile: "ADMIN" });
+
+    await expect.element(card().getByText("OrderPaid")).toBeVisible();
+    expect(
+      card()
+        .getByRole("listitem")
+        .elements()
+        .map((item) => item.textContent),
+    ).toEqual([
+      "OrderCreatedProcessado29/12/2026, 11:30:01",
+      "OrderPaidNa DLQ29/12/2026, 11:30:02",
+    ]);
+
+    await userEvent.click(card().getByRole("link", { name: "Ver na trilha" }));
+    expect(router.state.location.pathname).toBe("/app/eventos");
+    expect(router.state.location.search).toBe("?pedido=1042");
+  });
+
+  it("fail alone", async () => {
+    const events = eventsApi();
+    events.service.list.mockRejectedValue(
+      new ServiceError(
+        "UNAVAILABLE",
+        "Não foi possível carregar os eventos agora.",
+      ),
+    );
+    await showOrder({ events, profile: "ADMIN" });
+
+    await expect
+      .element(card().getByRole("alert"))
+      .toMatchTextContent(/Não foi possível carregar os eventos agora\./);
+    await expect.element(heading()).toBeVisible();
+  });
+
+  it("are asked only for the Administrador", async () => {
+    const { events } = await showOrder();
+
+    await expect.element(heading()).toBeVisible();
+    expect(card().elements()).toEqual([]);
+    expect(events.service.list).not.toHaveBeenCalled();
+  });
 });
 
 describe("the payment of an order (T06)", () => {
