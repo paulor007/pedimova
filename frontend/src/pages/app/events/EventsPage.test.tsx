@@ -199,6 +199,18 @@ describe("the trail of the events (T14)", () => {
       .toBeVisible();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
   });
+
+  it("keeps the filters and the page buttons inside the narrowest phone's card", async () => {
+    await page.viewport(320, 800);
+    await showEvents({
+      api: eventsApi(Array.from({ length: 23 }, (_, n) => eventOf(n))),
+    });
+
+    const pages = page.getByRole("navigation", { name: "Paginação" });
+    await expect.element(pages).toBeVisible();
+    const card = pages.element().parentElement!;
+    expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+  });
 });
 
 describe("the messages that failed (RF28)", () => {

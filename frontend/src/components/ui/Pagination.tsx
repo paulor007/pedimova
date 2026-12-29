@@ -34,19 +34,22 @@ export function Pagination({
       </p>
 
       {pageCount > 1 && (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
           {/* aria-disabled instead of disabled: the button keeps the focus */}
           <Button
             variant="secondary"
             aria-disabled={isFirst || undefined}
             onClick={() => !isFirst && onPageChange(page - 1)}
-            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-[24rem]:px-3"
           >
-            <ChevronLeft aria-hidden="true" className="size-4" />
+            <ChevronLeft
+              aria-hidden="true"
+              className="size-4 max-[24rem]:hidden"
+            />
             Anterior
           </Button>
 
-          <span className="text-sm text-fg-muted tabular-nums">
+          <span className="text-sm whitespace-nowrap text-fg-muted tabular-nums">
             {page} de {pageCount}
           </span>
 
@@ -54,10 +57,13 @@ export function Pagination({
             variant="secondary"
             aria-disabled={isLast || undefined}
             onClick={() => !isLast && onPageChange(page + 1)}
-            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-[24rem]:px-3"
           >
             Próxima
-            <ChevronRight aria-hidden="true" className="size-4" />
+            <ChevronRight
+              aria-hidden="true"
+              className="size-4 max-[24rem]:hidden"
+            />
           </Button>
         </div>
       )}
