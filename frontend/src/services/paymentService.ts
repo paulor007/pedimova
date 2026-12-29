@@ -30,6 +30,10 @@ export type PaymentQuery = ListQuery<PaymentSortColumn> &
     statuses?: readonly PaymentStatus[];
     /** Payments made in any of these ways; none means both */
     methods?: readonly PaymentMethod[];
+    /** Only those of the lab, or only the others; both when it says nothing */
+    lab?: boolean;
+    /** Those of one session of the lab */
+    labSession?: string;
   }>;
 
 /** A line of the payment list: what T12 shows of each payment. */
@@ -45,6 +49,8 @@ export type PaymentSummary = Readonly<{
   expiresAt: IsoDateTime | null;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
+  /** The session of the lab of its order; null for the others (RN27) */
+  labSession: string | null;
 }>;
 
 /** The charge at the provider: a PIX has a code and a deadline, a card digits. */
@@ -105,7 +111,15 @@ export type PaymentService = Readonly<{
   /**
    * Plays the customer who pays a PIX, in the simulated provider. The
    * confirmation comes later, as from a real one. Rejects with OUTDATED when
-   * the payment no longer waits for it.
+   * the payment no longer waits for it, and with FORBIDDEN when it is of
+   * another session of the lab.
    */
   simulatePayment: (id: PaymentId, options?: CallOptions) => Promise<void>;
+  /** The same, with the bank saying no; only for the session of the lab */
+  simulateRefusal: (id: PaymentId, options?: CallOptions) => Promise<void>;
+  /**
+   * The provider says once more what it had already said, as a real one does
+   * at times (RN13); only for the session of the lab.
+   */
+  repeatConfirmation: (id: PaymentId, options?: CallOptions) => Promise<void>;
 }>;

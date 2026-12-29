@@ -8,10 +8,12 @@ import {
   call,
   ifMatch,
   isMissing,
+  LAB_ENDED,
   versionOf,
   type CallMessages,
   type HttpClient,
 } from "./httpClient";
+import { labHeaders, type LabKey } from "./labKey";
 import type {
   CancellationInput,
   OrderChangeModel,
@@ -30,7 +32,7 @@ import type {
   OrderSummary,
   OrderToChange,
 } from "./orderService";
-import type { CallOptions } from "./serviceCall";
+import { ServiceError, type CallOptions } from "./serviceCall";
 
 type ListParameters = OrderPaths["/orders"]["get"]["query"];
 
@@ -81,6 +83,8 @@ function listParameters(query: OrderQuery): ListParameters {
     search: query.search?.trim() || undefined,
     status: query.statuses && [...query.statuses],
     customerId: query.customerId,
+    lab: query.lab,
+    labSession: query.labSession,
     createdFrom: query.createdFrom,
     createdBefore: query.createdBefore,
     sortColumn: query.sortColumn && SORT_COLUMN[query.sortColumn],
@@ -102,6 +106,7 @@ function summaryOf(model: OrderSummaryModel): OrderSummary {
     totalCents: model.totalCents,
     paymentMethod: model.paymentMethod,
     status: model.status,
+    labSession: model.labSession,
   };
 }
 
@@ -196,7 +201,10 @@ type ChangeDetails = Readonly<{
 }>;
 
 /** The orders of the order service, over HTTP. */
-export function httpOrderService(client: HttpClient): OrderService {
+export function httpOrderService(
+  client: HttpClient,
+  labKey: LabKey,
+): OrderService {
   /** A change made over the version the person was looking at (RN23). */
   async function change(
     step: "picking" | "shipment" | "delivery" | "cancellation",
@@ -306,12 +314,17 @@ export function httpOrderService(client: HttpClient): OrderService {
       }
     },
     create: async (draft, { signal } = {}) => {
+      const lab = draft.inLab ? labKey.read() : null;
+      if (draft.inLab && lab === null) {
+        // Without its session it would be an order like the others.
+        throw new ServiceError("LAB_ENDED", LAB_ENDED);
+      }
       const { body, etag } = await call<OrderModel>(
         client,
         {
           method: "POST",
           path: "/orders",
-          headers: { "Idempotency-Key": draft.key },
+          headers: { "Idempotency-Key": draft.key, ...labHeaders(lab) },
           body: inputOf(draft),
           signal,
         },

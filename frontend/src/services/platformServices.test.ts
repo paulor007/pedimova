@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 import { browserPlatformStore } from "../storage/platformStore";
+import { fakeLabKey } from "./fakeApi";
 import {
   browserServices,
   demoServices,
@@ -55,9 +56,12 @@ it("asks the API for every area", async () => {
     notifications,
     events,
     monitoring,
+    lab,
   } = browserServices(
     { accessToken: async () => "token-da-sessao", onUnauthorized: () => {} },
     "https://api.example.com",
+    // Node has no localStorage.
+    fakeLabKey(),
   );
 
   await products.list({});
@@ -67,6 +71,7 @@ it("asks the API for every area", async () => {
   await payments.list({ methods: ["PIX"] });
   await events.list({ orderNumber: 1042, status: "DEAD" });
   await monitoring.now();
+  await lab.now();
   fetch.mockResolvedValue(Response.json([]));
   await notifications.ofOrder(1042);
 
@@ -78,13 +83,14 @@ it("asks the API for every area", async () => {
     "https://api.example.com/payments?method=PIX",
     "https://api.example.com/ops/events?orderNumber=1042&status=DEAD",
     "https://api.example.com/ops/monitoring",
+    "https://api.example.com/ops/lab",
     "https://api.example.com/notifications/orders/1042",
   ]);
   expect(
     fetch.mock.calls.map(([, init]) =>
       new Headers(init?.headers).get("Authorization"),
     ),
-  ).toEqual(Array(8).fill("Bearer token-da-sessao"));
+  ).toEqual(Array(9).fill("Bearer token-da-sessao"));
 });
 
 it("uses /api when the build names no address", async () => {
@@ -93,7 +99,7 @@ it("uses /api when the build names no address", async () => {
   );
   vi.stubGlobal("fetch", fetch);
 
-  await browserServices(NO_SESSION).products.activate(
+  await browserServices(NO_SESSION, undefined, fakeLabKey()).products.activate(
     "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b" as never,
   );
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PaymentId } from "../domain/ids";
-import { fakeApi, problem, type FakeAnswer } from "./fakeApi";
+import { fakeApi, fakeLabKey, problem, type FakeAnswer } from "./fakeApi";
 import { httpPaymentService } from "./httpPaymentService";
 import type { PaymentModel, PaymentSummaryModel } from "./paymentApi";
 
@@ -17,6 +17,7 @@ const SUMMARY: PaymentSummaryModel = {
   expiresAt: "2026-12-28T14:45:02Z",
   createdAt: "2026-12-28T14:30:01Z",
   updatedAt: "2026-12-28T14:30:02Z",
+  labSession: null,
 };
 
 const { expiresAt, ...PAYMENT } = SUMMARY;
@@ -43,7 +44,10 @@ const CARD = { number: "4111111111111111", expiry: "09/30", holder: "ANA" };
 
 function setup(answer: FakeAnswer) {
   const api = fakeApi(() => answer);
-  return { api, payments: httpPaymentService(api.client) };
+  return {
+    api,
+    payments: httpPaymentService(api.client, fakeLabKey("a-chave")),
+  };
 }
 
 describe("the payments over HTTP", () => {
@@ -164,6 +168,29 @@ describe("the simulated payment over HTTP", () => {
     expect(api.requests[0]).toMatchObject({
       method: "POST",
       path: `/payments/${PAYMENT_ID}/simulated-payment`,
+    });
+  });
+
+  // Only the session of the lab that made a payment plays with it (RN27).
+  it.each([
+    ["simulatePayment", "simulated-payment"],
+    ["simulateRefusal", "simulated-refusal"],
+    ["repeatConfirmation", "simulated-confirmation"],
+  ] as const)("says which session of the lab asks: %s", async (act, path) => {
+    const { api, payments } = setup({ status: 202 });
+
+    await payments[act](PAYMENT_ID);
+
+    expect(api.requests[0].path).toBe(`/payments/${PAYMENT_ID}/${path}`);
+    expect(api.requests[0].headers["x-lab-session"]).toBe("a-chave");
+  });
+
+  it("says that there is no confirmation to repeat yet", async () => {
+    await expect(
+      setup(problem(409)).payments.repeatConfirmation(PAYMENT_ID),
+    ).rejects.toMatchObject({
+      kind: "OUTDATED",
+      message: "O provedor ainda não confirmou nada deste pagamento.",
     });
   });
 

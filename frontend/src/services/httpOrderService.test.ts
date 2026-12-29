@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CustomerId, ProductId } from "../domain/ids";
-import { fakeApi, problem, type FakeAnswer } from "./fakeApi";
+import { fakeApi, fakeLabKey, problem, type FakeAnswer } from "./fakeApi";
 import { httpOrderService } from "./httpOrderService";
 import type {
   OrderIndicatorsModel,
@@ -24,6 +24,7 @@ const SUMMARY: OrderSummaryModel = {
   totalCents: 26970,
   paymentMethod: "PIX",
   status: "AWAITING_PAYMENT",
+  labSession: null,
 };
 
 const MODEL: OrderModel = {
@@ -82,6 +83,7 @@ const DRAFT: OrderDraft = {
   key: KEY,
   customerId: CUSTOMER_ID,
   items: [{ productId: PRODUCT_ID, quantity: 3 }],
+  inLab: false,
   paymentMethod: "PIX",
 };
 
@@ -90,8 +92,57 @@ const ETAG = { headers: { ETag: '"1"' } };
 function setup(...answers: FakeAnswer[]) {
   const left = [...answers];
   const api = fakeApi(() => (left.length > 1 ? left.shift()! : left[0]));
-  return { api, orders: httpOrderService(api.client) };
+  return { api, orders: httpOrderService(api.client, fakeLabKey("a-chave")) };
 }
+
+describe("the orders of the lab over HTTP", () => {
+  it("are created in the session of this browser", async () => {
+    const labSession = "lab-7f3kq2mzab4cdefg";
+    const { api, orders } = setup({
+      status: 201,
+      body: { ...MODEL, labSession },
+      ...ETAG,
+    });
+
+    const { order } = await orders.create({ ...DRAFT, inLab: true });
+
+    expect(order.labSession).toBe(labSession);
+    expect(api.requests[0].headers["x-lab-session"]).toBe("a-chave");
+  });
+
+  it("leave the others out of it, whatever the browser keeps", async () => {
+    const { api, orders } = setup({ status: 201, body: MODEL, ...ETAG });
+
+    await orders.create(DRAFT);
+
+    expect(api.requests[0].headers["x-lab-session"]).toBeUndefined();
+  });
+
+  // It would be an order like the others, with nothing to say so.
+  it("are not created once the session is over", async () => {
+    const api = fakeApi(() => ({ status: 201, body: MODEL, ...ETAG }));
+
+    await expect(
+      httpOrderService(api.client, fakeLabKey()).create({
+        ...DRAFT,
+        inLab: true,
+      }),
+    ).rejects.toMatchObject({ kind: "LAB_ENDED" });
+    expect(api.requests).toEqual([]);
+  });
+
+  it("are asked apart, or by their session", async () => {
+    const { api, orders } = setup(problem(503));
+
+    await orders.list({ lab: false }).catch(() => {});
+    await orders.list({ labSession: "lab-7f3kq2mzab4cdefg" }).catch(() => {});
+
+    expect(api.requests).toMatchObject([
+      { query: { lab: "false" } },
+      { query: { labSession: "lab-7f3kq2mzab4cdefg" } },
+    ]);
+  });
+});
 
 describe("the orders over HTTP", () => {
   it("are asked and read in the terms of the screens", async () => {

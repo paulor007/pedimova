@@ -69,6 +69,7 @@ describe("the order list (RF13)", () => {
       totalCents: 42480,
       paymentMethod: "PIX",
       status: "DELIVERED",
+      labSession: null,
     });
   });
 

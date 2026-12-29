@@ -1,4 +1,5 @@
 import { httpClient, type HttpClient } from "./httpClient";
+import type { LabKey } from "./labKey";
 
 /*
  * An API for the tests of the HTTP services: a fetch that records each
@@ -96,5 +97,20 @@ export function problem(
         ? { errors: errors.map((e) => ({ ...e, detail: "A rule" })) }
         : {}),
     },
+  };
+}
+
+/** A key of the lab kept only in the test. */
+export function fakeLabKey(initial: string | null = null): LabKey {
+  let kept = initial;
+  return {
+    read: () => kept,
+    keep: (key) => {
+      kept = key;
+    },
+    forget: () => {
+      kept = null;
+    },
+    subscribe: () => () => {},
   };
 }

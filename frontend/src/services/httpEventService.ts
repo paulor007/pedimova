@@ -12,6 +12,7 @@ import {
   type CallMessages,
   type HttpClient,
 } from "./httpClient";
+import { labHeaders, type LabKey } from "./labKey";
 import type {
   DeadLetterCountModel,
   DeadLettersModel,
@@ -49,7 +50,13 @@ const addressOf = ({ queue, key }: Pick<DeadMessage, "queue" | "key">) =>
   `/ops/dead-letters/${encodeURIComponent(queue)}/${encodeURIComponent(key)}`;
 
 /** The trail of the ops service, over HTTP. */
-export function httpEventService(client: HttpClient): EventService {
+export function httpEventService(
+  client: HttpClient,
+  labKey: LabKey,
+): EventService {
+  /** The messages of the lab are of the session that made them (RN30). */
+  const own = () => labHeaders(labKey.read());
+
   return {
     list: async (query, { signal } = {}) => {
       const { body } = await call<
@@ -97,7 +104,12 @@ export function httpEventService(client: HttpClient): EventService {
     deadMessages: async ({ signal } = {}) => {
       const { body } = await call<DeadLettersModel>(
         client,
-        { method: "GET", path: "/ops/dead-letters", signal },
+        {
+          method: "GET",
+          path: "/ops/dead-letters",
+          headers: own(),
+          signal,
+        },
         200,
         DEAD,
       );
@@ -124,6 +136,7 @@ export function httpEventService(client: HttpClient): EventService {
         {
           method: "POST",
           path: `${addressOf(message)}/redelivery`,
+          headers: own(),
           signal,
         },
         204,
@@ -133,7 +146,12 @@ export function httpEventService(client: HttpClient): EventService {
     discard: async (message, { signal } = {}) => {
       await call(
         client,
-        { method: "DELETE", path: addressOf(message), signal },
+        {
+          method: "DELETE",
+          path: addressOf(message),
+          headers: own(),
+          signal,
+        },
         204,
         DISCARD,
       );

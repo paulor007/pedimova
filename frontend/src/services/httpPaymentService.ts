@@ -6,6 +6,7 @@ import {
   type CallMessages,
   type HttpClient,
 } from "./httpClient";
+import { labHeaders, type LabKey } from "./labKey";
 import type {
   PaymentModel,
   PaymentPaths,
@@ -49,11 +50,17 @@ const SIMULATE: CallMessages = {
   outdated: "Este pagamento não espera mais pelo PIX.",
   notFound: "Este pagamento não existe.",
 };
+const REPEAT: CallMessages = {
+  ...SIMULATE,
+  outdated: "O provedor ainda não confirmou nada deste pagamento.",
+};
 
 function listParameters(query: PaymentQuery): ListParameters {
   return {
     status: query.statuses && [...query.statuses],
     method: query.methods && [...query.methods],
+    lab: query.lab,
+    labSession: query.labSession,
     createdFrom: query.createdFrom,
     createdBefore: query.createdBefore,
     sortColumn: query.sortColumn && SORT_COLUMN[query.sortColumn],
@@ -73,6 +80,7 @@ function summaryOf(model: PaymentSummaryModel): PaymentSummary {
     expiresAt: model.expiresAt,
     createdAt: model.createdAt,
     updatedAt: model.updatedAt,
+    labSession: model.labSession,
   };
 }
 
@@ -89,7 +97,29 @@ function recordOf(model: PaymentModel): PaymentRecord {
 }
 
 /** The payments of the payment service, over HTTP. */
-export function httpPaymentService(client: HttpClient): PaymentService {
+export function httpPaymentService(
+  client: HttpClient,
+  labKey: LabKey,
+): PaymentService {
+  /** Plays someone in the simulated provider: this browser, if in the lab. */
+  async function simulate(
+    act: "payment" | "refusal" | "confirmation",
+    id: PaymentId,
+    { signal }: CallOptions = {},
+  ) {
+    await call(
+      client,
+      {
+        method: "POST",
+        path: `/payments/${id}/simulated-${act}`,
+        headers: labHeaders(labKey.read()),
+        signal,
+      },
+      202,
+      act === "confirmation" ? REPEAT : SIMULATE,
+    );
+  }
+
   async function read(path: string, { signal }: CallOptions = {}) {
     try {
       const { body } = await call<PaymentModel>(
@@ -141,17 +171,8 @@ export function httpPaymentService(client: HttpClient): PaymentService {
       );
       return body.token;
     },
-    simulatePayment: async (id, { signal } = {}) => {
-      await call(
-        client,
-        {
-          method: "POST",
-          path: `/payments/${id}/simulated-payment`,
-          signal,
-        },
-        202,
-        SIMULATE,
-      );
-    },
+    simulatePayment: (id, options) => simulate("payment", id, options),
+    simulateRefusal: (id, options) => simulate("refusal", id, options),
+    repeatConfirmation: (id, options) => simulate("confirmation", id, options),
   };
 }

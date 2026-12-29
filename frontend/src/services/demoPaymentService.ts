@@ -22,6 +22,9 @@ function matches(payment: Payment, query: PaymentQuery): boolean {
   return (
     oneOf(payment.status, query.statuses) &&
     oneOf(payment.method, query.methods) &&
+    // None is of the lab.
+    query.lab !== true &&
+    query.labSession === undefined &&
     inPeriod(payment.createdAt, query)
   );
 }
@@ -52,6 +55,7 @@ function paymentSummary(payment: Payment): PaymentSummary {
     expiresAt: pixOf(payment)?.expiresAt ?? null,
     createdAt: payment.createdAt,
     updatedAt: payment.updatedAt,
+    labSession: null,
   };
 }
 
@@ -118,6 +122,10 @@ export function demoPaymentService(
     cardToken: (_card, { signal } = {}) =>
       refuseWrite(backend, { area: "PAYMENTS", signal }),
     simulatePayment: (_id, { signal } = {}) =>
+      refuseWrite(backend, { area: "PAYMENTS", signal }),
+    simulateRefusal: (_id, { signal } = {}) =>
+      refuseWrite(backend, { area: "PAYMENTS", signal }),
+    repeatConfirmation: (_id, { signal } = {}) =>
       refuseWrite(backend, { area: "PAYMENTS", signal }),
   };
 }

@@ -51,6 +51,7 @@ describe("the payment list (RF23)", () => {
         method: "CARD",
         amountCents: 65800,
         status: "REFUNDED",
+        labSession: null,
         expiresAt: null,
         createdAt: "2026-10-17T15:05:00-03:00",
         updatedAt: "2026-10-18T09:30:00-03:00",

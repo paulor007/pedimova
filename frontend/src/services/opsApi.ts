@@ -33,6 +33,7 @@ export interface CircuitModel {
     | "PAYMENT_PROVIDER"
     | "NOTIFICATIONS"
     | "OPS";
+  session: string | null;
   state: "CLOSED" | "HALF_OPEN" | "OPEN" | null;
 }
 
@@ -45,9 +46,11 @@ export interface DeadLetterModel {
   diedAt: string | null;
   eventId: string | null;
   key: string;
+  labSession: string | null;
   orderNumber: number | null;
   queue: string;
   reason: string | null;
+  reserved: boolean;
   service:
     | "MASTERDATA"
     | "INVENTORY"
@@ -159,6 +162,31 @@ export interface EventModel {
     | "ORDER_DELIVERED"
     | "ORDER_CANCELLED"
     | "REFUND_COMPLETED";
+}
+
+export interface LabFaultModel {
+  fault: "PROVIDER_SLOW" | "PROVIDER_DOWN" | "CARDS_REFUSED" | "MAIL_FAILING";
+  until: string;
+}
+
+export interface LabModel {
+  inUse: number;
+  nextPlaceAt: string | null;
+  places: number;
+  session: LabSessionModel | null;
+}
+
+export interface LabSessionModel {
+  code: string;
+  endsAt: string;
+  faults: LabFaultModel[];
+  startedAt: string;
+  startedBy: string;
+}
+
+export interface LabStartModel {
+  key: string;
+  session: LabSessionModel;
 }
 
 export interface MonitoringModel {
@@ -316,6 +344,95 @@ export interface OpsPaths {
         401: Problem;
         403: Problem;
         404: Problem;
+        503: Problem;
+      };
+    };
+  };
+  "/ops/lab": {
+    get: {
+      responses: {
+        200: LabModel;
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        503: Problem;
+      };
+    };
+  };
+  "/ops/lab/session": {
+    delete: {
+      responses: {
+        204: null;
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        409: Problem;
+        503: Problem;
+      };
+    };
+  };
+  "/ops/lab/session/circuit": {
+    get: {
+      responses: {
+        200: CircuitModel;
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        409: Problem;
+        503: Problem;
+      };
+    };
+  };
+  "/ops/lab/session/faults": {
+    delete: {
+      responses: {
+        200: LabSessionModel;
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        409: Problem;
+        503: Problem;
+      };
+    };
+  };
+  "/ops/lab/session/faults/{fault}": {
+    put: {
+      path: {
+        fault:
+          "PROVIDER_SLOW" | "PROVIDER_DOWN" | "CARDS_REFUSED" | "MAIL_FAILING";
+      };
+      responses: {
+        200: LabSessionModel;
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        409: Problem;
+        503: Problem;
+      };
+    };
+    delete: {
+      path: {
+        fault:
+          "PROVIDER_SLOW" | "PROVIDER_DOWN" | "CARDS_REFUSED" | "MAIL_FAILING";
+      };
+      responses: {
+        200: LabSessionModel;
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        409: Problem;
+        503: Problem;
+      };
+    };
+  };
+  "/ops/lab/sessions": {
+    post: {
+      responses: {
+        201: LabStartModel;
+        400: Problem;
+        401: Problem;
+        403: Problem;
+        409: Problem;
         503: Problem;
       };
     };

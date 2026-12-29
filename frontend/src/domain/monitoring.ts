@@ -73,6 +73,8 @@ export const CIRCUIT_STATE: Record<
 export type Circuit = Readonly<{
   origin: PlatformProgram;
   destination: PlatformProgram;
+  /** The session of the lab it is of; null for the one of everybody (RN28) */
+  session: string | null;
   /** Null when its program does not say how it is */
   state: CircuitState | null;
   /** The last calls it judges by, and those that had no good answer */

@@ -13,6 +13,7 @@ const HEALTH: MonitoringModel = {
     {
       origin: "ORDERS",
       destination: "MASTERDATA",
+      session: null,
       state: null,
       calls: 0,
       failures: 0,
