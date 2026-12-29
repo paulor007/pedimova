@@ -43,14 +43,18 @@ export function FinalCallSection() {
             </h2>
 
             <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-fg-muted">
-              A Pedimova está em desenvolvimento para reunir pedidos, estoque,
-              pagamentos e avisos aos clientes em uma operação mais clara e
-              organizada.
+              A Pedimova reúne pedidos, estoque, pagamentos e avisos aos
+              clientes em uma operação mais clara e organizada.
             </p>
 
             <ButtonLink to="/entrar" className="mt-8">
               Acessar Plataforma
             </ButtonLink>
+
+            <p className="mx-auto mt-6 max-w-xl text-sm text-fg-muted">
+              Ambiente de demonstração: nenhum pagamento movimenta dinheiro, e
+              os e-mails vão para uma caixa de testes.
+            </p>
           </div>
         </ScrollReveal>
       </div>

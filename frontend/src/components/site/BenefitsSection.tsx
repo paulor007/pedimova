@@ -20,7 +20,7 @@ type Benefit = {
   wide?: boolean;
 };
 
-// Benefits are based on the planned functional requirements.
+// Each benefit is something the platform does, with its requirements.
 const benefits: Benefit[] = [
   {
     // RF08, RF11, RN06-RN08
@@ -36,7 +36,7 @@ const benefits: Benefit[] = [
     icon: CreditCard,
     title: "Pagamento sob controle",
     description:
-      "Na operação planejada, o PIX terá prazo de pagamento, e o cartão registrará aprovação ou recusa. O pedido seguirá para separação somente após a confirmação do pagamento.",
+      "O PIX tem prazo para ser pago, e o cartão é aprovado ou recusado na hora. O pedido só segue para separação depois da confirmação do pagamento.",
     tags: "PIX · cartão · prazo de validade",
   },
   {
@@ -52,7 +52,7 @@ const benefits: Benefit[] = [
     icon: ChartColumn,
     title: "Números da operação",
     description:
-      "O painel reunirá pedidos criados, pagamentos pendentes, faturamento, ticket médio (valor médio dos pedidos pagos) e produtos com estoque abaixo do mínimo.",
+      "O painel reúne pedidos criados, pagamentos pendentes, faturamento, ticket médio (valor médio dos pedidos pagos) e produtos com estoque abaixo do mínimo.",
     tags: "faturamento · ticket médio · estoque mínimo",
   },
   {
