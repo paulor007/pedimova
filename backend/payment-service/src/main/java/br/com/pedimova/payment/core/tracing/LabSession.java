@@ -13,6 +13,12 @@ import io.opentelemetry.context.Context;
  */
 public final class LabSession {
 
+	/**
+	 * What proves to the gateway that a session of the lab is of this browser (ADR 0035).
+	 * It is only named here for the browsers on other origins: no service reads it.
+	 */
+	public static final String KEY_HEADER = "X-Lab-Session";
+
 	private static final String NAME = "pedimova.lab";
 
 	private static final Pattern CODE = Pattern.compile("lab-[a-z2-7]{16}");

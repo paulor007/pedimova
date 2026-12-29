@@ -15,6 +15,12 @@ public final class LabBaggage {
 	/** The header of the baggage, in HTTP and in the messages of RabbitMQ. */
 	public static final String HEADER = "baggage";
 
+	/**
+	 * What proves to the gateway that a session is of this browser. It is only named here
+	 * for the browsers on other origins: no service reads it.
+	 */
+	public static final String KEY_HEADER = "X-Lab-Session";
+
 	private static final String NAME = "pedimova.lab";
 
 	private static final Pattern CODE = Pattern.compile("lab-[a-z2-7]{16}");
