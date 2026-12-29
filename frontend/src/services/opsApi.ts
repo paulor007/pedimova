@@ -69,7 +69,7 @@ export interface DeliveryModel {
 }
 
 export interface EventDetailModel {
-  content: {};
+  content: Record<string, unknown>;
   deliveries: DeliveryModel[];
   id: string;
   occurredAt: string;

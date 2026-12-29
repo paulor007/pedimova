@@ -2,13 +2,16 @@ import type { PlatformStore } from "../storage/platformStore";
 import type { CustomerService } from "./customerService";
 import { DEFAULT_BACKEND, type DemoBackend } from "./demoBackend";
 import { demoCustomerService } from "./demoCustomerService";
+import { demoEventService } from "./demoEventService";
 import { demoInventoryService } from "./demoInventoryService";
 import { demoNotificationService } from "./demoNotificationService";
 import { demoOrderService } from "./demoOrderService";
 import { demoPaymentService } from "./demoPaymentService";
 import { demoProductService } from "./demoProductService";
+import type { EventService } from "./eventService";
 import { apiBaseUrl, httpClient } from "./httpClient";
 import { httpCustomerService } from "./httpCustomerService";
+import { httpEventService } from "./httpEventService";
 import { httpInventoryService } from "./httpInventoryService";
 import { httpNotificationService } from "./httpNotificationService";
 import { httpOrderService } from "./httpOrderService";
@@ -28,6 +31,7 @@ export type PlatformServices = Readonly<{
   inventory: InventoryService;
   payments: PaymentService;
   notifications: NotificationService;
+  events: EventService;
 }>;
 
 /** The services of the demonstration, all over the same store. */
@@ -42,6 +46,7 @@ export function demoServices(
     inventory: demoInventoryService(store, backend),
     payments: demoPaymentService(store, backend),
     notifications: demoNotificationService(store, backend),
+    events: demoEventService(backend),
   };
 }
 
@@ -71,5 +76,6 @@ export function browserServices(
     orders: httpOrderService(api),
     payments: httpPaymentService(api),
     notifications: httpNotificationService(api),
+    events: httpEventService(api),
   };
 }

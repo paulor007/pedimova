@@ -40,6 +40,7 @@
   --color-domain-notifications: oklch(0.82 0.15 81);
   --color-domain-inventory: oklch(0.71 0.17 360);
   --color-domain-masterdata: oklch(0.8 0.17 135);
+  --color-domain-platform: oklch(0.77 0.13 48);
 
   /* Typography: self-hosted variable fonts with system fallbacks */
   --font-sans: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;

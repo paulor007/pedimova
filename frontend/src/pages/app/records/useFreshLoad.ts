@@ -1,11 +1,11 @@
 import { useEffect, useEffectEvent, useState } from "react";
 
-import { readAfter } from "../records/readAfter";
+import { readAfter } from "./readAfter";
 
-/** How long a part of the panel shows the same answer. */
+/** How long a part of a screen shows the same answer, if it says nothing else. */
 const PAUSE_MS = 15_000;
 
-/** A part of the panel: what it shows, and whether the last read failed. */
+/** A part of a screen: what it shows, and whether the last read failed. */
 export type Fresh<T> = Readonly<{
   /** The last answer; undefined before the first */
   value: T | undefined;
@@ -27,7 +27,7 @@ type Last<T> = Readonly<{
 }>;
 
 /**
- * Loads a part of the panel and keeps it up to date by itself, while someone
+ * Loads a part of a screen and keeps it up to date by itself, while someone
  * can see the page. Each part is read apart from the others, so a service that
  * does not answer takes only its own part with it; and a part that already had
  * an answer keeps it, and says how old it is.
@@ -35,6 +35,7 @@ type Last<T> = Readonly<{
 export function useFreshLoad<T>(
   key: string,
   load: (signal: AbortSignal) => Promise<T>,
+  pauseMs: number = PAUSE_MS,
 ): Fresh<T> {
   const [attempt, setAttempt] = useState(0);
   const [last, setLast] = useState<Last<T> | null>(null);
@@ -62,9 +63,9 @@ export function useFreshLoad<T>(
   useEffect(
     () =>
       last?.key === key && last.attempt === attempt
-        ? readAfter(PAUSE_MS, (signal) => read(signal))
+        ? readAfter(pauseMs, (signal) => read(signal))
         : undefined,
-    [last, key, attempt],
+    [last, key, attempt, pauseMs],
   );
 
   return {

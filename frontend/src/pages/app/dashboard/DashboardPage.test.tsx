@@ -11,6 +11,7 @@ import type {
   StockRow,
 } from "../../../services/inventoryService";
 import { ServiceError } from "../../../services/serviceCall";
+import { deadOf, eventsApi } from "../events/fakeEvents";
 import { orderOf, ordersApi } from "../orders/fakeOrders";
 import { paymentsApi, pixOf } from "../payments/fakePayments";
 import { deferred, renderScreen } from "../records/screenHarness";
@@ -55,6 +56,7 @@ async function openPanel({
   orders = ordersApi(ORDERS),
   payments = paymentsApi(),
   stock = [] as readonly StockRow[],
+  events = eventsApi(),
 } = {}) {
   const balances = vi.fn<InventoryService["balances"]>(async (query) =>
     paginate(stock, query.page ?? 1, 20),
@@ -66,13 +68,14 @@ async function openPanel({
       orders: orders.service,
       payments: payments.service,
       inventory: { balances } as unknown as InventoryService,
+      events: events.service,
     },
     routes: [
       { index: true, Component: DashboardPage },
       { path: "*", element: <h1>Outra tela</h1> },
     ],
   });
-  return { ...opened, orders, payments, balances };
+  return { ...opened, orders, payments, balances, events };
 }
 
 /** Coming back to the page reads everything again, without the wait. */
@@ -245,29 +248,49 @@ describe("what needs attention", () => {
     expect(router.state.location.search).toBe("?abaixo=sim");
   });
 
+  it("has the messages that failed, and the way to decide about them", async () => {
+    const { router } = await openPanel({
+      events: eventsApi([], [deadOf(1), deadOf(2)]),
+    });
+
+    const failed = page.getByRole("link", { name: "2 mensagens na DLQ" });
+    await expect.element(failed).toBeVisible();
+    await userEvent.click(failed);
+    expect(router.state.location.pathname).toBe("/app/eventos");
+  });
+
   it("says when there is nothing", async () => {
     await openPanel();
 
-    await expect.element(page.getByText("Nenhuma agora.")).toBeVisible();
     await expect.element(page.getByText("Nenhum agora.")).toBeVisible();
+    // Neither a PIX about to expire nor a message that failed.
+    await expect
+      .poll(() => page.getByText("Nenhuma agora.").elements())
+      .toHaveLength(2);
   });
 
   // RF02: a profile neither sees nor asks what it may not.
   it.each([
-    ["ADMIN", true, true, true],
-    ["ATTENDANT", true, true, true],
-    ["STOCK_CLERK", false, true, false],
-    ["FINANCE", true, false, false],
+    ["ADMIN", true, true, true, true],
+    ["ATTENDANT", true, true, true, false],
+    ["STOCK_CLERK", false, true, false, false],
+    ["FINANCE", true, false, false, false],
   ] as const)(
     "to %s, shows what the profile may see",
-    async (profile, charges, products, creates) => {
-      const { payments, balances } = await openPanel({ profile });
+    async (profile, charges, products, creates, failures) => {
+      const { payments, balances, events } = await openPanel({ profile });
       await expect.element(page.getByText("Faturamento pago")).toBeVisible();
 
       const shown = (text: string) => page.getByText(text).elements().length;
       expect(shown("Cobranças PIX perto de expirar")).toBe(charges ? 1 : 0);
       expect(shown("Produtos abaixo do mínimo")).toBe(products ? 1 : 0);
+      expect(shown("Mensagens com falha entre os serviços")).toBe(
+        failures ? 1 : 0,
+      );
       expect(payments.service.list.mock.calls.length > 0).toBe(charges);
+      expect(events.service.countDeadMessages.mock.calls.length > 0).toBe(
+        failures,
+      );
       expect(balances.mock.calls.length > 0).toBe(products);
       expect(
         page.getByRole("link", { name: "Novo pedido" }).elements(),
@@ -308,7 +331,9 @@ describe("a panel left open", () => {
     await userEvent.click(
       alert.getByRole("button", { name: "Tentar de novo" }),
     );
-    await expect.element(page.getByText("Nenhuma agora.")).toBeVisible();
+    await expect
+      .poll(() => page.getByText("Nenhuma agora.").elements())
+      .toHaveLength(2);
     expect(alert.elements()).toHaveLength(0);
   });
 

@@ -9,14 +9,14 @@ import { startOfDay } from "../../../lib/dates";
 import { readChoice } from "../../../lib/searchParams";
 import { useServices } from "../../../services/servicesContext";
 import { ORDERS_PATH } from "../orders/orderPaths";
-import { ExpiringCharges, LowStock } from "./Attention";
+import { DeadLetters, ExpiringCharges, LowStock } from "./Attention";
 import {
   KeyFigures,
   KeyFiguresPlaceholder,
   OrdersByStatus,
 } from "./Indicators";
 import { LatestOrders } from "./LatestOrders";
-import { PanelPart } from "./PanelPart";
+import { PanelPart } from "../records/PanelPart";
 import { PeriodChoice } from "./PeriodChoice";
 import {
   DEFAULT_PERIOD,
@@ -25,7 +25,8 @@ import {
   PERIODS,
   type Period,
 } from "./period";
-import { useFreshLoad } from "./useFreshLoad";
+import { UpToDate } from "../records/UpToDate";
+import { useFreshLoad } from "../records/useFreshLoad";
 
 /** T03 asks for the last 10 orders. */
 const LATEST = 10;
@@ -51,6 +52,7 @@ export function OperationPanel({ profile }: { profile: UserProfile }) {
   );
   const seesPayments = can(profile, "payments:view");
   const seesStock = can(profile, "inventory:view");
+  const seesEvents = can(profile, "events:view");
   const { hint } = PERIOD[period];
 
   function choose(next: Period) {
@@ -77,13 +79,7 @@ export function OperationPanel({ profile }: { profile: UserProfile }) {
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {indicators.value !== undefined && indicators.error === undefined && (
-            <p className="flex items-center gap-2 text-sm text-fg-muted">
-              <span
-                aria-hidden="true"
-                className="size-2 rounded-full bg-success motion-safe:animate-pulse"
-              />
-              Atualizado agora
-            </p>
+            <UpToDate />
           )}
           <PeriodChoice value={period} onChange={choose} />
         </div>
@@ -116,12 +112,13 @@ export function OperationPanel({ profile }: { profile: UserProfile }) {
           </Card>
         )}
 
-        {(seesPayments || seesStock) && (
+        {(seesPayments || seesStock || seesEvents) && (
           <Card className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <h3 className="mb-4 font-semibold">Precisa de atenção</h3>
             <div className="grid gap-6">
               {seesPayments && <ExpiringCharges />}
               {seesStock && <LowStock />}
+              {seesEvents && <DeadLetters />}
             </div>
           </Card>
         )}

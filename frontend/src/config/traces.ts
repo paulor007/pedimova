@@ -4,6 +4,11 @@ import type { IsoDateTime } from "../domain/common";
 const TRACES_URL =
   import.meta.env.VITE_TRACES_URL?.trim() || "http://localhost:16686";
 
+/** The address where Jaeger shows one trace, by its id. */
+export function traceUrl(traceId: string, base: string = TRACES_URL): string {
+  return `${base.replace(/\/+$/, "")}/trace/${traceId}`;
+}
+
 /** Around the first and the last change: the calls start a little before. */
 const MARGIN_MS = 60_000;
 

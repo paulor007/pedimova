@@ -17,6 +17,8 @@ export interface JsonSchema {
   readonly anyOf?: readonly JsonSchema[];
   readonly items?: JsonSchema;
   readonly properties?: Readonly<Record<string, JsonSchema>>;
+  /** An object of any fields, as in the content of an event */
+  readonly additionalProperties?: unknown;
   readonly required?: readonly string[];
   readonly description?: string;
   readonly format?: string;
@@ -175,7 +177,9 @@ function singleType(schema: JsonSchema): string {
       }
       return `${wrapUnion(typeExpression(schema.items))}[]`;
     case "object":
-      return objectType(schema);
+      return schema.properties === undefined && schema.additionalProperties
+        ? "Record<string, unknown>"
+        : objectType(schema);
     default:
       throw new Error(`A type the generator does not know: ${schema.type}`);
   }

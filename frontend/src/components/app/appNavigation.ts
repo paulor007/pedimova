@@ -5,6 +5,7 @@ import {
   Package,
   ShoppingCart,
   Users,
+  Waypoints,
   type LucideIcon,
 } from "lucide-react";
 import { can, type Permission } from "../../domain/permissions";
@@ -12,7 +13,13 @@ import type { UserProfile } from "../../domain/userProfile";
 
 /** Business modules of the internal area. */
 export type AppModuleId =
-  "dashboard" | "orders" | "customers" | "products" | "inventory" | "payments";
+  | "dashboard"
+  | "orders"
+  | "customers"
+  | "products"
+  | "inventory"
+  | "payments"
+  | "events";
 
 export type AppNavigationItem = {
   id: AppModuleId;
@@ -77,6 +84,19 @@ export const APP_NAVIGATION: readonly AppNavigationGroup[] = [
         to: "/app/pagamentos",
         icon: CreditCard,
         permission: "payments:view",
+      },
+    ],
+  },
+  {
+    id: "plataforma",
+    label: "Plataforma",
+    items: [
+      {
+        id: "events",
+        label: "Eventos",
+        to: "/app/eventos",
+        icon: Waypoints,
+        permission: "events:view",
       },
     ],
   },
