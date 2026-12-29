@@ -12,6 +12,8 @@ import io.github.resilience4j.retry.RetryConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.springframework.stereotype.Component;
+
 /**
  * How this service insists on a call to the masterdata service, and when it stops (ADR
  * 0022). A call without an answer is made again after 200 and 400 ms: a moment of trouble
@@ -23,6 +25,7 @@ import org.slf4j.LoggerFactory;
  * Each call has its own time limit (application.properties). At the worst, the three of
  * them and the pauses end before the 10 seconds the gateway waits.
  */
+@Component
 class MasterdataCalls {
 
 	private static final Logger logger = LoggerFactory.getLogger(MasterdataCalls.class);
@@ -39,6 +42,8 @@ class MasterdataCalls {
 					.failureRateThreshold(50)
 					.waitDurationInOpenState(Duration.ofSeconds(10))
 					.permittedNumberOfCallsInHalfOpenState(2)
+					// By itself, so that who looks at the circuit sees it as it is.
+					.automaticTransitionFromOpenToHalfOpenEnabled(true)
 					.recordExceptions(NoAnswerException.class)
 					.build());
 		this.retry = Retry.of("masterdata",
@@ -59,6 +64,24 @@ class MasterdataCalls {
 	 */
 	<T> T make(Supplier<T> call) {
 		return Retry.decorateSupplier(this.retry, CircuitBreaker.decorateSupplier(this.circuitBreaker, call)).get();
+	}
+
+	/** How the circuit is now, for the monitoring of the platform. */
+	Reading reading() {
+		CircuitBreaker.Metrics last = this.circuitBreaker.getMetrics();
+		return new Reading("masterdata-service", this.circuitBreaker.getState().name(), last.getNumberOfBufferedCalls(),
+				last.getNumberOfFailedCalls());
+	}
+
+	/**
+	 * The circuit as a person follows it.
+	 *
+	 * @param destination the program on the other side
+	 * @param state CLOSED, HALF_OPEN or OPEN
+	 * @param calls the last calls it judges by, ten at most
+	 * @param failures those of them without an answer
+	 */
+	record Reading(String destination, String state, int calls, int failures) {
 	}
 
 	/**

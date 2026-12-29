@@ -1,5 +1,7 @@
 package br.com.pedimova.order;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +36,20 @@ class OrderServiceApplicationTests {
 	@Test
 	void answersOnlyThisMachineUnlessToldOtherwise(@Value("${server.address}") String address) {
 		assertThat(address).isEqualTo("127.0.0.1");
+	}
+
+	// The ops service reads it here (ADR 0034), without a token; the rest of the health
+	// keeps its details to itself.
+	@Test
+	void showsHowItsCircuitIs() {
+		assertThat(this.mvc.get().uri("/actuator/health/circuits")).hasStatusOk()
+			.bodyJson()
+			.extractingPath("$.components.circuitBreakers.details.circuits")
+			.asArray()
+			.containsExactly(Map.of("destination", "masterdata-service", "state", "CLOSED", "calls", 0, "failures", 0));
+		assertThat(this.mvc.get().uri("/actuator/health")).hasStatusOk()
+			.bodyText()
+			.doesNotContain("details", "destination");
 	}
 
 }

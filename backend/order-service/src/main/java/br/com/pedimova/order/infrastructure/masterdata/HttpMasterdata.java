@@ -50,7 +50,7 @@ class HttpMasterdata implements Masterdata {
 
 	private static final Logger logger = LoggerFactory.getLogger(HttpMasterdata.class);
 
-	private final MasterdataCalls calls = new MasterdataCalls();
+	private final MasterdataCalls calls;
 
 	private final RestClient masterdata;
 
@@ -60,9 +60,10 @@ class HttpMasterdata implements Masterdata {
 
 	private final JsonMapper jsonMapper;
 
-	HttpMasterdata(RestClient.Builder builder, MasterdataProperties properties,
+	HttpMasterdata(RestClient.Builder builder, MasterdataProperties properties, MasterdataCalls calls,
 			OAuth2AuthorizedClientManager serviceTokens, OAuth2AuthorizedClientService clients, JsonMapper jsonMapper) {
 		this.masterdata = builder.baseUrl(properties.address().toString()).build();
+		this.calls = calls;
 		this.serviceTokens = serviceTokens;
 		this.clients = clients;
 		this.jsonMapper = jsonMapper;
