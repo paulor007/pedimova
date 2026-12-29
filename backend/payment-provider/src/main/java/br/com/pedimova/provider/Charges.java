@@ -30,10 +30,14 @@ class Charges {
 		this.jdbcClient = jdbcClient;
 	}
 
-	Charge make(UUID reference, ChargeRequest request) {
+	/**
+	 * Makes the charge, or finds it made.
+	 * @param refuseCards whether no card is good now, as a session of the lab may ask
+	 */
+	Charge make(UUID reference, ChargeRequest request, boolean refuseCards) {
 		Optional<Charge> made = toChange(reference);
 		if (made.isEmpty()) {
-			return (request.method() == Method.PIX) ? pix(reference, request) : card(reference, request);
+			return (request.method() == Method.PIX) ? pix(reference, request) : card(reference, request, refuseCards);
 		}
 		Charge charge = made.get();
 		if (charge.id() != null && !charge.isFor(request)) {
@@ -123,12 +127,15 @@ class Charges {
 	}
 
 	// A card is answered at once.
-	private Charge card(UUID reference, ChargeRequest request) {
+	private Charge card(UUID reference, ChargeRequest request, boolean refused) {
 		Optional<CardToken> card = this.jdbcClient.sql("""
 				UPDATE card_token SET used_by = ? WHERE token = ? AND used_by IS NULL
 				RETURNING last_digits, refusal
 				""").params(reference, request.cardToken()).query(CardToken.class).optional();
-		Refusal refusal = card.map(CardToken::refusal).orElse(card.isPresent() ? null : Refusal.INVALID_CARD);
+		Refusal refusal = card.isEmpty() ? Refusal.INVALID_CARD : card.get().refusal();
+		if (refusal == null && refused) {
+			refusal = Refusal.REFUSED_BY_ISSUER;
+		}
 		this.jdbcClient
 			.sql("""
 					INSERT INTO charge (reference, id, method, amount_cents, status, card_last_digits, refusal, transaction_id)
