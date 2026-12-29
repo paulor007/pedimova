@@ -355,6 +355,7 @@ for (const browserName of CHOSEN) {
         "pedimova-inventory",
         "pedimova-masterdata",
         "pedimova-notifications",
+        "pedimova-ops",
         "pedimova-orders",
         "pedimova-payments",
       ]);
