@@ -28,7 +28,7 @@ O item N0 foi resolvido pela AS.2, descrita no registro [0015](adr/0015-fim-da-s
 
 **Como ficou:** o token vale 2 minutos, com 15 segundos de tolerância. Uma cópia é aceita por no máximo 2 minutos e 15 segundos depois de emitida, e a renovação dela é recusada desde a saída.
 
-**O que resta:** dentro desse prazo, a cópia ainda funciona, com o perfil da conta. É um risco aceito, com as alternativas no registro [0019](adr/0019-token-conferido-no-gateway.md); vale rever a escolha antes de publicar a plataforma.
+**O que resta:** dentro desse prazo, a cópia ainda funciona, com o perfil da conta. É um risco aceito, com as alternativas no registro [0019](adr/0019-token-conferido-no-gateway.md). A escolha foi revista na P4, antes da publicação, e mantida: na demonstração pública a cópia abre o mesmo que a senha à vista na página de entrada, e deixa de valer na recriação das 3h (registro [0039](adr/0039-demonstracao-publica.md)).
 
 ## N2 — Tolerância de relógio da API (E2.2, resolvido)
 
