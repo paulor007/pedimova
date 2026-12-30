@@ -2,7 +2,7 @@
 
 O que ainda falta no acesso descrito no registro [0014](adr/0014-acesso-com-keycloak.md): o risco de cada item, a proposta de correção e a atividade em que ela entra.
 
-O item N0 foi resolvido pela AS.2, descrita no registro [0015](adr/0015-fim-da-sessao-por-inatividade.md), o N4, pela E1.8, descrita no [0018](adr/0018-gateway-e-a-plataforma-com-um-comando.md), os itens N1 e N2, pela E2.2, descrita no [0019](adr/0019-token-conferido-no-gateway.md), e o N3, pela E2.5. Só o N5 continua pendente: é uma ação no ambiente local, sem mudança no código.
+O item N0 foi resolvido pela AS.2, descrita no registro [0015](adr/0015-fim-da-sessao-por-inatividade.md), o N4, pela E1.8, descrita no [0018](adr/0018-gateway-e-a-plataforma-com-um-comando.md), os itens N1 e N2, pela E2.2, descrita no [0019](adr/0019-token-conferido-no-gateway.md), o N3, pela E2.5, e o N6, pela P2, descrita no [0037](adr/0037-ambiente-de-producao.md). Só o N5 continua pendente: é uma ação no ambiente local, sem mudança no código.
 
 | Item | Pendência                                                                       | Atividade                |
 | ---- | ------------------------------------------------------------------------------- | ------------------------ |
@@ -12,6 +12,7 @@ O item N0 foi resolvido pela AS.2, descrita no registro [0015](adr/0015-fim-da-s
 | N3   | O cliente `admin-cli` do realm aceitava usuário e senha fora da página          | E2.5 (resolvido)         |
 | N4   | O serviço de cadastros escutava em todas as interfaces de rede                  | E1.8 (resolvido)         |
 | N5   | O banco local de desenvolvimento tem um cadastro com aparência de dados reais   | No ambiente local        |
+| N6   | Quem entrava numa conta de demonstração podia trocar a senha dela               | P2 (resolvido)     |
 
 ## N0 — Expiração por inatividade (AS.2, resolvido)
 
@@ -54,3 +55,9 @@ O item N0 foi resolvido pela AS.2, descrita no registro [0015](adr/0015-fim-da-s
 **Risco:** uma captura de tela ou uma demonstração feita sobre esse banco exporia os dados, e a plataforma afirma usar apenas dados fictícios.
 
 **Proposta:** trocar o registro por um cliente fictício, pela própria tela, ou recriar o banco com dados de demonstração. É uma ação no ambiente local, sem mudança no código, a fazer por quem usa esse banco. Desde a R3, um cliente nunca usado também pode ser excluído de vez, pela tela.
+
+## N6 — Mudança da conta por quem entrou nela (P2, resolvido)
+
+**Como era:** o Keycloak aceita, no endereço da página de entrada, o pedido de uma página para mudar a própria conta (`kc_action`). As telas não usam isso, mas quem montasse o endereço à mão chegava à troca da senha, dos dados e à inclusão de um segundo fator. Com contas de demonstração usadas por várias pessoas, uma delas fecharia a porta para as outras.
+
+**Como ficou:** o arquivo do realm declara essas ações desligadas, e o Keycloak devolve a pessoa às telas sem mostrar página nenhuma. A página da conta, em `/realms/pedimova/account`, não tem caminho pela entrada de produção. Um teste confere o arquivo, e outro faz cada pedido no Keycloak de produção.

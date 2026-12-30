@@ -159,10 +159,7 @@ function EventContent({
                 ) : (
                   <>
                     <span className="font-mono text-xs">{event.traceId}</span>
-                    <br />
-                    <ExternalLink href={traceUrl(event.traceId)}>
-                      Abrir no Jaeger
-                    </ExternalLink>
+                    <TraceLink traceId={event.traceId} />
                   </>
                 )}
               </Fact>
@@ -263,6 +260,19 @@ function DeliveryDetail({ delivery }: { delivery: Delivery }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** Where Jaeger shows the calls around the event, when the screens can reach it. */
+function TraceLink({ traceId }: { traceId: string }) {
+  const trace = traceUrl(traceId);
+  return (
+    trace && (
+      <>
+        <br />
+        <ExternalLink href={trace}>Abrir no Jaeger</ExternalLink>
+      </>
+    )
   );
 }
 

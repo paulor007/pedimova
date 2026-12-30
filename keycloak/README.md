@@ -17,7 +17,7 @@ O Keycloak responde em http://localhost:8180, somente neste computador. Cada con
 
 ## Contas de demonstração
 
-As quatro contas são locais e fictícias; servem apenas para entrar na aplicação neste computador. Os usuários e as senhas estão em `realm/pedimova-realm.json`, no campo `credentials` de cada conta.
+As quatro contas são locais e fictícias; servem apenas para entrar na aplicação neste computador. Os usuários e as senhas estão em `realm/pedimova-realm.json`, no campo `credentials` de cada conta: a senha é o que vem depois dos dois-pontos em `${NOME:senha}`.
 
 | Usuário      | Pessoa fictícia | Perfil         | Papel no realm |
 | ------------ | --------------- | -------------- | -------------- |
@@ -52,6 +52,7 @@ O console fica em http://localhost:8180/admin. Essa conta é temporária e local
 - **Tentativas:** depois de 5 senhas erradas, a conta espera 1 minuto antes de tentar de novo; a espera cresce até 15 minutos.
 - **Sessão:** o token de acesso vale 2 minutos e é renovado em segundo plano enquanto a pessoa usa a plataforma. Cada renovação troca o token de renovação, e o anterior deixa de valer. Os limites da sessão estão em [Limites da sessão](#limites-da-sessão).
 - **Tokens:** o token de acesso leva o papel da conta em `realm_access.roles` e, na audiência, os serviços de cadastros, de estoque, de pedidos, de pagamentos, de notificações e de operações (`pedimova-masterdata`, `pedimova-inventory`, `pedimova-orders`, `pedimova-payments`, `pedimova-notifications` e `pedimova-ops`); não leva e-mail. O token de identidade leva os perfis em `perfis`, para as telas.
+- **Contas que só o arquivo muda:** o Keycloak permite que quem entrou peça uma página para trocar a senha, os dados ou os dispositivos da conta, pelo próprio endereço da entrada. As contas de demonstração são de todos, então o realm declara essas ações desligadas, em `requiredActions`.
 - **Identidade de serviço:** quem chama o serviço de cadastros por dentro tem uma identidade própria. O de estoque registra o uso de um produto com o cliente `inventory-service` e o papel `RECORD_USE` (registro [0020](../docs/adr/0020-servico-de-estoque.md)); o de pedidos confirma o cliente e os produtos de um pedido novo com o cliente `order-service` e o papel `ORDER_RECORDS` (registro [0022](../docs/adr/0022-servico-de-pedidos.md)). Cada um só obtém token com o próprio segredo, sem página de entrada; o token vale só para o serviço de cadastros e só leva o papel dele, que nenhuma pessoa tem. Os segredos no arquivo do realm são de desenvolvimento.
 - **Página de entrada:** sem cadastro, sem recuperação de senha e sem "lembrar de mim". A política de segurança de conteúdo não permite scripts externos nem inline.
 - **Registros:** os eventos de entrada, saída e erro ficam no Keycloak por 7 dias e não vão para o log do contêiner, que não registra usuários nem endereços.
@@ -74,4 +75,11 @@ O comportamento completo, com os prazos da API e das telas, está em [Sessão e 
 
 ## Produção
 
-Este realm é de desenvolvimento: `start-dev`, HTTP, banco embutido no contêiner e contas com senhas conhecidas. Um ambiente real usa `start` com HTTPS, um banco PostgreSQL próprio, outro realm sem as contas de demonstração e o endereço público da aplicação em `PEDIMOVA_APP_URL`. A separação entre a demonstração pública e o ambiente real está descrita no README principal.
+O que está acima é o ambiente de desenvolvimento: `start-dev`, HTTP, banco embutido no contêiner e contas com senhas conhecidas. Em produção (registro [0037](../docs/adr/0037-ambiente-de-producao.md)), o [`Dockerfile`](Dockerfile) desta pasta faz uma imagem com o tema e o realm, e o [`production.sh`](production.sh) a inicia:
+
+- **modo de produção (`start`)**, com o endereço público fixo em HTTPS, que é também o emissor dos tokens, e com um banco PostgreSQL próprio;
+- **o mesmo arquivo de realm**, em que cada senha e segredo é um nome com um valor de desenvolvimento, como `${PEDIMOVA_ADMIN_PASSWORD:…}`. Em produção, o valor vem dos arquivos de segredo, e o servidor não inicia se faltar um;
+- **o realm é lido uma vez**, enquanto o banco está vazio. Depois disso, contas, sessões e bloqueios ficam no banco, e mudar o arquivo não muda nada;
+- **sem conta no console de administração**, que também não tem caminho a partir da Internet. Quem precisar dele cria uma conta temporária no servidor, com `kc.sh bootstrap-admin user`.
+
+A separação entre a demonstração pública e um ambiente real está descrita no README principal.

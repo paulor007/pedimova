@@ -13,14 +13,26 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * through the address they were served from
  * @param requireHttps true in production: the issuer, the keys and the origins must use
  * HTTPS, and a request in plain HTTP is sent to HTTPS
+ * @param privateHosts with requireHttps, the programs that this one calls inside the
+ * private network of the platform, where TLS has already ended (ADR 0037): names such as
+ * keycloak, which only that network knows; none by default, and never the issuer nor an
+ * origin
  */
 @ConfigurationProperties("pedimova.security")
-public record SecurityProperties(List<String> allowedOrigins, boolean requireHttps) {
+public record SecurityProperties(List<String> allowedOrigins, boolean requireHttps, List<String> privateHosts) {
 
 	public SecurityProperties {
 		allowedOrigins = (allowedOrigins != null) ? List.copyOf(allowedOrigins) : List.of();
 		for (String origin : allowedOrigins) {
 			checkOrigin(origin, requireHttps);
+		}
+		privateHosts = (privateHosts != null) ? List.copyOf(privateHosts) : List.of();
+		for (String host : privateHosts) {
+			// A name with a dot, or an address, may be of a machine outside.
+			if (!host.matches("[a-z][a-z0-9-]*")) {
+				throw new IllegalArgumentException(
+						"pedimova.security.private-hosts: not a name of the network: " + host);
+			}
 		}
 	}
 

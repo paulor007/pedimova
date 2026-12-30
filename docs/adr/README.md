@@ -42,6 +42,7 @@ Um registro aceito não é editado depois. Se a decisão mudar, um registro novo
 | [0034](0034-monitoramento-da-plataforma.md) | Monitoramento da plataforma numa tela | Aceita |
 | [0035](0035-laboratorio-de-falhas-isolado-por-sessao.md) | Laboratório de falhas isolado por sessão | Aceita |
 | [0036](0036-telas-internas-num-pacote-a-parte.md) | Telas internas num pacote à parte | Aceita |
+| [0037](0037-ambiente-de-producao.md) | Ambiente de produção | Aceita |
 
 ## Modelo
 

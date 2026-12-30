@@ -1,0 +1,544 @@
+# The platform in production (ADR 0037, production/README.md). Every part comes
+# from compose.yaml, and here is only what changes: one door to the Internet,
+# with HTTPS; the secrets in files, out of the repository and of the
+# environment; and containers that can do little beyond their work.
+#
+#   browser -> door (443) -> frontend -> gateway -> the services
+#                         -> keycloak: only what the login needs
+#
+# It has a name, images and volumes of its own, so it never touches the ones of
+# compose.yaml on the same machine. The settings come from the variables of
+# production/.env.example.
+name: pedimova-production
+
+# Everything starts again with the server, and the logs have a limit.
+x-kept: &kept
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+# What needs neither to write to its own files nor any privilege of the system.
+x-closed: &closed
+  <<: *kept
+  read_only: true
+  tmpfs: ["/tmp"]
+  cap_drop: [ALL]
+
+# A program in Java. Each file of /run/secrets has the name of the property it
+# gives, and without one the property has no value (the production profile). The
+# memory is that of the container, and the program takes part of it.
+x-program: &program
+  SPRING_PROFILES_ACTIVE: production
+  SPRING_CONFIG_IMPORT: "configtree:/run/secrets/"
+  JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=50"
+
+# A service of the API: only HTTPS outside, and inside the network only the
+# programs named in PEDIMOVA_SECURITY_PRIVATEHOSTS.
+x-service: &service
+  <<: *program
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: &issuer "https://${PEDIMOVA_DOMAIN:?the address of the platform, without https://}/realms/pedimova"
+  PEDIMOVA_SECURITY_PRIVATEHOSTS: keycloak
+
+# What takes a value of compose.yaml away (!reset) is written in each part:
+# through an anchor, an older Docker Compose leaves the value there.
+x-database: &database
+  <<: *kept
+  networks: [back]
+  mem_limit: 256m
+
+services:
+  # The only part that the Internet reaches. It has the certificate, sends HTTP
+  # to HTTPS, and passes on the screens, the API and the login (Caddyfile).
+  door:
+    <<: *closed
+    image: caddy:2.11.9-alpine
+    environment:
+      PEDIMOVA_DOMAIN: ${PEDIMOVA_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    networks: [outside, front]
+    volumes:
+      - ./production/Caddyfile:/etc/caddy/Caddyfile:ro
+      # The certificates: asked for again at every start, they would run into
+      # the limits of who issues them.
+      - door-data:/data
+      - door-config:/config
+    # The ports below 1024.
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 128m
+    depends_on:
+      frontend:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "443"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  frontend:
+    <<: *closed
+    extends:
+      file: compose.yaml
+      service: frontend
+    # The same files serve any address: Keycloak is behind the same door, and
+    # the pages of Grafana and Jaeger are not on the Internet.
+    build:
+      args:
+        VITE_AUTH_AUTHORITY: /realms/pedimova
+        VITE_METRICS_URL: "off"
+        VITE_TRACES_URL: "off"
+    image: pedimova/frontend:${PEDIMOVA_VERSION:?the version of the images, such as 1.0.0}
+    ports: !reset []
+    networks: [front]
+    mem_limit: 64m
+
+  gateway:
+    <<: *closed
+    extends:
+      file: compose.yaml
+      service: gateway
+    image: pedimova/gateway:${PEDIMOVA_VERSION}
+    environment:
+      JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=50"
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: *issuer
+      # Who calls it is always the frontend, which passes on what the door says
+      # of the address the person used. The door throws away what comes from
+      # outside in these headers.
+      SPRING_CLOUD_GATEWAY_SERVER_WEBMVC_TRUSTEDPROXIES: '(10|172|192\.168)\..*'
+    ports: !reset []
+    networks: [front, back]
+    mem_limit: 512m
+
+  masterdata-service:
+    <<: *closed
+    extends:
+      file: compose.yaml
+      service: masterdata-service
+    image: pedimova/masterdata-service:${PEDIMOVA_VERSION}
+    environment: *service
+    secrets:
+      - source: masterdata-db-password
+        target: spring.datasource.password
+      - source: rabbitmq-masterdata-password
+        target: spring.rabbitmq.password
+    networks: [back]
+    mem_limit: 512m
+
+  masterdata-db:
+    <<: *database
+    extends:
+      file: compose.yaml
+      service: masterdata-db
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    ports: !reset []
+    secrets:
+      - source: masterdata-db-password
+        target: password
+
+  inventory-service:
+    <<: *closed
+    extends:
+      file: compose.yaml
+      service: inventory-service
+    image: pedimova/inventory-service:${PEDIMOVA_VERSION}
+    environment:
+      <<: *service
+      PEDIMOVA_SECURITY_PRIVATEHOSTS: keycloak,masterdata-service
+    secrets:
+      - source: inventory-db-password
+        target: spring.datasource.password
+      - source: rabbitmq-inventory-password
+        target: spring.rabbitmq.password
+      - source: inventory-service-client-secret
+        target: spring.security.oauth2.client.registration.masterdata.client-secret
+    networks: [back]
+    mem_limit: 512m
+
+  inventory-db:
+    <<: *database
+    extends:
+      file: compose.yaml
+      service: inventory-db
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    ports: !reset []
+    secrets:
+      - source: inventory-db-password
+        target: password
+
+  order-service:
+    <<: *closed
+    extends:
+      file: compose.yaml
+      service: order-service
+    image: pedimova/order-service:${PEDIMOVA_VERSION}
+    environment:
+      <<: *service
+      PEDIMOVA_SECURITY_PRIVATEHOSTS: keycloak,masterdata-service
+    secrets:
+      - source: order-db-password
+        target: spring.datasource.password
+      - source: rabbitmq-orders-password
+        target: spring.rabbitmq.password
+      - source: order-service-client-secret
+        target: spring.security.oauth2.client.registration.masterdata.client-secret
+    networks: [back]
+    mem_limit: 512m
+
+  order-db:
+    <<: *database
+    extends:
+      file: compose.yaml
+      service: order-db
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    ports: !reset []
+    secrets:
+      - source: order-db-password
+        target: password
+
+  payment-service:
+    <<: *closed
+    extends:
+      file: compose.yaml
+      service: payment-service
+    image: pedimova/payment-service:${PEDIMOVA_VERSION}
+    environment:
+      <<: *service
+      PEDIMOVA_SECURITY_PRIVATEHOSTS: keycloak,payment-provider
+      # The production profile turns off the button that pays a PIX, for a day
+      # when the money is real. Here the provider is still the simulated one.
+      PEDIMOVA_PROVIDER_SIMULATED: "true"
+    secrets:
+      - source: payment-db-password
+        target: spring.datasource.password
+      - source: rabbitmq-payments-password
+        target: spring.rabbitmq.password
+      - source: provider-api-key
+        target: pedimova.provider.api-key
+      - source: provider-webhook-secret
+        target: pedimova.provider.webhook-secret
+    networks: [back]
+    mem_limit: 512m
+
+  payment-db:
+    <<: *database
+    extends:
+      file: compose.yaml
+      service: payment-db
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    ports: !reset []
+    secrets:
+      - source: payment-db-password
+        target: password
+
+  payment-provider:
+    <<: *closed
+    extends:
+      file: compose.yaml
+      service: payment-provider
+    image: pedimova/payment-provider:${PEDIMOVA_VERSION}
+    environment: *program
+    secrets:
+      - source: payment-provider-db-password
+        target: spring.datasource.password
+      - source: provider-api-key
+        target: pedimova.provider.api-key
+      - source: provider-webhook-secret
+        target: pedimova.provider.webhook.secret
+    ports: !reset []
+    networks: [back]
+    mem_limit: 512m
+
+  payment-provider-db:
+    <<: *database
+    extends:
+      file: compose.yaml
+      service: payment-provider-db
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    ports: !reset []
+    secrets:
+      - source: payment-provider-db-password
+        target: password
+
+  notification-service:
+    <<: *closed
+    extends:
+      file: compose.yaml
+      service: notification-service
+    image: pedimova/notification-service:${PEDIMOVA_VERSION}
+    environment:
+      <<: *service
+      # The production profile only hands an e-mail to a server with TLS. The
+      # box of tests has none, and is in the same private network: this line
+      # leaves with it, on the day there is a real server.
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: "false"
+    secrets:
+      - source: notification-db-password
+        target: spring.datasource.password
+      - source: rabbitmq-notifications-password
+        target: spring.rabbitmq.password
+    networks: [back]
+    mem_limit: 512m
+
+  notification-db:
+    <<: *database
+    extends:
+      file: compose.yaml
+      service: notification-db
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    ports: !reset []
+    secrets:
+      - source: notification-db-password
+        target: password
+
+  ops-service:
+    <<: *closed
+    extends:
+      file: compose.yaml
+      service: ops-service
+    image: pedimova/ops-service:${PEDIMOVA_VERSION}
+    environment: *service
+    secrets:
+      - source: ops-db-password
+        target: spring.datasource.password
+      - source: rabbitmq-ops-password
+        target: spring.rabbitmq.password
+    networks: [back]
+    mem_limit: 512m
+
+  ops-db:
+    <<: *database
+    extends:
+      file: compose.yaml
+      service: ops-db
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    ports: !reset []
+    secrets:
+      - source: ops-db-password
+        target: password
+
+  # The accounts of the services with their own passwords (rabbitmq.sh).
+  rabbitmq:
+    <<: *kept
+    extends:
+      file: compose.yaml
+      service: rabbitmq
+    entrypoint: ["bash", "/etc/pedimova/rabbitmq.sh"]
+    ports: !reset []
+    networks: [back]
+    volumes: !override
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-pedimova.conf:ro
+      - ./production/rabbitmq.conf:/etc/rabbitmq/conf.d/30-production.conf:ro
+      - ./rabbitmq/definitions.json:/etc/pedimova/definitions.json:ro
+      - ./production/rabbitmq.sh:/etc/pedimova/rabbitmq.sh:ro
+      - rabbitmq:/var/lib/rabbitmq
+    tmpfs: ["/run/pedimova"]
+    secrets:
+      - rabbitmq-masterdata-password
+      - rabbitmq-inventory-password
+      - rabbitmq-orders-password
+      - rabbitmq-payments-password
+      - rabbitmq-notifications-password
+      - rabbitmq-ops-password
+    mem_limit: 512m
+
+  # In production mode, with a database of its own: accounts, sessions and
+  # blocked attempts survive a new container. The realm file is read only while
+  # that database has no realm.
+  keycloak:
+    <<: *kept
+    extends:
+      file: compose.yaml
+      service: keycloak
+    build:
+      context: keycloak
+    image: pedimova/keycloak:${PEDIMOVA_VERSION}
+    command: !reset []
+    env_file: !reset []
+    environment:
+      KC_HOSTNAME: "https://${PEDIMOVA_DOMAIN}"
+      PEDIMOVA_APP_URL: "https://${PEDIMOVA_DOMAIN}"
+      # TLS ends at the door, which says how the person came.
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_DB_URL_HOST: keycloak-db
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_USERNAME: keycloak
+      # One server, with nobody to share its memory with.
+      KC_CACHE: local
+    cap_drop: [ALL]
+    ports: !reset []
+    networks: [front, back]
+    volumes: !reset []
+    secrets:
+      - source: keycloak-db-password
+        target: KC_DB_PASSWORD
+      - source: inventory-service-client-secret
+        target: PEDIMOVA_INVENTORY_SERVICE_SECRET
+      - source: order-service-client-secret
+        target: PEDIMOVA_ORDER_SERVICE_SECRET
+      - source: account-admin-password
+        target: PEDIMOVA_ADMIN_PASSWORD
+      - source: account-atendente-password
+        target: PEDIMOVA_ATENDENTE_PASSWORD
+      - source: account-estoquista-password
+        target: PEDIMOVA_ESTOQUISTA_PASSWORD
+      - source: account-financeiro-password
+        target: PEDIMOVA_FINANCEIRO_PASSWORD
+    mem_limit: 1g
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+
+  # The database of Keycloak, and of nothing else. The log keeps errors without
+  # their data, as in the others.
+  keycloak-db:
+    <<: *database
+    extends:
+      file: compose.yaml
+      service: masterdata-db
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+    ports: !reset []
+    volumes: !override
+      - keycloak-db:/var/lib/postgresql
+    secrets:
+      - source: keycloak-db-password
+        target: password
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "keycloak", "-d", "keycloak"]
+
+  # The three pages below ask nobody who is there: they answer only on the
+  # server itself, and who runs it opens them through SSH (production/README.md).
+  mailpit:
+    <<: *closed
+    extends:
+      file: compose.yaml
+      service: mailpit
+    ports: !override
+      - "127.0.0.1:8025:8025"
+    networks: [back, tools]
+    mem_limit: 128m
+
+  jaeger:
+    <<: *closed
+    extends:
+      file: compose.yaml
+      service: jaeger
+    ports: !override
+      - "127.0.0.1:16686:16686"
+    networks: [back, tools]
+    mem_limit: 512m
+
+  grafana:
+    <<: *closed
+    extends:
+      file: compose.yaml
+      service: grafana
+    tmpfs: ["/tmp", "/var/lib/grafana:mode=1777"]
+    networks: [back, tools]
+    mem_limit: 512m
+
+  prometheus:
+    <<: *closed
+    extends:
+      file: compose.yaml
+      service: prometheus
+    ports: !reset []
+    networks: [back]
+    mem_limit: 512m
+
+# Only the door talks to the Internet. A network that is internal has no way
+# out: a program in it can neither be reached from outside nor call anywhere.
+networks:
+  outside:
+  front:
+    internal: true
+  back:
+    internal: true
+  # So that the server itself reaches the pages of support.
+  tools:
+
+volumes:
+  door-data:
+  door-config:
+  masterdata-db:
+  inventory-db:
+  order-db:
+  payment-db:
+  payment-provider-db:
+  notification-db:
+  ops-db:
+  keycloak-db:
+  rabbitmq:
+
+# One file each, in a folder outside the repository (production/secrets.sh).
+secrets:
+  masterdata-db-password:
+    file: ${PEDIMOVA_SECRETS:?the folder of the secrets, out of the repository}/masterdata-db-password
+  inventory-db-password:
+    file: ${PEDIMOVA_SECRETS}/inventory-db-password
+  order-db-password:
+    file: ${PEDIMOVA_SECRETS}/order-db-password
+  payment-db-password:
+    file: ${PEDIMOVA_SECRETS}/payment-db-password
+  payment-provider-db-password:
+    file: ${PEDIMOVA_SECRETS}/payment-provider-db-password
+  notification-db-password:
+    file: ${PEDIMOVA_SECRETS}/notification-db-password
+  ops-db-password:
+    file: ${PEDIMOVA_SECRETS}/ops-db-password
+  keycloak-db-password:
+    file: ${PEDIMOVA_SECRETS}/keycloak-db-password
+  rabbitmq-masterdata-password:
+    file: ${PEDIMOVA_SECRETS}/rabbitmq-masterdata-password
+  rabbitmq-inventory-password:
+    file: ${PEDIMOVA_SECRETS}/rabbitmq-inventory-password
+  rabbitmq-orders-password:
+    file: ${PEDIMOVA_SECRETS}/rabbitmq-orders-password
+  rabbitmq-payments-password:
+    file: ${PEDIMOVA_SECRETS}/rabbitmq-payments-password
+  rabbitmq-notifications-password:
+    file: ${PEDIMOVA_SECRETS}/rabbitmq-notifications-password
+  rabbitmq-ops-password:
+    file: ${PEDIMOVA_SECRETS}/rabbitmq-ops-password
+  inventory-service-client-secret:
+    file: ${PEDIMOVA_SECRETS}/inventory-service-client-secret
+  order-service-client-secret:
+    file: ${PEDIMOVA_SECRETS}/order-service-client-secret
+  provider-api-key:
+    file: ${PEDIMOVA_SECRETS}/provider-api-key
+  provider-webhook-secret:
+    file: ${PEDIMOVA_SECRETS}/provider-webhook-secret
+  account-admin-password:
+    file: ${PEDIMOVA_SECRETS}/account-admin-password
+  account-atendente-password:
+    file: ${PEDIMOVA_SECRETS}/account-atendente-password
+  account-estoquista-password:
+    file: ${PEDIMOVA_SECRETS}/account-estoquista-password
+  account-financeiro-password:
+    file: ${PEDIMOVA_SECRETS}/account-financeiro-password

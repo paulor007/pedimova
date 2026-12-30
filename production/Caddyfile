@@ -1,0 +1,42 @@
+# The door of the platform (compose.production.yaml). For a public address,
+# Caddy asks for the certificate and renews it by itself; for one that ends in
+# .localhost, it makes its own, which only serves for tests.
+{
+	# Nobody changes the settings while it runs.
+	admin off
+	# An error of these two repeats the whole address of the request, and the
+	# search of a customer may be a name or a CPF. The log of the frontend has
+	# every request, without what comes after the ?.
+	log default {
+		exclude http.log.error http.handlers.reverse_proxy
+	}
+}
+
+{$PEDIMOVA_DOMAIN} {
+	header >Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header -Server
+	header -Via
+
+	# In this order.
+	route {
+		# How the person came is for the door to say, and the programs inside
+		# believe it: what comes written from outside is thrown away.
+		request_header -Forwarded
+		request_header -X-Forwarded-*
+		request_header X-Forwarded-Port 443
+
+		# A path written to look like another one is of nobody here.
+		@odd path_regexp [;\\]|%|//|\.\.
+		respond @odd 404
+
+		# Of Keycloak, only what the login, the renewal and the way out use. The
+		# console, the pages where an account changes itself, the other realms and
+		# the state of the server have no way in from outside.
+		@login path /realms/pedimova/protocol/openid-connect/* /realms/pedimova/login-actions/* /realms/pedimova/.well-known/openid-configuration /resources/*
+		reverse_proxy @login keycloak:8080
+		respond /realms/* 404
+
+		# The screens, and through them the API.
+		reverse_proxy frontend:8080
+	}
+}

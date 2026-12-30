@@ -24,7 +24,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 		"spring.security.oauth2.resourceserver.jwt.issuer-uri=https://auth.pedimova.test/realms/pedimova",
 		"spring.security.oauth2.resourceserver.jwt.jwk-set-uri=https://auth.pedimova.test/realms/pedimova/protocol/openid-connect/certs",
 		"pedimova.provider.address=https://provider.pedimova.test",
-		"pedimova.security.allowed-origins=https://app.pedimova.test" })
+		"pedimova.security.allowed-origins=https://app.pedimova.test", "pedimova.provider.api-key=a-key-of-production",
+		"pedimova.provider.webhook-secret=a-secret-of-production" })
 @ActiveProfiles("production")
 @AutoConfigureMockMvc
 @Import(PostgresTestConfiguration.class)

@@ -47,6 +47,8 @@ export function MonitoringPage() {
     (signal) => monitoring.now({ signal }),
     MONITORING_PAUSE_MS,
   );
+  const metrics = metricsUrl();
+  const traces = tracesUrl();
 
   return (
     <div className="grid gap-6" aria-busy={health.value === undefined}>
@@ -63,10 +65,16 @@ export function MonitoringPage() {
           Como está agora cada serviço, as chamadas entre eles e as filas de
           mensagens.
         </p>
-        <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          <ExternalLink href={metricsUrl()}>Abrir no Grafana</ExternalLink>
-          <ExternalLink href={tracesUrl()}>Abrir no Jaeger</ExternalLink>
-        </p>
+        {(metrics || traces) && (
+          <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            {metrics && (
+              <ExternalLink href={metrics}>Abrir no Grafana</ExternalLink>
+            )}
+            {traces && (
+              <ExternalLink href={traces}>Abrir no Jaeger</ExternalLink>
+            )}
+          </p>
+        )}
       </ScreenHeader>
 
       <div>

@@ -43,6 +43,120 @@
     "REFRESH_TOKEN_ERROR"
   ],
   "adminEventsEnabled": false,
+  "requiredActions": [
+    {
+      "alias": "TERMS_AND_CONDITIONS",
+      "name": "Terms and Conditions",
+      "providerId": "TERMS_AND_CONDITIONS",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 20
+    },
+    {
+      "alias": "UPDATE_PROFILE",
+      "name": "Update Profile",
+      "providerId": "UPDATE_PROFILE",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 40
+    },
+    {
+      "alias": "VERIFY_EMAIL",
+      "name": "Verify Email",
+      "providerId": "VERIFY_EMAIL",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 50
+    },
+    {
+      "alias": "CONFIGURE_TOTP",
+      "name": "Configure OTP",
+      "providerId": "CONFIGURE_TOTP",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 54
+    },
+    {
+      "alias": "UPDATE_PASSWORD",
+      "name": "Update Password",
+      "providerId": "UPDATE_PASSWORD",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 57
+    },
+    {
+      "alias": "delete_account",
+      "name": "Delete Account",
+      "providerId": "delete_account",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 60
+    },
+    {
+      "alias": "UPDATE_EMAIL",
+      "name": "Update Email",
+      "providerId": "UPDATE_EMAIL",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 70
+    },
+    {
+      "alias": "webauthn-register",
+      "name": "Webauthn Register",
+      "providerId": "webauthn-register",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 80
+    },
+    {
+      "alias": "webauthn-register-passwordless",
+      "name": "Webauthn Register Passwordless",
+      "providerId": "webauthn-register-passwordless",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 90
+    },
+    {
+      "alias": "VERIFY_PROFILE",
+      "name": "Verify Profile",
+      "providerId": "VERIFY_PROFILE",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 100
+    },
+    {
+      "alias": "delete_credential",
+      "name": "Delete Credential",
+      "providerId": "delete_credential",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 110
+    },
+    {
+      "alias": "idp_link",
+      "name": "Linking Identity Provider",
+      "providerId": "idp_link",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 120
+    },
+    {
+      "alias": "CONFIGURE_RECOVERY_AUTHN_CODES",
+      "name": "Recovery Authentication Codes",
+      "providerId": "CONFIGURE_RECOVERY_AUTHN_CODES",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 130
+    },
+    {
+      "alias": "update_user_locale",
+      "name": "Update User Locale",
+      "providerId": "update_user_locale",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 1000
+    }
+  ],
   "browserSecurityHeaders": {
     "contentSecurityPolicy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'",
     "xContentTypeOptions": "nosniff",
@@ -95,12 +209,12 @@
     {
       "clientId": "inventory-service",
       "name": "Serviço de estoque",
-      "description": "O serviço de estoque, com identidade própria, para registrar no cadastros o uso de um produto. Nenhuma pessoa entra por aqui. O segredo é só de desenvolvimento, como as senhas dos bancos",
+      "description": "O serviço de estoque, com identidade própria, para registrar no cadastros o uso de um produto. Nenhuma pessoa entra por aqui. O segredo deste arquivo é só de desenvolvimento, como as senhas dos bancos",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "inventory-service",
+      "secret": "${PEDIMOVA_INVENTORY_SERVICE_SECRET:inventory-service}",
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
@@ -131,12 +245,12 @@
     {
       "clientId": "order-service",
       "name": "Serviço de pedidos",
-      "description": "O serviço de pedidos, com identidade própria, para confirmar no cadastros o cliente e os produtos de um pedido novo e registrar o uso deles. Nenhuma pessoa entra por aqui. O segredo é só de desenvolvimento, como as senhas dos bancos",
+      "description": "O serviço de pedidos, com identidade própria, para confirmar no cadastros o cliente e os produtos de um pedido novo e registrar o uso deles. Nenhuma pessoa entra por aqui. O segredo deste arquivo é só de desenvolvimento, como as senhas dos bancos",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "order-service",
+      "secret": "${PEDIMOVA_ORDER_SERVICE_SECRET:order-service}",
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
@@ -315,7 +429,11 @@
       "lastName": "Duarte",
       "email": "marina.duarte@pedimova.test",
       "credentials": [
-        { "type": "password", "value": "Admin#Pedimova26", "temporary": false }
+        {
+          "type": "password",
+          "value": "${PEDIMOVA_ADMIN_PASSWORD:Admin#Pedimova26}",
+          "temporary": false
+        }
       ],
       "realmRoles": ["default-roles-pedimova", "ADMIN"]
     },
@@ -327,7 +445,11 @@
       "lastName": "Lima",
       "email": "rafael.lima@pedimova.test",
       "credentials": [
-        { "type": "password", "value": "Atende#Pedimova26", "temporary": false }
+        {
+          "type": "password",
+          "value": "${PEDIMOVA_ATENDENTE_PASSWORD:Atende#Pedimova26}",
+          "temporary": false
+        }
       ],
       "realmRoles": ["default-roles-pedimova", "ATTENDANT"]
     },
@@ -341,7 +463,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "Estoque#Pedimova26",
+          "value": "${PEDIMOVA_ESTOQUISTA_PASSWORD:Estoque#Pedimova26}",
           "temporary": false
         }
       ],
@@ -357,7 +479,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "Financa#Pedimova26",
+          "value": "${PEDIMOVA_FINANCEIRO_PASSWORD:Financa#Pedimova26}",
           "temporary": false
         }
       ],

@@ -703,14 +703,15 @@ services:
       - ./keycloak/realm:/opt/keycloak/data/import:ro
       - ./keycloak/themes/pedimova:/opt/keycloak/themes/pedimova:ro
     # Healthy once the realm is imported and Keycloak answers ready on its
-    # management port. The image has no curl; bash talks HTTP itself.
+    # management port: 200, and not 503 with one of its checks already up. The
+    # image has no curl; bash talks HTTP itself.
     healthcheck:
       test:
         - CMD-SHELL
         - >-
           exec 3<>/dev/tcp/127.0.0.1/9000 &&
           printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
-          grep -q '"UP"' <&3
+          head -1 <&3 | grep -q ' 200 '
       interval: 5s
       timeout: 3s
       retries: 30

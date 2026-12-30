@@ -3,7 +3,8 @@
  * login page in the browser, and the same flow (authorization code with
  * PKCE S256) from Node for the calls the tests make to the API themselves.
  * The accounts are the demonstration accounts of the realm file, read from
- * it; nothing here works against another realm.
+ * it; nothing here works against another realm. In production the passwords
+ * are other ones: E2E_SECRETS is the folder that has them.
  */
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -53,10 +54,24 @@ type RealmUser = {
   credentials?: { type: string; value: string }[];
 };
 
+/** The folder of production/secrets.sh, for a stack of compose.production.yaml */
+export const SECRETS = process.env.E2E_SECRETS;
+
+/** What the realm file has for development, in ${NAME:value}. */
+const forDevelopment = (value: string) =>
+  /^\$\{\w+:(.+)\}$/.exec(value)?.[1] ?? value;
+
 let realmUsers: Promise<RealmUser[]> | null = null;
 
-/** The demonstration account of a profile, from the realm file. */
-export async function accountOf(profile: Profile): Promise<Account> {
+/**
+ * The demonstration account of a profile, from the realm file, with the
+ * password of the stack under test unless it is asked for the one of
+ * development.
+ */
+export async function accountOf(
+  profile: Profile,
+  secrets: string | undefined = SECRETS,
+): Promise<Account> {
   realmUsers ??= readFile(REALM_FILE, "utf8").then(
     (text) => (JSON.parse(text) as { users: RealmUser[] }).users,
   );
@@ -70,7 +85,9 @@ export async function accountOf(profile: Profile): Promise<Account> {
   assert.ok(user && password, `The realm file has no account for ${profile}`);
   return {
     username: user.username,
-    password,
+    password: secrets
+      ? await readFile(`${secrets}/account-${user.username}-password`, "utf8")
+      : forDevelopment(password),
     name: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim(),
     role,
   };
@@ -144,11 +161,13 @@ export type LoginAttempt =
  * Signs in from Node as a browser does: the login page of the realm, the
  * user and the password, then the code exchanged with the PKCE verifier
  * (S256) for the tokens of the client of the screens. A refusal answers the
- * text of the page that refused.
+ * text of the page that refused. What a test adds to the address of the login
+ * page goes in "asking".
  */
 export async function login(
   username: string,
   password: string,
+  asking: Readonly<Record<string, string>> = {},
 ): Promise<LoginAttempt> {
   const verifier = base64url(randomBytes(32));
   const challenge = base64url(createHash("sha256").update(verifier).digest());
@@ -184,6 +203,7 @@ export async function login(
     nonce: base64url(randomBytes(12)),
     code_challenge: challenge,
     code_challenge_method: "S256",
+    ...asking,
   }).toString();
 
   const loginPage = await send(authorize.href);

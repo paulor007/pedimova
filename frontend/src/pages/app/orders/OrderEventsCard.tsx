@@ -20,6 +20,7 @@ import { useFreshLoad } from "../records/useFreshLoad";
 export function OrderEventsCard({ order }: { order: OrderRecord }) {
   const { events } = useServices();
   const { number } = order;
+  const traces = orderTracesUrl(order);
   const trail = useFreshLoad(
     `events ${number}`,
     async (signal) =>
@@ -70,9 +71,7 @@ export function OrderEventsCard({ order }: { order: OrderRecord }) {
       </div>
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         <TextLink to={eventsOfOrderPath(number)}>Ver na trilha</TextLink>
-        <ExternalLink href={orderTracesUrl(order)}>
-          Abrir no Jaeger
-        </ExternalLink>
+        {traces && <ExternalLink href={traces}>Abrir no Jaeger</ExternalLink>}
       </p>
     </Card>
   );

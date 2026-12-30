@@ -1,10 +1,13 @@
 # The screens, built and served as files by nginx, which passes /api on to the
-# gateway (nginx.conf). The addresses are those of compose.yaml.
+# gateway (nginx.conf).
 FROM node:24-alpine AS build
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 COPY . .
+# What a build may say of the addresses around the screens (.env.example). With
+# none of them, they are those of compose.yaml.
+ARG VITE_AUTH_AUTHORITY="" VITE_TRACES_URL="" VITE_METRICS_URL=""
 # Only the build: the types and the tests, which also read files outside this
 # folder, are left to the CI.
 RUN npx vite build
