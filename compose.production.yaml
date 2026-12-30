@@ -96,7 +96,7 @@ services:
         VITE_AUTH_AUTHORITY: /realms/pedimova
         VITE_METRICS_URL: "off"
         VITE_TRACES_URL: "off"
-    image: pedimova/frontend:${PEDIMOVA_VERSION:?the version of the images, such as 1.0.0}
+    image: ${PEDIMOVA_IMAGE:-pedimova}:frontend-${PEDIMOVA_VERSION:?the version of the images, such as 1.0.0}
     ports: !reset []
     networks: [front]
     mem_limit: 64m
@@ -106,7 +106,7 @@ services:
     extends:
       file: compose.yaml
       service: gateway
-    image: pedimova/gateway:${PEDIMOVA_VERSION}
+    image: ${PEDIMOVA_IMAGE:-pedimova}:gateway-${PEDIMOVA_VERSION}
     environment:
       JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=50"
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: *issuer
@@ -123,7 +123,7 @@ services:
     extends:
       file: compose.yaml
       service: masterdata-service
-    image: pedimova/masterdata-service:${PEDIMOVA_VERSION}
+    image: ${PEDIMOVA_IMAGE:-pedimova}:masterdata-service-${PEDIMOVA_VERSION}
     environment: *service
     secrets:
       - source: masterdata-db-password
@@ -151,7 +151,7 @@ services:
     extends:
       file: compose.yaml
       service: inventory-service
-    image: pedimova/inventory-service:${PEDIMOVA_VERSION}
+    image: ${PEDIMOVA_IMAGE:-pedimova}:inventory-service-${PEDIMOVA_VERSION}
     environment:
       <<: *service
       PEDIMOVA_SECURITY_PRIVATEHOSTS: keycloak,masterdata-service
@@ -183,7 +183,7 @@ services:
     extends:
       file: compose.yaml
       service: order-service
-    image: pedimova/order-service:${PEDIMOVA_VERSION}
+    image: ${PEDIMOVA_IMAGE:-pedimova}:order-service-${PEDIMOVA_VERSION}
     environment:
       <<: *service
       PEDIMOVA_SECURITY_PRIVATEHOSTS: keycloak,masterdata-service
@@ -215,7 +215,7 @@ services:
     extends:
       file: compose.yaml
       service: payment-service
-    image: pedimova/payment-service:${PEDIMOVA_VERSION}
+    image: ${PEDIMOVA_IMAGE:-pedimova}:payment-service-${PEDIMOVA_VERSION}
     environment:
       <<: *service
       PEDIMOVA_SECURITY_PRIVATEHOSTS: keycloak,payment-provider
@@ -252,7 +252,7 @@ services:
     extends:
       file: compose.yaml
       service: payment-provider
-    image: pedimova/payment-provider:${PEDIMOVA_VERSION}
+    image: ${PEDIMOVA_IMAGE:-pedimova}:payment-provider-${PEDIMOVA_VERSION}
     environment: *program
     secrets:
       - source: payment-provider-db-password
@@ -283,7 +283,7 @@ services:
     extends:
       file: compose.yaml
       service: notification-service
-    image: pedimova/notification-service:${PEDIMOVA_VERSION}
+    image: ${PEDIMOVA_IMAGE:-pedimova}:notification-service-${PEDIMOVA_VERSION}
     environment:
       <<: *service
       # The production profile only hands an e-mail to a server with TLS. The
@@ -316,7 +316,7 @@ services:
     extends:
       file: compose.yaml
       service: ops-service
-    image: pedimova/ops-service:${PEDIMOVA_VERSION}
+    image: ${PEDIMOVA_IMAGE:-pedimova}:ops-service-${PEDIMOVA_VERSION}
     environment: *service
     secrets:
       - source: ops-db-password
@@ -374,7 +374,7 @@ services:
       service: keycloak
     build:
       context: keycloak
-    image: pedimova/keycloak:${PEDIMOVA_VERSION}
+    image: ${PEDIMOVA_IMAGE:-pedimova}:keycloak-${PEDIMOVA_VERSION}
     command: !reset []
     env_file: !reset []
     environment:

@@ -19,7 +19,7 @@ services:
         VITE_PUBLIC_DEMO: "on"
         VITE_METRICS_URL: /metricas
         VITE_TRACES_URL: /rastros
-    image: pedimova/frontend-demo:${PEDIMOVA_VERSION}
+    image: ${PEDIMOVA_IMAGE:-pedimova}:frontend-demo-${PEDIMOVA_VERSION}
     volumes:
       - ./demo/limits.conf:/etc/nginx/conf.d/limits.conf:ro
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Makes a new Ubuntu server ready for the platform (ADR 0038). As root:
+# Makes a new Ubuntu server ready for the platform (ADR 0038 and 0040). As
+# root, or with sudo where the server has an ordinary account, as those of
+# Google Cloud:
 #
-#   bash production/server.sh
+#   sudo bash production/server.sh
 #
 # Afterwards the server lets in only who has the key, answers from outside only
 # on the ports of SSH, HTTP and HTTPS, installs its own security updates, and
@@ -19,9 +21,12 @@ stop() {
 . /etc/os-release
 [[ "$ID" == ubuntu && "$VERSION" == *LTS* ]] || stop "It knows Ubuntu LTS only, and this is $PRETTY_NAME"
 
-# Without a key, closing the passwords would close the server to everybody.
-keys=/root/.ssh/authorized_keys
+# Without a key, closing the passwords would close the server to everybody. Who
+# came as root goes on so; who came with an ordinary account closes root's.
+who="${SUDO_USER:-root}"
+keys="$(getent passwd "$who" | cut -d: -f6)/.ssh/authorized_keys"
 ssh-keygen -lf "$keys" > /dev/null 2>&1 || stop "There is no key in $keys. Put yours there first"
+if [ "$who" = root ]; then root=prohibit-password; else root=no; fi
 
 say "Updates (some minutes)"
 # A server just made may still be installing its own.
@@ -46,21 +51,22 @@ END
 say "Who comes in"
 # The first value found is the one that counts, and 00 comes before the file in
 # which the company of the server may allow passwords.
-cat > /etc/ssh/sshd_config.d/00-pedimova.conf << 'END'
+cat > /etc/ssh/sshd_config.d/00-pedimova.conf << END
 # Written by production/server.sh
 PasswordAuthentication no
 KbdInteractiveAuthentication no
-PermitRootLogin prohibit-password
+PermitRootLogin $root
 X11Forwarding no
 END
 mkdir -p /run/sshd
 sshd -t
 systemctl try-reload-or-restart ssh
-settings="$(sshd -T -C user=root,host=localhost,addr=127.0.0.1)"
-for setting in "passwordauthentication no" "kbdinteractiveauthentication no" "pubkeyauthentication yes"; do
+settings="$(sshd -T -C "user=$who,host=localhost,addr=127.0.0.1")"
+# SSH writes the older name of prohibit-password.
+for setting in "passwordauthentication no" "kbdinteractiveauthentication no" "pubkeyauthentication yes" "permitrootlogin ${root/prohibit-password/without-password}"; do
   grep -qx "$setting" <<< "$settings" || stop "SSH does not say: $setting"
 done
-echo "Only with the key"
+echo "Only with the key, as $who"
 
 say "What answers from outside"
 # A port that a container publishes does not go through these rules: what keeps
