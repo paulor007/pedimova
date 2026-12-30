@@ -1,0 +1,5 @@
+# Only what the image needs: never .env.admin.
+*
+!realm/pedimova-realm.json
+!themes/pedimova
+!production.sh
