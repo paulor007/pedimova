@@ -2,6 +2,7 @@
 
 - Situação: Aceita
 - Data: 2026-12-30
+- Revisto pelo registro [0040](0040-hospedagem-no-google-cloud.md): o servidor é do Google Cloud, com 2 processadores, e as imagens vêm prontas do GitHub Actions.
 - Complementa o registro [0037](0037-ambiente-de-producao.md), que deixou para depois o servidor, o domínio e o certificado de verdade.
 
 ## Contexto
