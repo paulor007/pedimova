@@ -1,0 +1,105 @@
+# A tag such as v1.0.0 publishes the images of that version. Once there is a
+# server, it also puts them on the air, after somebody approves it in the
+# environment "production" (ADR 0040, production/OPERACAO.md).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  # Puts on the air a version published before, as to go back to it.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version, such as 1.0.0"
+        required: true
+
+permissions:
+  contents: read
+
+# One at a time, and none stops halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version || github.ref_name }}
+
+jobs:
+  images:
+    name: Images
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PEDIMOVA_IMAGE: ghcr.io/${{ github.repository }}
+      # No image has anything of these: the files only ask for a value.
+      PEDIMOVA_DOMAIN: pedimova.example.com
+      PEDIMOVA_SECRETS: /nowhere
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # What the checks of the main branch saw, and the version its files say.
+      - name: The version
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          version="${VERSION#v}"
+          test "$version" = "$(jq -r .version frontend/package.json)"
+          echo "PEDIMOVA_VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Entrance
+        env:
+          TOKEN: ${{ github.token }}
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+
+      # The screens of the demonstration are another build; the rest is the same.
+      - name: Production
+        env:
+          COMPOSE_FILE: compose.production.yaml
+        run: docker compose build --quiet && docker compose push --quiet
+
+      - name: Public demonstration
+        env:
+          COMPOSE_FILE: compose.production.yaml:compose.demo.yaml
+        run: docker compose build --quiet && docker compose push --quiet
+
+  deploy:
+    name: Deploy
+    needs: images
+    # Waits for a server to exist: until then, there is no such variable.
+    if: >-
+      !cancelled() && vars.PEDIMOVA_HOST != '' &&
+      (needs.images.result == 'success' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment:
+      name: production
+      url: ${{ vars.PEDIMOVA_URL }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The key only opens production/deploy.sh, which goes back by itself to the
+      # version before when the new one does not work.
+      - name: On the air
+        env:
+          KEY: ${{ secrets.PEDIMOVA_DEPLOY_KEY }}
+          HOST: ${{ vars.PEDIMOVA_HOST }}
+          HOST_KEY: ${{ vars.PEDIMOVA_HOST_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          printf '%s %s\n' "$HOST" "$HOST_KEY" > "$RUNNER_TEMP/known"
+          ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known" -o ServerAliveInterval=30 \
+            "pedimova-deploy@$HOST" "${VERSION#v}"
+
+      - name: From outside
+        env:
+          URL: ${{ vars.PEDIMOVA_URL }}
+        run: bash production/check.sh "$URL"

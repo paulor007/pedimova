@@ -71,7 +71,7 @@ O console fica em http://localhost:8180/admin. Essa conta é temporária e local
 
 **Com o Keycloak parado**, ninguém entra nem renova a sessão. A API confere os tokens já emitidos com as chaves que guarda por 5 minutos e, quando elas vencem, responde 503. Parar e iniciar o contêiner (`docker compose stop keycloak` e `docker compose start keycloak`) mantém as sessões do Keycloak que estavam abertas.
 
-O comportamento completo, com os prazos da API e das telas, está em [Sessão e tokens](../README.md#sessão-e-tokens), no README principal.
+O comportamento completo, com os prazos da API e das telas, está em [Sessão e tokens](../docs/acesso-e-seguranca.md#sessão-e-tokens), no README principal.
 
 ## Produção
 
