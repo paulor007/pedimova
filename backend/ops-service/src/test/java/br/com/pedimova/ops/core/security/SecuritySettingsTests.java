@@ -22,24 +22,25 @@ class SecuritySettingsTests {
 			strings = { "*", "https://*.pedimova.test", "https://app.pedimova.test/", "https://app.pedimova.test/x",
 					"app.pedimova.test", "file:///etc", "https://user@app.pedimova.test", "null" })
 	void refusesAnOriginThatIsNotOne(String origin) {
-		assertThatIllegalArgumentException().isThrownBy(() -> new SecurityProperties(List.of(origin), false));
+		assertThatIllegalArgumentException().isThrownBy(() -> new SecurityProperties(List.of(origin), false, null));
 	}
 
 	@Test
 	void takesOriginsWithAPort() {
 		SecurityProperties properties = new SecurityProperties(
-				List.of("http://localhost:4173", "https://app.pedimova.test"), false);
+				List.of("http://localhost:4173", "https://app.pedimova.test"), false, null);
 
 		assertThat(properties.allowedOrigins()).containsExactly("http://localhost:4173", "https://app.pedimova.test");
-		assertThat(new SecurityProperties(null, false).allowedOrigins()).isEmpty();
+		assertThat(new SecurityProperties(null, false, null).allowedOrigins()).isEmpty();
 	}
 
 	@Test
 	void refusesAnOriginInPlainHttpWhereHttpsIsRequired() {
 		assertThatIllegalArgumentException()
-			.isThrownBy(() -> new SecurityProperties(List.of("http://app.pedimova.test"), true))
+			.isThrownBy(() -> new SecurityProperties(List.of("http://app.pedimova.test"), true, null))
 			.withMessageContaining("HTTPS is required");
-		assertThatNoException().isThrownBy(() -> new SecurityProperties(List.of("https://app.pedimova.test"), true));
+		assertThatNoException()
+			.isThrownBy(() -> new SecurityProperties(List.of("https://app.pedimova.test"), true, null));
 	}
 
 	@Test
@@ -50,6 +51,28 @@ class SecuritySettingsTests {
 		assertThatIllegalStateException().isThrownBy(() -> SecurityConfiguration.requireHttps("jwk-set-uri", ""));
 		assertThatNoException()
 			.isThrownBy(() -> SecurityConfiguration.requireHttps("issuer-uri", "https://auth.pedimova.test/realms/p"));
+	}
+
+	// Inside the network of the containers there is no TLS: only the names declared,
+	// which
+	// mean nothing outside it, may be called there.
+	@Test
+	void takesPlainHttpOnlyToTheProgramsOfThePrivateNetwork() {
+		List<String> network = List.of("keycloak");
+
+		assertThatNoException()
+			.isThrownBy(() -> SecurityConfiguration.requireHttps("jwk-set-uri", "http://keycloak:8080/certs", network));
+		for (String address : List.of("http://auth.pedimova.test/certs", "http://keycloak.pedimova.test/certs",
+				"http://keycloak@auth.pedimova.test/certs", "http://other:8080/certs", "ftp://keycloak/certs", "")) {
+			assertThatIllegalStateException().as(address)
+				.isThrownBy(() -> SecurityConfiguration.requireHttps("jwk-set-uri", address, network));
+		}
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "auth.pedimova.test", "10.0.0.7", "*", "http://keycloak", "" })
+	void refusesAPrivateHostThatMayBeOutside(String host) {
+		assertThatIllegalArgumentException().isThrownBy(() -> new SecurityProperties(null, true, List.of(host)));
 	}
 
 }

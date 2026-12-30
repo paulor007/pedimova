@@ -1,5 +1,6 @@
 package br.com.pedimova.payment.core.security;
 
+import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 
@@ -24,6 +25,10 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -53,6 +58,14 @@ class SecurityConfiguration {
 	 */
 	static final Duration CLOCK_TOLERANCE = Duration.ofSeconds(15);
 
+	/**
+	 * What only the other programs of the network call, straight and in plain HTTP: no
+	 * route of the gateway leads to them.
+	 */
+	private static final RequestMatcher CALLS_OF_THE_NETWORK = new OrRequestMatcher(
+			PathPatternRequestMatcher.withDefaults().matcher("/actuator/health/**"),
+			PathPatternRequestMatcher.withDefaults().matcher("/webhooks/provider"));
+
 	@Bean
 	SecurityFilterChain apiSecurity(HttpSecurity http, SecurityProblems problems, SecurityProperties properties,
 			@Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri:}") String issuer,
@@ -60,10 +73,14 @@ class SecurityConfiguration {
 			@Value("${pedimova.provider.address:}") String provider) throws Exception {
 		if (properties.requireHttps()) {
 			requireHttps("spring.security.oauth2.resourceserver.jwt.issuer-uri", issuer);
-			requireHttps("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", keys);
+			requireHttps("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", keys, properties.privateHosts());
 			// It receives the key of this service.
-			requireHttps("pedimova.provider.address", provider);
-			http.redirectToHttps(Customizer.withDefaults());
+			requireHttps("pedimova.provider.address", provider, properties.privateHosts());
+			http.redirectToHttps((https) -> {
+				if (!properties.privateHosts().isEmpty()) {
+					https.requestMatchers(new NegatedRequestMatcher(CALLS_OF_THE_NETWORK));
+				}
+			});
 		}
 		http.csrf(AbstractHttpConfigurer::disable)
 			.sessionManagement((session) -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -112,6 +129,15 @@ class SecurityConfiguration {
 	static void requireHttps(String property, String value) {
 		if (value == null || !value.startsWith("https://")) {
 			throw new IllegalStateException(property + " must use HTTPS when pedimova.security.require-https is on");
+		}
+	}
+
+	/** The same, but for the programs that answer inside the private network. */
+	static void requireHttps(String property, String value, List<String> privateHosts) {
+		boolean inside = value != null && value.startsWith("http://")
+				&& privateHosts.contains(URI.create(value).getHost());
+		if (!inside) {
+			requireHttps(property, value);
 		}
 	}
 
