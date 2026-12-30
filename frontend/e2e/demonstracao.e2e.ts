@@ -50,6 +50,12 @@ import { PROJECT, compose, eventually, run } from "./stack.ts";
 const ROOT = new URL("../../", import.meta.url);
 const DAY = 24 * 60 * 60 * 1000;
 
+/**
+ * Waits as long as the limits take to forget these many requests: a visitor has
+ * twenty a second (demo/limits.conf), and a test asks faster than any person.
+ */
+const paceOf = (requests: number) => delay((requests * 1000) / 20);
+
 /** Runs demo/recreate.sh, and says how it ended and what it told. */
 function recreate(settings: Record<string, string> = {}) {
   const script = spawn("bash", ["demo/recreate.sh"], {
@@ -432,6 +438,7 @@ describe("Todo dia", () => {
         assert.ok(near(payment.createdAt), `${number}: ${payment.createdAt}`);
         assert.ok(near(payment.updatedAt), `${number}: ${payment.updatedAt}`);
       }
+      await paceOf(4);
     }
   });
 
@@ -445,6 +452,7 @@ describe("Todo dia", () => {
       assert.equal(available, FREE_TODAY[sku] ?? 0, sku);
       const { createdAt } = await now<{ createdAt: string }>(`/products/${id}`);
       assert.ok(Date.now() - Date.parse(createdAt) > 30 * DAY, sku);
+      await paceOf(2);
     }
     const movements = await all<{ at: string; kind: string }>(
       "/stock/movements",

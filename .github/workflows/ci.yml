@@ -426,4 +426,7 @@ jobs:
 
       - name: What the containers said
         if: failure()
-        run: docker compose ps -a && docker compose logs --tail 200
+        run: |
+          # Who holds the ports of the door, when it cannot open.
+          sudo ss -tulpn '( sport = :80 or sport = :443 )'
+          docker compose ps -a && docker compose logs --tail 200
