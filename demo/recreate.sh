@@ -58,6 +58,7 @@ say "Writing the dates of the month"
 # data that nobody has seen yet.
 for file in demo/dates/*.sql; do
   database="$(basename "$file" .sql)"
+  # shellcheck disable=SC2016 # The container is the one that knows these names.
   {
     echo "BEGIN;"
     echo "SET LOCAL session_replication_role = replica;"
