@@ -66,6 +66,8 @@ main() {
   [ -z "$(git status --porcelain --untracked-files=no)" ] || stop "Somebody changed the files of this folder: see git status"
   exec 8> /run/lock/pedimova-deploy.lock
   flock -n 8 || stop "Another version is going up"
+  [ "$(systemctl is-active pedimova-demo 2> /dev/null)" != activating ] ||
+    stop "The demonstration is being made anew. Try again in five minutes"
   # If whoever called it goes away, it goes on to the end, and the file tells.
   trap '' HUP
   exec > >(trap '' HUP && tee --output-error=warn --append /var/log/pedimova-deploy.log) 2>&1

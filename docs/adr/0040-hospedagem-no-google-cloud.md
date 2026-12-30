@@ -29,7 +29,7 @@ Um servidor de 8 GB roda a plataforma, mas não tem folga para construir dez ima
 - **A publicação tem data para acabar.** Em 90 dias, ou quando o crédito terminar, a máquina para. Antes disso é preciso decidir entre pagar, mudar de lugar ou tirar o endereço do portfólio. O guia de [operação](../../production/OPERACAO.md) diz o que fazer.
 - A conta de avaliação só deve ser criada com tudo pronto: os 90 dias contam desde a criação.
 - Nada no repositório depende do Google. Outro servidor com Ubuntu, de `root` ou de conta comum, segue o mesmo guia.
-- Uma versão nova tira a demonstração do ar por cerca de 3 minutos, o tempo de refazê-la. Uma que não funciona, por cerca de 10, até a anterior voltar.
+- Uma versão nova tira a demonstração do ar por cerca de 3 minutos, o tempo de refazê-la. Uma que não funciona, por cerca de 6, até a anterior voltar, ou mais, se ela nem chegar a subir.
 - Voltar uma versão não desfaz uma migration do banco. Na demonstração não importa, porque os bancos são refeitos. Num ambiente com dados de verdade, é preciso um backup antes.
 - Os backups e os alertas de memória e de disco ficam para depois da 1.0.0: a demonstração não guarda nada que se perca.
 
