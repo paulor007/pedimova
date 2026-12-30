@@ -4,6 +4,7 @@ import { Logo } from "../components/brand/Logo";
 import { HeaderNav } from "../components/site/HeaderNav";
 import { MobileMenu } from "../components/site/MobileMenu";
 import { ButtonLink } from "../components/ui/ButtonLink";
+import { PageAnnouncer } from "../components/ui/PageAnnouncer";
 import { SkipLink } from "../components/ui/SkipLink";
 import { BRAND } from "../config/brand";
 
@@ -16,6 +17,15 @@ export function PublicLayout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <SkipLink targetId="conteudo" />
+      <PageAnnouncer
+        title={
+          isHomePage
+            ? "Página inicial"
+            : isAccessPage
+              ? "Acessar Plataforma"
+              : "Página não encontrada"
+        }
+      />
 
       <header className="sticky top-0 z-10 border-b border-line bg-canvas">
         <div className="page-container flex h-16 items-center justify-between gap-2 sm:gap-4">

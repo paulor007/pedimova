@@ -287,6 +287,36 @@ describe("the routes of the payments", () => {
   );
 });
 
+describe("the frame of the screens", () => {
+  it("says the name of the screen that opened, and not of the first", async () => {
+    const router = await openApp("/app/produtos", "ADMIN");
+    await expect
+      .element(page.getByRole("heading", { level: 1, name: "Produtos" }))
+      .toBeVisible();
+    // The lists say how many they found the same way.
+    const said = (name: string) =>
+      [...document.querySelectorAll("p[aria-live=polite].sr-only")].filter(
+        (place) => place.textContent === name,
+      ).length;
+    expect(said("Produtos")).toBe(0);
+
+    await router.navigate("/app/clientes");
+
+    await expect.poll(() => said("Clientes")).toBe(1);
+  });
+
+  it("uses no id twice, with the menu of the phone open", async () => {
+    await page.viewport(375, 812);
+    await openApp("/app/produtos", "ADMIN");
+
+    await page.getByRole("button", { name: "Abrir menu" }).click();
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+
+    const ids = [...document.querySelectorAll("[id]")].map(({ id }) => id);
+    expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
+  });
+});
+
 describe("the lab", () => {
   const banner = () =>
     page.getByRole("complementary", { name: "Sessão de laboratório" });

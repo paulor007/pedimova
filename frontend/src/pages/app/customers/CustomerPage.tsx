@@ -12,6 +12,7 @@ import { MaskedTextField } from "../../../components/ui/MaskedTextField";
 import { SelectField } from "../../../components/ui/SelectField";
 import { Skeleton } from "../../../components/ui/Skeleton";
 import { StateMessage } from "../../../components/ui/StateMessage";
+import { touchAreaClasses } from "../../../components/ui/styles";
 import { TextField } from "../../../components/ui/TextField";
 import { TextLink } from "../../../components/ui/TextLink";
 import { useToast } from "../../../components/ui/toast/useToast";
@@ -23,6 +24,7 @@ import {
 } from "../../../domain/customer";
 import { parseId, type CustomerId } from "../../../domain/ids";
 import { can } from "../../../domain/permissions";
+import { cn } from "../../../lib/cn";
 import { formatCount } from "../../../lib/count";
 import { formatDateTime } from "../../../lib/dates";
 import { maskDocument, normalizeDocument } from "../../../lib/documents";
@@ -701,7 +703,10 @@ function OrderHistory({ customerId }: { customerId: CustomerId }) {
             >
               <Link
                 to={orderPath(order.number)}
-                className="rounded-control font-medium text-fg hover:text-accent"
+                className={cn(
+                  "rounded-control font-medium text-fg hover:text-accent",
+                  touchAreaClasses,
+                )}
               >
                 Pedido {order.number}
               </Link>

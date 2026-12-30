@@ -6,6 +6,7 @@ import { InactivityDialog } from "../components/app/InactivityDialog";
 import { MODULE_COLOR } from "../components/app/moduleAppearance";
 import { useAppRouteHandle } from "../components/app/appRouteHandle";
 import { GridBackground } from "../components/ui/GridBackground";
+import { PageAnnouncer } from "../components/ui/PageAnnouncer";
 import { SkipLink } from "../components/ui/SkipLink";
 import { pageTitle } from "../config/brand";
 import type { appLoader } from "../auth/authRoutes";
@@ -25,6 +26,7 @@ export function AppLayout() {
     >
       <title>{pageTitle(title)}</title>
       <SkipLink targetId="conteudo" />
+      <PageAnnouncer title={title} />
 
       {/* Behind the content only: the menu and the top bar cover it. */}
       <GridBackground position="fixed" />

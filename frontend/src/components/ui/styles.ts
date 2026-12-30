@@ -37,5 +37,11 @@ export function fieldControlClasses(invalid: boolean): string {
   );
 }
 
-export const textLinkClasses =
-  "text-accent underline underline-offset-4 hover:no-underline";
+/** On a screen that is touched, the area around the text of a link counts too. */
+export const touchAreaClasses =
+  "relative pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3.25";
+
+export const textLinkClasses = cn(
+  "text-accent underline underline-offset-4 hover:no-underline",
+  touchAreaClasses,
+);
