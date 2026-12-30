@@ -12,6 +12,7 @@ import "./localhost.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { describe, it } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { chromium, type Page } from "playwright";
 
@@ -166,6 +167,9 @@ describe("Quem visita", () => {
       const answer = await login(username, password).catch(() => undefined);
       return answer && "tokens" in answer ? answer : undefined;
     });
+    // Twenty passwords at once, two more each second (demo/limits.conf): the
+    // next tests come from this same visitor, and find it at rest.
+    await delay(10_000);
   });
 });
 
