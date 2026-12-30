@@ -28,7 +28,8 @@
     "e2e:painel": "node --test --test-concurrency=1 e2e/painel.e2e.ts",
     "e2e:acessibilidade": "node --test --test-concurrency=1 e2e/acessibilidade.e2e.ts",
     "e2e:plataforma": "node --test --test-concurrency=1 e2e/plataforma.e2e.ts",
-    "e2e:producao": "node --test --test-concurrency=1 e2e/producao.e2e.ts"
+    "e2e:producao": "node --test --test-concurrency=1 e2e/producao.e2e.ts",
+    "e2e:demonstracao": "node --test --test-concurrency=1 e2e/demonstracao.e2e.ts"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",

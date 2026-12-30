@@ -700,3 +700,17 @@ describe("Sem uma parte", () => {
     assert.ok(closed, "The door takes orders on 2019");
   });
 });
+
+describe("As contas", () => {
+  // Only the public demonstration does otherwise (compose.demo.yaml). It is the
+  // last test: the account stays locked for a while.
+  it("não têm a senha à vista, e se trancam depois de muitas erradas", async () => {
+    const { username, password } = await accountOf("Financeiro");
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      const answer = await login(username, `errada-${attempt}`);
+      assert.ok("refused" in answer);
+      assert.doesNotMatch(answer.refused, /data-senha/);
+    }
+    assert.ok("refused" in (await login(username, password)));
+  });
+});
