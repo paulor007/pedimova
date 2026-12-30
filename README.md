@@ -85,7 +85,9 @@ Da E9 fazem parte a E9.1 (a saúde de cada serviço e o estado dos circuit break
 
 Da E10 fazem parte a E10.1 (a sessão de cada navegador, que viaja com o pedido entre os serviços), a E10.2 (o circuit breaker, a fila de cobranças e a DLQ de cada sessão), a E10.3 (o simulador do provedor: pagar, recusar e repetir uma confirmação), a E10.4 (a tela do laboratório, com seis cenários guiados) e a E10.5 (o [roteiro de verificação](#roteiro-de-verificação-da-e10) e a versão candidata 1.0.0-rc.1), no registro [0035](docs/adr/0035-laboratorio-de-falhas-isolado-por-sessao.md).
 
-A E7 fechou o primeiro marco, o M1 (o fluxo de negócio completo), e a E10, o segundo, o M2 (o sistema completo). A primeira publicação pública é a etapa seguinte; até lá, a execução é local ou em ambientes privados de teste.
+A E7 fechou o primeiro marco, o M1 (o fluxo de negócio completo), e a E10, o segundo, o M2 (o sistema completo). A etapa seguinte é a primeira publicação pública; até lá, a execução é local ou em ambientes privados de teste.
+
+A publicação começou pelo acabamento, a P1: os textos sem termos técnicos fora das telas da plataforma, a acessibilidade conferida em todas as telas, as páginas mais leves (registro [0036](docs/adr/0036-telas-internas-num-pacote-a-parte.md)) e os comentários do código revisados.
 
 Cada entrega só termina quando roda de ponta a ponta com um comando, tem testes no serviço e nas telas, um roteiro de verificação neste README e as suas decisões registradas. As decisões de arquitetura ficam em [`docs/adr`](docs/adr/README.md).
 
@@ -182,7 +184,11 @@ A página pública, a escolha de perfil, a página de entrada do Keycloak e a á
 
 A implementação considera navegação por teclado, foco visível, contraste, descrições acessíveis e preferência por movimento reduzido.
 
-As verificações de acessibilidade e desempenho acompanham o desenvolvimento.
+O alvo é o nível AA da WCAG 2.1. No celular, tudo o que se toca tem ao menos 44 por 44 px, e um leitor de tela ouve o nome de cada página que abre. Os testes de ponta a ponta conferem isso e percorrem as telas com o teclado. Leitores de tela de verdade e o Safari de um aparelho da Apple ainda não foram usados nas verificações.
+
+**Desempenho**
+
+As telas internas ficam num arquivo separado das páginas públicas, e o HTML adianta os arquivos que virão em seguida (registro [0036](docs/adr/0036-telas-internas-num-pacote-a-parte.md)). A tela guarda o lugar do que ainda está carregando, para nada saltar quando chega.
 
 **Responsividade**
 
@@ -703,11 +709,12 @@ Com a plataforma de pé, um cliente ativo e um produto ativo com 10 unidades no 
 | `npm run e2e:laboratorio` | Executa o teste de ponta a ponta do laboratório |
 | `npm run e2e:acesso`   | Executa o teste de ponta a ponta do acesso       |
 | `npm run e2e:inatividade` | Executa o teste de ponta a ponta da inatividade |
+| `npm run e2e:acessibilidade` | Executa o teste de ponta a ponta da acessibilidade |
 | `npm run e2e:plataforma` | Executa o teste de ponta a ponta da plataforma no Docker |
 
 Para rodar os testes de componentes em outros navegadores, instale-os com `npx playwright install firefox webkit` e indique quais usar: `TEST_BROWSERS=firefox,webkit npx vitest run --project browser`.
 
-Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque, dos pedidos, dos pagamentos, da entrega, dos e-mails, do Painel, dos eventos, do monitoramento, do laboratório e do acesso. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
+Os testes de ponta a ponta usam o Chromium, o Firefox e o WebKit sobre a plataforma inteira, entrando com as contas do realm. A CI roda no Chromium os da plataforma, dos cadastros, do estoque, dos pedidos, dos pagamentos, da entrega, dos e-mails, do Painel, dos eventos, do monitoramento, do laboratório, do acesso e da acessibilidade. Eles criam registros e param partes da plataforma: rode-os numa pilha descartável, com outro nome de projeto, e com a de costume parada, porque as portas são as mesmas:
 
 ```bash
 docker compose stop
@@ -726,10 +733,11 @@ E2E_COMPOSE_PROJECT=pedimova-e2e npm run e2e:laboratorio
 npm run e2e
 npm run e2e:acesso
 npm run e2e:inatividade
+npm run e2e:acessibilidade
 docker compose -p pedimova-e2e down -v
 ```
 
-- `e2e/plataforma.e2e.ts` prova o que o comando único sobe: cada parte pronta, só as portas previstas e só neste computador, o caminho das telas ao serviço, o que o gateway não abre, o serviço que para e volta, as métricas de cada programa no Grafana, e nenhum dado pessoal nelas nem no log de nenhum contêiner. Ele só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
+- `e2e/plataforma.e2e.ts` prova o que o comando único sobe: cada parte pronta, só as portas previstas e só neste computador, o caminho das telas ao serviço, o que o gateway não abre, o que o servidor das telas comprime e adianta, o serviço que para e volta, as métricas de cada programa no Grafana, e nenhum dado pessoal nelas nem no log de nenhum contêiner. Ele só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/masterdata.e2e.ts` usa as telas de produtos e de clientes, do cadastro à volta para a lista com os filtros, à pergunta antes de sair sem salvar, ao menu de ações e à exclusão definitiva. Com `E2E_DB_CONTAINER`, o nome do contêiner do PostgreSQL, prova também que um cadastro já usado não sai e que a exclusão fica registrada. O que se copia vai à área de transferência do Chromium e, no Firefox e no WebKit, a uma de teste. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam.
 - `e2e/estoque.e2e.ts` prova o estoque: o produto que chega sozinho e acompanha o cadastro, os ajustes com o nome de quem fez, o disponível que não fica abaixo de zero nem com saídas simultâneas, o pedido repetido que vale uma vez, a matriz de perfis, o produto com movimentação que não pode ser excluído e a rota interna que o gateway não abre. Para o serviço de cadastros, o RabbitMQ, o banco do estoque e o próprio estoque, um de cada vez, e confere que nada se perde nem é gravado pela metade. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/pedidos.e2e.ts` prova os pedidos: a criação com o preço do dia, o cliente e os produtos marcados como usados, a mesma criação pedida várias vezes juntas, a matriz de perfis, a reserva de todos os itens ou de nenhum, as últimas unidades disputadas por vários pedidos, o cancelamento que devolve as unidades uma vez e o rastro de um pedido por todos os serviços, sem dados do cliente. Para o serviço de cadastros, o de estoque, o RabbitMQ e o Jaeger, um de cada vez. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
@@ -742,6 +750,7 @@ docker compose -p pedimova-e2e down -v
 - `e2e/laboratorio.e2e.ts` prova o laboratório, com duas sessões e pedidos comuns ao mesmo tempo: cada falha só atinge os pedidos da sessão que a ligou, o circuito dela abre sozinho, tudo volta quando a falha se desliga, o código da sessão não abre nada, são cinco vagas, e só quem provocou uma mensagem com falha decide sobre ela. Não para nenhum contêiner. Espera o prazo de 2 minutos de um PIX de verdade. Também só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/acesso.e2e.ts` prova o acesso: a página de entrada de cada perfil e a entrada nos quatro, a senha errada, o endereço direto sem sessão, a conta sem o perfil escolhido, o perfil sem permissão na tela e na API, os dados do navegador alterados, a recarga, a saída e a API com tokens reais, inválidos e de outro destino. Com `E2E_KEYCLOAK_ADMIN_PASSWORD` (a senha da conta do console do Keycloak, cujo usuário vai em `E2E_KEYCLOAK_ADMIN_USER` quando não é `admin`), prova também o bloqueio depois de senhas erradas e a sessão encerrada pelo Keycloak com as telas abertas; com `E2E_KEYCLOAK_CONTAINER` (o nome do contêiner), para e sobe o Keycloak para provar que ninguém entra sem ele. Essas três provas mudam o realm por um momento: rode-as num Keycloak descartável.
 - `e2e/inatividade.e2e.ts` prova o fim da sessão depois de 30 minutos sem interação, com o relógio do navegador adiantado pelo próprio teste: duas abas, o aviso aos 28 minutos, continuar numa aba, o fim em todas e no Keycloak, o computador que acorda além do limite, a recarga que não restaura a sessão, a chamada sem token enquanto o fim está a caminho, a tela que não abre com uma renovação terminada depois do limite, a recarga pouco antes do limite que não pede a sessão depois dele, a renovação que chega depois do fim e não reabre a conta anterior e o fim que não espera por um formulário com alterações não salvas. Ele responde às chamadas da API por conta própria e precisa só das telas e do Keycloak.
+- `e2e/acessibilidade.e2e.ts` prova que, no celular, tudo o que se toca tem 44 px, que o teclado percorre as telas com o foco à vista, na ida e na volta, e que o nome de cada página que abre é dito a quem não a vê. No WebKit, o teclado não é testado: ali, como no Safari, a tecla Tab passa só pelos campos.
 
 `E2E_APP_URL` e `E2E_API_URL` indicam outros endereços das telas e da API (por padrão, `http://localhost:5173` e `http://127.0.0.1:8080/api`), `E2E_AUTH_URL` indica outro Keycloak (por padrão, `http://localhost:8180/realms/pedimova`), `E2E_PROVIDER_URL`, outro provedor simulado (por padrão, `http://127.0.0.1:8085`), `E2E_MAIL_URL`, outra caixa de teste (por padrão, `http://localhost:8025`), `E2E_TRACES_URL`, outro Jaeger (por padrão, `http://localhost:16686`), `E2E_METRICS_URL` e `E2E_GRAFANA_URL`, outro Prometheus e outro Grafana (por padrão, `http://127.0.0.1:9090` e `http://127.0.0.1:3000`), `E2E_BROWSERS` escolhe os navegadores (por padrão, os três) e `E2E_SCREENSHOTS`, uma pasta, guarda uma captura de cada passo.
 

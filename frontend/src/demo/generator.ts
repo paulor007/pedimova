@@ -206,8 +206,8 @@ export function generateDemoData(
   }
 
   /* What the other areas do when an order changes ------------------------ */
-  // In Etapa 7 these steps travel as events between the services; here they
-  // run at once, in the order the saga runs them.
+  // Between the services these steps travel as events; here they run at once,
+  // in the order the saga runs them.
 
   function sendEmail(order: Order, delivered: boolean, at: IsoDateTime): void {
     data.notifications.push(
@@ -443,8 +443,7 @@ export function generateDemoData(
         });
         return;
       }
-      // The rules of the registers come in Etapa 8; until then the generator
-      // makes the same change they will make.
+      // The same change the masterdata service makes.
       case "CUSTOMER_DEACTIVATED": {
         const customer = customerNamed(step.customer);
         replace(data.customers, (c) => c.id === customer.id, {
