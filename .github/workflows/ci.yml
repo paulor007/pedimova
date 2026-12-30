@@ -344,6 +344,10 @@ jobs:
         run: npm run e2e:acesso
         working-directory: frontend
 
+      - name: End of an unused session
+        run: npm run e2e:inatividade
+        working-directory: frontend
+
       - name: Keyboard, touch and page names
         run: npm run e2e:acessibilidade
         working-directory: frontend
