@@ -1,4 +1,5 @@
 import { Database, EyeOff, Users } from "lucide-react";
+import { useEffect } from "react";
 import {
   Form,
   useActionData,
@@ -23,7 +24,7 @@ const NOTES = [
   {
     icon: EyeOff,
     title: "O que não pode, não aparece",
-    text: "Menus e botões sem permissão não aparecem, e a API recusa o que o perfil não pode fazer.",
+    text: "Menus e botões sem permissão não aparecem, e a plataforma recusa o que o perfil não pode fazer.",
   },
   {
     icon: Users,
@@ -41,6 +42,11 @@ export function AccessPage() {
   const { session, returnPath, notice } = useLoaderData<typeof accessLoader>();
   const actionData = useActionData<typeof accessAction>();
   const navigation = useNavigation();
+
+  // The internal area comes while the person chooses and types the password.
+  useEffect(() => {
+    void import("../screens");
+  }, []);
 
   const isEntering = navigation.state !== "idle";
   const enteringProfile = navigation.formData?.get("profile");

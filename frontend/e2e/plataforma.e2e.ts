@@ -184,6 +184,53 @@ describe("A plataforma com um comando", () => {
     assert.equal((await fetch(`${APP_URL}/assets/nada.js`)).status, 404);
   });
 
+  it("adianta o que a página vai pedir, e comprime o que é grande", async () => {
+    const page = await (await fetch(`${APP_URL}/`)).text();
+    const early = [
+      ...page.matchAll(
+        /<link rel="(modulepreload|preload)"[^>]*href="([^"]+)"/g,
+      ),
+    ];
+    assert.ok(
+      early.some(([, , file]) => /\/start-/.test(file)),
+      page,
+    );
+    assert.ok(
+      early.some(([, , file]) => file.endsWith(".woff2")),
+      page,
+    );
+    // The internal area is not for the public page.
+    assert.doesNotMatch(page, /\/screens-/);
+
+    for (const [, kind, file] of early) {
+      const got = await fetch(`${APP_URL}${file}`);
+      assert.equal(got.status, 200, file);
+      if (kind === "modulepreload") {
+        assert.equal(got.headers.get("Content-Encoding"), "gzip", file);
+        assert.match(got.headers.get("Vary") ?? "", /Accept-Encoding/);
+      }
+    }
+  });
+
+  it("não comprime as respostas da API, que levam a versão no ETag", async () => {
+    const api = apiAs("Administrador");
+    const created = await api.post("/customers", {
+      data: customer(newCpf(), `etag${Date.now()}`),
+    });
+    assert.equal(created.status(), 201);
+    const { id } = (await created.json()) as { id: string };
+    await api.dispose();
+
+    // As a browser asks: through the server of the screens, accepting gzip.
+    const { access_token } = await tokensOf("Administrador");
+    const read = await fetch(`${APP_URL}/api/customers/${id}`, {
+      headers: { Authorization: `Bearer ${access_token}` },
+    });
+    assert.equal(read.status, 200);
+    assert.equal(read.headers.get("Content-Encoding"), null);
+    assert.match(read.headers.get("ETag") ?? "", /^"\d+"$/);
+  });
+
   it("só deixa passar uma chamada com token, e a leva ao serviço", async () => {
     for (const base of [`${APP_URL}/api`, API_URL]) {
       for (const path of [

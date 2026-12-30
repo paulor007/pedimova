@@ -12,7 +12,7 @@ const STEPS = [
   },
   {
     title: "Veja o que ele pode fazer",
-    text: "O menu, as ações e a API seguem as permissões da conta.",
+    text: "O menu e as ações seguem as permissões da conta.",
   },
 ];
 

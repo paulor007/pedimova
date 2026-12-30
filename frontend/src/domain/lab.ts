@@ -23,7 +23,7 @@ export const LAB_FAULT = {
   MAIL_FAILING: {
     label: "Falha no envio de e-mail",
     effect:
-      "Nenhum e-mail sai. Depois de cinco tentativas, a mensagem vai para a DLQ.",
+      "Nenhum e-mail sai. Depois de cinco tentativas, a mensagem vai para a DLQ, a fila das que falharam.",
   },
 } as const;
 

@@ -60,7 +60,7 @@ export async function renderScreen({
         HydrateFallback: () => null,
         element: (
           // The same space at the sides as in the layout.
-          <LabSessionContext value={labSession}>
+          <LabSessionContext value={{ session: labSession, asking: false }}>
             <main className="page-container">
               <Outlet />
             </main>

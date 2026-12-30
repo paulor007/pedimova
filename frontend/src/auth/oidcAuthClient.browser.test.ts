@@ -48,7 +48,7 @@ const { ErrorTimeout, FakeUserManager } = vi.hoisted(() => {
       return this.user;
     }
 
-    /** Waits until the test answers it with answerRenewal. */
+    /** Waits until the test answers it, through renewal. */
     signinSilent() {
       return new Promise<object>((resolve, reject) => {
         this.renewal = { resolve, reject };

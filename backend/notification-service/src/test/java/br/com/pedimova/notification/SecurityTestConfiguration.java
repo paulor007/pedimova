@@ -14,7 +14,7 @@ import org.springframework.test.context.DynamicPropertyRegistrar;
  * The service checks tokens against TestIdentityProvider instead of the Keycloak of
  * compose.yaml, with the same decoder and the same checks.
  *
- * The tests of the payments are about the payments, so the MockMvc
+ * The tests of the e-mails are about the e-mails, so the MockMvc
  * of their context sends, unless a request says otherwise, the token of an account with
  * the ADMIN profile, the one that may do everything there. What each profile may do,
  * and what happens without a token, is the subject of the tests in core.security, which

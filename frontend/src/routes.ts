@@ -15,31 +15,9 @@ import {
   type AppModuleId,
 } from "./components/app/appNavigation";
 import type { AppRouteHandle } from "./components/app/appRouteHandle";
-import { AppLayout } from "./layouts/AppLayout";
 import { PublicLayout } from "./layouts/PublicLayout";
-import { AppErrorPage } from "./pages/app/AppErrorPage";
-import { AppNotFoundPage } from "./pages/app/AppNotFoundPage";
-import { DashboardPage } from "./pages/app/dashboard/DashboardPage";
-import {
-  CustomerPage,
-  NewCustomerPage,
-} from "./pages/app/customers/CustomerPage";
-import { CustomersPage } from "./pages/app/customers/CustomersPage";
-import { EventPage } from "./pages/app/events/EventPage";
-import { EventsPage } from "./pages/app/events/EventsPage";
-import { InventoryPage } from "./pages/app/inventory/InventoryPage";
-import { LabPage } from "./pages/app/lab/LabPage";
-import { MonitoringPage } from "./pages/app/monitoring/MonitoringPage";
-import { NewOrderPage } from "./pages/app/orders/NewOrderPage";
-import { OrderPage } from "./pages/app/orders/OrderPage";
-import { OrdersPage } from "./pages/app/orders/OrdersPage";
-import { PaymentPage } from "./pages/app/payments/PaymentPage";
-import { PaymentsPage } from "./pages/app/payments/PaymentsPage";
-import { NewProductPage, ProductPage } from "./pages/app/products/ProductPage";
-import { ProductsPage } from "./pages/app/products/ProductsPage";
 import { AccessPage } from "./pages/AccessPage";
 import { AuthPendingPage } from "./pages/AuthPendingPage";
-import { DesignSystemPage } from "./pages/DesignSystemPage";
 import { ErrorPage } from "./pages/ErrorPage";
 import type { Permission } from "./domain/permissions";
 import { HomePage } from "./pages/HomePage";
@@ -47,8 +25,25 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 
 // Development-only tools: they never reach the production build.
 const developmentRoutes: RouteObject[] = import.meta.env.DEV
-  ? [{ path: "design-system", Component: DesignSystemPage }]
+  ? [
+      {
+        path: "design-system",
+        lazy: async () => ({
+          Component: (await import("./pages/DesignSystemPage"))
+            .DesignSystemPage,
+        }),
+      },
+    ]
   : [];
+
+/**
+ * A screen of the internal area. All of them come in one file, which the
+ * public pages do not wait for: the first screen brings the others, and going
+ * from one to another asks for nothing else.
+ */
+function internal(name: keyof typeof import("./screens")) {
+  return async () => ({ Component: (await import("./screens"))[name] });
+}
 
 /**
  * Access check and title of a module screen, both read from its menu item,
@@ -87,7 +82,7 @@ function renderNothing() {
 }
 
 /**
- * Every route of the application. The browser router of main.tsx is made
+ * Every route of the application. The browser router of start.tsx is made
  * from them, and the tests of the screens open them in a memory router.
  */
 export const routes: RouteObject[] = [
@@ -123,103 +118,105 @@ export const routes: RouteObject[] = [
   {
     id: APP_ROUTE_ID,
     path: "/app",
-    Component: AppLayout,
+    lazy: internal("AppLayout"),
     ErrorBoundary: ErrorPage,
     HydrateFallback: renderNothing,
     loader: appLoader,
     children: [
       {
         // Errors of a screen render inside the layout, keeping the menu.
-        ErrorBoundary: AppErrorPage,
+        lazy: async () => ({
+          ErrorBoundary: (await import("./screens")).AppErrorPage,
+        }),
         children: [
           {
             index: true,
-            Component: DashboardPage,
+            lazy: internal("DashboardPage"),
             ...moduleScreen("dashboard"),
           },
           {
             path: "pedidos",
-            Component: OrdersPage,
+            lazy: internal("OrdersPage"),
             ...moduleScreen("orders"),
           },
           {
             path: "pedidos/novo",
-            Component: NewOrderPage,
+            lazy: internal("NewOrderPage"),
             ...recordScreen("orders", "Novo pedido", "orders:create"),
           },
           {
             path: "pedidos/:numero",
-            Component: OrderPage,
+            lazy: internal("OrderPage"),
             ...recordScreen("orders", "Pedido"),
           },
           {
             path: "clientes",
-            Component: CustomersPage,
+            lazy: internal("CustomersPage"),
             ...moduleScreen("customers"),
           },
           {
             path: "clientes/novo",
-            Component: NewCustomerPage,
+            lazy: internal("NewCustomerPage"),
             ...recordScreen("customers", "Novo cliente", "customers:manage"),
           },
           {
             path: "clientes/:id",
-            Component: CustomerPage,
+            lazy: internal("CustomerPage"),
             ...recordScreen("customers", "Cliente"),
           },
           {
             path: "produtos",
-            Component: ProductsPage,
+            lazy: internal("ProductsPage"),
             ...moduleScreen("products"),
           },
           {
             path: "produtos/novo",
-            Component: NewProductPage,
+            lazy: internal("NewProductPage"),
             ...recordScreen("products", "Novo produto", "products:manage"),
           },
           {
             path: "produtos/:id",
-            Component: ProductPage,
+            lazy: internal("ProductPage"),
             ...recordScreen("products", "Produto"),
           },
           {
             path: "estoque",
-            Component: InventoryPage,
+            lazy: internal("InventoryPage"),
             ...moduleScreen("inventory"),
           },
           {
             path: "pagamentos",
-            Component: PaymentsPage,
+            lazy: internal("PaymentsPage"),
             ...moduleScreen("payments"),
           },
           {
             path: "pagamentos/:id",
-            Component: PaymentPage,
+            lazy: internal("PaymentPage"),
             ...recordScreen("payments", "Pagamento"),
           },
           {
             path: "eventos",
-            Component: EventsPage,
+            lazy: internal("EventsPage"),
             ...moduleScreen("events"),
           },
           {
             path: "eventos/:id",
-            Component: EventPage,
+            lazy: internal("EventPage"),
             ...recordScreen("events", "Evento"),
           },
           {
             path: "monitoramento",
-            Component: MonitoringPage,
+            lazy: internal("MonitoringPage"),
             ...moduleScreen("monitoring"),
           },
           {
             path: "laboratorio",
-            Component: LabPage,
+            lazy: internal("LabPage"),
             ...moduleScreen("lab"),
           },
           {
             path: "*",
-            Component: AppNotFoundPage,
+            lazy: internal("AppNotFoundPage"),
             handle: { title: "Página não encontrada" } satisfies AppRouteHandle,
           },
         ],

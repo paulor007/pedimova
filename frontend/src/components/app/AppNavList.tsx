@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { NavLink } from "react-router";
 import type { UserProfile } from "../../domain/userProfile";
 import { cn } from "../../lib/cn";
@@ -17,10 +18,13 @@ export function AppNavList({
   collapsed = false,
   onNavigate,
 }: AppNavListProps) {
+  // The menu of the phone and the one at the side are both in the page.
+  const menuId = useId();
+
   return (
     <div className="grid gap-6">
       {navigationFor(profile).map((group) => {
-        const labelId = `menu-grupo-${group.id}`;
+        const labelId = `${menuId}-${group.id}`;
 
         return (
           <div key={group.id}>

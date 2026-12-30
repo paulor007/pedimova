@@ -78,8 +78,8 @@ export function OperationPanel({ profile }: { profile: UserProfile }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {indicators.value !== undefined && indicators.error === undefined && (
-            <UpToDate />
+          {indicators.error === undefined && (
+            <UpToDate waiting={indicators.value === undefined} />
           )}
           <PeriodChoice value={period} onChange={choose} />
         </div>

@@ -224,7 +224,12 @@ export function EventsPage() {
     <div className="grid gap-6">
       <ScreenHeader
         module="events"
-        action={page && <UpToDate failing={list.error !== undefined} />}
+        action={
+          <UpToDate
+            waiting={page === undefined}
+            failing={list.error !== undefined}
+          />
+        }
       >
         <p className="max-w-2xl text-fg-muted">
           O que cada serviço avisou aos outros, do mais recente ao mais antigo,

@@ -99,10 +99,9 @@ export async function fillLogin(
 }
 
 /**
- * Presses "Entrar como" of a profile on the access page. A card takes its
- * place when it comes into sight, 20 px above where it was: the pointer
- * goes there first, and the press aims at the card already in place. A
- * press aimed before that lands on the edge of the button.
+ * Presses "Entrar como" of a profile on the access page. A card moves up
+ * 20 px as it comes into sight: the pointer goes there first, and the press
+ * aims at the card already in place.
  */
 export async function chooseProfile(page: Page, profile: Profile) {
   const button = page.getByRole("button", { name: `Entrar como ${profile}` });

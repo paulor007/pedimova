@@ -178,7 +178,8 @@ export function RecordPicker<T>({
                     onMouseMove={() => setActive(index)}
                     className={cn(
                       "cursor-pointer px-3.5 py-2.5 text-sm",
-                      index === active && "bg-accent/10",
+                      // The quieter text would be too faint over the mark.
+                      index === active && "bg-accent/10 **:text-fg",
                     )}
                   >
                     {renderOption(record)}

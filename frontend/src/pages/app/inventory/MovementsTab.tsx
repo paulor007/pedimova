@@ -6,6 +6,7 @@ import { Card } from "../../../components/ui/Card";
 import { CardList } from "../../../components/ui/CardList";
 import { DataTable, type Column } from "../../../components/ui/DataTable";
 import { Pagination } from "../../../components/ui/Pagination";
+import { SelectField } from "../../../components/ui/SelectField";
 import { StateMessage } from "../../../components/ui/StateMessage";
 import { TextLink } from "../../../components/ui/TextLink";
 import { parseId, type ProductId } from "../../../domain/ids";
@@ -31,6 +32,12 @@ import {
 } from "./inventoryPaths";
 
 const DIRECTIONS = ["desc", "asc"] as const;
+
+/** For the cards, which have no column to press. */
+const SORT_OPTIONS = [
+  { value: "desc", label: "Mais recentes" },
+  { value: "asc", label: "Mais antigas" },
+];
 
 type MovementFilters = {
   /** This list has no search */
@@ -84,7 +91,7 @@ const COLUMNS: readonly Column<MovementRow>[] = [
     id: "product",
     header: "Produto",
     cell: (row) => (
-      <span className="block max-w-64 min-w-40 whitespace-normal wrap-anywhere">
+      <span className="block max-w-64 min-w-36 whitespace-normal wrap-anywhere">
         {row.product.name}{" "}
         <span className="block font-mono text-xs font-normal text-fg-muted">
           {row.product.sku}
@@ -96,7 +103,7 @@ const COLUMNS: readonly Column<MovementRow>[] = [
     id: "kind",
     header: "Tipo",
     cell: (row) => (
-      <span className="block max-w-80 min-w-48 whitespace-normal wrap-anywhere">
+      <span className="block max-w-80 min-w-40 whitespace-normal wrap-anywhere">
         {kindOf(row)}{" "}
         {row.reason && (
           <span className="block text-xs text-fg-muted">{row.reason}</span>
@@ -129,8 +136,18 @@ const COLUMNS: readonly Column<MovementRow>[] = [
 ];
 
 /** To the order that reserved the units, gave them back or took them (T11). */
-function OrderLink({ number }: { number: number }) {
-  return <TextLink to={orderPath(number)}>Pedido {number}</TextLink>;
+function OrderLink({
+  number,
+  className,
+}: {
+  number: number;
+  className?: string;
+}) {
+  return (
+    <TextLink to={orderPath(number)} className={className}>
+      Pedido {number}
+    </TextLink>
+  );
 }
 
 function MovementCard({ row }: { row: MovementRow }) {
@@ -206,6 +223,20 @@ export function MovementsTab() {
         </div>
       )}
 
+      <div className="w-full sm:w-44 xl:hidden">
+        <SelectField
+          label="Ordenar por"
+          name="ordem"
+          options={SORT_OPTIONS}
+          value={direction}
+          onChange={(event) =>
+            update({
+              direction: event.target.value as SortDirection,
+            })
+          }
+        />
+      </div>
+
       <div aria-busy={list.status === "loading"} className="min-w-0">
         {list.status === "loading" && <ListSkeleton />}
 
@@ -243,7 +274,7 @@ export function MovementsTab() {
 
         {page && page.total > 0 && (
           <>
-            <div className="hidden lg:block">
+            <div className="hidden xl:block">
               <DataTable
                 caption="Movimentações"
                 columns={COLUMNS}
@@ -251,11 +282,12 @@ export function MovementsTab() {
                 getRowKey={(row) => row.id}
                 getRowHref={productHref}
                 linkColumnId="product"
+                dense
                 sort={{ columnId: "at", direction }}
                 onSortChange={(sort) => update({ direction: sort.direction })}
               />
             </div>
-            <div className="lg:hidden">
+            <div className="xl:hidden">
               <CardList
                 label="Movimentações"
                 rows={page.items}
@@ -264,9 +296,10 @@ export function MovementsTab() {
                 renderCard={(row) => <MovementCard row={row} />}
                 renderActions={(row) =>
                   row.origin.kind === "ORDER" && (
-                    <span className="text-sm">
-                      <OrderLink number={row.origin.number} />
-                    </span>
+                    <OrderLink
+                      number={row.origin.number}
+                      className="-my-2 inline-flex min-h-11 items-center text-sm"
+                    />
                   )
                 }
               />

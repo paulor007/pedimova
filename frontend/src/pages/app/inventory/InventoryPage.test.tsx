@@ -596,6 +596,40 @@ describe("the movements (RF10)", () => {
       .toMatchObject({ direction: "asc" });
   });
 
+  it("turn around by a field where they are cards", async () => {
+    await page.viewport(1024, 800);
+    const inventory = await withMovements();
+    const { router } = await openStock(inventory, {
+      path: "/app/estoque?aba=movimentacoes",
+    });
+
+    await userEvent.selectOptions(
+      page.getByRole("combobox", { name: "Ordenar por" }),
+      "Mais antigas",
+    );
+
+    await expect
+      .poll(() => router.state.location.search)
+      .toBe("?aba=movimentacoes&sentido=asc");
+    await expect
+      .poll(() => inventory.movements.mock.lastCall?.[0])
+      .toMatchObject({ direction: "asc" });
+  });
+
+  it("fit a small computer, whole", async () => {
+    await page.viewport(1280, 800);
+    await openStock(await withMovements(), {
+      path: "/app/estoque?aba=movimentacoes",
+    });
+
+    await expect.element(history()).toBeVisible();
+    const table = history().element();
+    const room = table.parentElement as HTMLElement;
+    // What the menu at the side, which is not here, leaves for the table.
+    room.style.width = "876px";
+    expect(room.scrollWidth).toBeLessThanOrEqual(room.clientWidth);
+  });
+
   it("fit a phone", async () => {
     await page.viewport(375, 812);
     await openStock(await withMovements(), {

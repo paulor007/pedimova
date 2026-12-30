@@ -26,6 +26,7 @@
     "e2e:monitoramento": "node --test --test-concurrency=1 e2e/monitoramento.e2e.ts",
     "e2e:laboratorio": "node --test --test-concurrency=1 e2e/laboratorio.e2e.ts",
     "e2e:painel": "node --test --test-concurrency=1 e2e/painel.e2e.ts",
+    "e2e:acessibilidade": "node --test --test-concurrency=1 e2e/acessibilidade.e2e.ts",
     "e2e:plataforma": "node --test --test-concurrency=1 e2e/plataforma.e2e.ts"
   },
   "dependencies": {

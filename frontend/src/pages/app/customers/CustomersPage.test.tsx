@@ -379,9 +379,10 @@ describe("the customer list for each profile", () => {
   });
 });
 
-describe("the customer list on a phone", () => {
+// Beside the menu, the table does not fit a window of 1024 px.
+describe.each([390, 1024])("the customer list at %i px", (width) => {
   it("shows cards and the order to choose", async () => {
-    await page.viewport(390, 844);
+    await page.viewport(width, 844);
     const { service, queries } = customersOver(CUSTOMERS);
     await showCustomers(service);
 

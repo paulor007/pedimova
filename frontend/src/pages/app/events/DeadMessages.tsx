@@ -128,7 +128,7 @@ export function DeadMessages({ dead, onDecided }: DeadMessagesProps) {
       </div>
 
       <div>
-        <PanelPart part={dead} placeholder={<Skeleton className="h-14" />}>
+        <PanelPart part={dead} placeholder={<Skeleton className="h-5" />}>
           {({ messages, total }) =>
             total === 0 ? (
               <p className="flex items-center gap-2 text-sm">

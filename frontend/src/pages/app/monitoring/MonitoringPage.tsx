@@ -53,7 +53,10 @@ export function MonitoringPage() {
       <ScreenHeader
         module="monitoring"
         action={
-          health.value && <UpToDate failing={health.error !== undefined} />
+          <UpToDate
+            waiting={health.value === undefined}
+            failing={health.error !== undefined}
+          />
         }
       >
         <p className="max-w-2xl text-fg-muted">
@@ -156,7 +159,8 @@ function Platform({ health }: { health: PlatformHealth }) {
               Filas de mensagens
             </h2>
             <p className="text-sm text-fg-muted">
-              O que um serviço avisou e o outro ainda vai tratar.
+              O que um serviço avisou e o outro ainda vai tratar. A DLQ guarda
+              as mensagens que falharam e esperam uma decisão.
             </p>
           </div>
           {health.queues === null ? (

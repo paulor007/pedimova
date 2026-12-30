@@ -20,7 +20,7 @@ export function ScrollReveal({
     <div
       ref={elementRef}
       className={cn(
-        "motion-safe:transition-[opacity,transform] motion-safe:duration-[600ms] motion-safe:ease-out",
+        "motion-safe:transition-[opacity,translate] motion-safe:duration-[600ms] motion-safe:ease-out",
         hasEnteredViewport
           ? "motion-safe:translate-y-0 motion-safe:opacity-100"
           : "motion-safe:translate-y-5 motion-safe:opacity-0",
