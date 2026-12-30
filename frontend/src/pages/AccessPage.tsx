@@ -23,7 +23,7 @@ const NOTES = [
   {
     icon: EyeOff,
     title: "O que não pode, não aparece",
-    text: "Menus e botões sem permissão não aparecem, e a API recusa o que o perfil não pode fazer.",
+    text: "Menus e botões sem permissão não aparecem, e a plataforma recusa o que o perfil não pode fazer.",
   },
   {
     icon: Users,

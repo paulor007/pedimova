@@ -102,7 +102,7 @@ const FAILURE = new Map(
     NotificationGivenUpException: "Falha ao enviar o e-mail",
     MailNotSentException: "O servidor de e-mail não aceitou a mensagem",
     RetryNotKeptException: "A próxima tentativa não pôde ser agendada",
-    ReceiptNotKeptException: "O RabbitMQ não confirmou o registro",
+    ReceiptNotKeptException: "A fila não confirmou o registro",
     CannotCreateTransactionException: "O banco do serviço não respondeu",
     PSQLException: "O banco do serviço recusou ou não respondeu",
     StreamReadException: "O conteúdo da mensagem não pôde ser lido",

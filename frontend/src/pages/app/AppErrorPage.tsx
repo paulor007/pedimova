@@ -12,7 +12,7 @@ import { AppNotFoundPage } from "./AppNotFoundPage";
 /** Short reference the visitor can report, without exposing internals. */
 function errorCode(error: unknown): string {
   if (isRouteErrorResponse(error)) {
-    return `HTTP ${error.status}`;
+    return `erro ${error.status}`;
   }
 
   return error instanceof Error ? error.name : "UnknownError";
