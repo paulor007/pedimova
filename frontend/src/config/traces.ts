@@ -1,17 +1,23 @@
 import type { IsoDateTime } from "../domain/common";
+import { supportPage } from "./supportPage";
 
 /** The Jaeger of compose.yaml, where VITE_TRACES_URL does not say another. */
-const TRACES_URL =
-  import.meta.env.VITE_TRACES_URL?.trim() || "http://localhost:16686";
+const TRACES_URL = supportPage(
+  import.meta.env.VITE_TRACES_URL,
+  "http://localhost:16686",
+);
 
-/** The address where Jaeger shows one trace, by its id. */
-export function traceUrl(traceId: string, base: string = TRACES_URL): string {
-  return `${base.replace(/\/+$/, "")}/trace/${traceId}`;
+/** The address where Jaeger shows one trace, by its id, if there is a Jaeger. */
+export function traceUrl(
+  traceId: string,
+  base: string | null = TRACES_URL,
+): string | null {
+  return base && `${base.replace(/\/+$/, "")}/trace/${traceId}`;
 }
 
 /** The address where Jaeger lets one look for any trace. */
-export function tracesUrl(base: string = TRACES_URL): string {
-  return `${base.replace(/\/+$/, "")}/search`;
+export function tracesUrl(base: string | null = TRACES_URL): string | null {
+  return base && `${base.replace(/\/+$/, "")}/search`;
 }
 
 /** Around the first and the last change: the calls start a little before. */
@@ -28,8 +34,9 @@ export function orderTracesUrl(
     createdAt: IsoDateTime;
     updatedAt: IsoDateTime;
   }>,
-  base: string = TRACES_URL,
-): string {
+  base: string | null = TRACES_URL,
+): string | null {
+  if (base === null) return null;
   const query = new URLSearchParams({
     service: "order-service",
     tags: JSON.stringify({ "pedimova.order.number": String(order.number) }),

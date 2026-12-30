@@ -3,16 +3,15 @@ import { expect, it } from "vitest";
 import { orderTracesUrl } from "./traces";
 
 it("asks Jaeger for the calls and events of one order, in its period", () => {
-  const url = new URL(
-    orderTracesUrl(
-      {
-        number: 1042,
-        createdAt: "2026-12-28T12:00:00.123456Z",
-        updatedAt: "2026-12-28T12:05:00Z",
-      },
-      "https://rastros.example.com/",
-    ),
+  const address = orderTracesUrl(
+    {
+      number: 1042,
+      createdAt: "2026-12-28T12:00:00.123456Z",
+      updatedAt: "2026-12-28T12:05:00Z",
+    },
+    "https://rastros.example.com/",
   );
+  const url = new URL(address ?? "");
 
   expect(url.origin + url.pathname).toBe("https://rastros.example.com/search");
   expect(Object.fromEntries(url.searchParams)).toEqual({

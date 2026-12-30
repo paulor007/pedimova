@@ -10,6 +10,17 @@ it("uses the realm of compose.yaml when the build names none", () => {
   });
 });
 
+it("finds the realm at the address of the screens when the build names a path", () => {
+  const env = { VITE_AUTH_AUTHORITY: "/realms/pedimova" };
+
+  expect(authConfig(env, "https://pedimova.example.com").authority).toBe(
+    "https://pedimova.example.com/realms/pedimova",
+  );
+  expect(authConfig(env, "https://pedimova.localhost").authority).toBe(
+    "https://pedimova.localhost/realms/pedimova",
+  );
+});
+
 it("uses the realm and the client the build names", () => {
   expect(
     authConfig(

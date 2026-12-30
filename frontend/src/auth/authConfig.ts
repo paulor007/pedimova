@@ -18,7 +18,12 @@ export const SIGN_IN_RETURN_PATH = "/entrar/retorno";
 export const SILENT_RETURN_PATH = "/entrar/silencioso";
 export const SIGN_OUT_RETURN_PATH = "/sair/retorno";
 
-/** The settings of this build: VITE_AUTH_AUTHORITY and VITE_AUTH_CLIENT_ID. */
+/**
+ * The settings of this build: VITE_AUTH_AUTHORITY and VITE_AUTH_CLIENT_ID. An
+ * authority that is only a path, as in /realms/pedimova, is at the address of
+ * the screens: in production Keycloak is behind the same door (ADR 0037), and
+ * one build serves any address.
+ */
 export function authConfig(
   env: Readonly<{
     VITE_AUTH_AUTHORITY?: string;
@@ -26,11 +31,9 @@ export function authConfig(
   }> = import.meta.env,
   appOrigin: string = window.location.origin,
 ): AuthConfig {
+  const authority = env.VITE_AUTH_AUTHORITY?.trim() || DEFAULT_AUTHORITY;
   return {
-    authority: (env.VITE_AUTH_AUTHORITY?.trim() || DEFAULT_AUTHORITY).replace(
-      /\/+$/,
-      "",
-    ),
+    authority: new URL(authority, appOrigin).href.replace(/\/+$/, ""),
     clientId: env.VITE_AUTH_CLIENT_ID?.trim() || DEFAULT_CLIENT_ID,
     appOrigin,
   };
