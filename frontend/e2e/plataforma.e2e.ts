@@ -213,17 +213,22 @@ describe("A plataforma com um comando", () => {
   });
 
   it("não comprime as respostas da API, que levam a versão no ETag", async () => {
-    const { access_token: token } = await tokensOf("Administrador");
-    const read = (path: string) =>
-      fetch(`${APP_URL}/api${path}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-    const { items } = (await (await read("/products")).json()) as {
-      items: { id: string }[];
-    };
-    const product = await read(`/products/${items[0]!.id}`);
-    assert.equal(product.headers.get("Content-Encoding"), null);
-    assert.match(product.headers.get("ETag") ?? "", /^"\d+"$/);
+    const api = apiAs("Administrador");
+    const created = await api.post("/customers", {
+      data: customer(newCpf(), `etag${Date.now()}`),
+    });
+    assert.equal(created.status(), 201);
+    const { id } = (await created.json()) as { id: string };
+    await api.dispose();
+
+    // As a browser asks: through the server of the screens, accepting gzip.
+    const { access_token } = await tokensOf("Administrador");
+    const read = await fetch(`${APP_URL}/api/customers/${id}`, {
+      headers: { Authorization: `Bearer ${access_token}` },
+    });
+    assert.equal(read.status, 200);
+    assert.equal(read.headers.get("Content-Encoding"), null);
+    assert.match(read.headers.get("ETag") ?? "", /^"\d+"$/);
   });
 
   it("só deixa passar uma chamada com token, e a leva ao serviço", async () => {
