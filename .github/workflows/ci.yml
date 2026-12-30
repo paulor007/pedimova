@@ -363,7 +363,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      COMPOSE_FILE: compose.production.yaml
+      COMPOSE_FILE: compose.production.yaml:.github/door.yaml
       PEDIMOVA_DOMAIN: pedimova.localhost
       PEDIMOVA_VERSION: ci
       E2E_COMPOSE_PROJECT: pedimova-production
@@ -414,7 +414,7 @@ jobs:
       # accounts take the password that everybody may know.
       - name: Public demonstration
         env:
-          COMPOSE_FILE: compose.production.yaml:compose.demo.yaml
+          COMPOSE_FILE: compose.production.yaml:compose.demo.yaml:.github/door.yaml
         run: |
           for account in admin atendente estoquista financeiro; do
             cp --force demo/password "$E2E_SECRETS/account-$account-password"

@@ -1,0 +1,9 @@
+# The door of the Production job, open only at 127.0.0.1: some machines of
+# GitHub keep a program of their own at port 443 of another local address, and
+# asking for every address, as a server does, fails there.
+services:
+  door:
+    ports: !override
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+      - "127.0.0.1:443:443/udp"
