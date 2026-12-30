@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 import type { PlatformServices } from "./platformServices";
 
 /**
- * The services the screens use. main.tsx fills it with browserServices();
+ * The services the screens use. start.tsx fills it with browserServices();
  * a test of a screen fills it with a substitute of the contracts, written in
  * the test (ADR 0002). Null means the context is missing.
  */
