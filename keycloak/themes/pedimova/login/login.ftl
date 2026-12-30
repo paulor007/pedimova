@@ -5,6 +5,30 @@
   the password. A wrong user or password gets one message for both, next to
   the fields, so the page does not tell which of the two was wrong.
 -->
+<#--
+  The accounts of the public demonstration (ADR 0039), with a button that
+  fills the form (resources/js/perfil.js). With a profile chosen, the styles
+  leave only its account.
+-->
+<#macro contasDaDemonstracao senha>
+    <section class="contas" aria-labelledby="contas-titulo">
+        <h2 id="contas-titulo" class="nota-titulo">${msg("pedimovaDemoTitle")}</h2>
+        <ul class="contas-lista">
+            <#list [["administrador", "admin"], ["atendente", "atendente"], ["estoquista", "estoquista"], ["financeiro", "financeiro"]] as conta>
+                <li class="conta" data-conta="${conta[0]}">
+                    <span class="conta-dados">
+                        ${msg("username")} <code>${conta[1]}</code><br>
+                        ${msg("password")} <code>${senha}</code>
+                    </span>
+                    <button type="button" class="botao botao-secundario conta-usar"
+                            data-usuario="${conta[1]}" data-senha="${senha}"
+                            aria-label="${msg("pedimovaDemoUseAs", conta[1])}">${msg("pedimovaDemoUse")}</button>
+                </li>
+            </#list>
+        </ul>
+        <p class="nota-texto">${msg("pedimovaDemoText")}</p>
+    </section>
+</#macro>
 <@layout.registrationLayout displayMessage=!messagesPerField.existsError('username','password'); section>
     <#if section = "header">
         <span data-perfil-titulo>${msg("loginAccountTitle")}</span>
@@ -19,6 +43,10 @@
                     <@icones.alerta/>
                     <span class="aviso-texto">${kcSanitize(messagesPerField.getFirstError('username','password'))?no_esc}</span>
                 </div>
+            </#if>
+
+            <#if (properties.senhaDaDemonstracao!'')?has_content>
+                <@contasDaDemonstracao senha=properties.senhaDaDemonstracao/>
             </#if>
 
             <form id="kc-form-login" class="formulario" action="${url.loginAction}" method="post">

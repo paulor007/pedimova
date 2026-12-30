@@ -413,6 +413,59 @@ h1 {
   line-height: 1.55;
 }
 
+/* The accounts of the public demonstration */
+.contas {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 1rem;
+  border: 1px solid color-mix(in oklab, var(--perfil) 40%, transparent);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklab, var(--perfil) 7%, transparent);
+  padding: 0.875rem;
+}
+
+.contas-lista {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.conta-dados {
+  color: var(--color-fg-muted);
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+.conta-dados code {
+  color: var(--color-fg);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  user-select: all;
+}
+
+/* With a profile chosen, only its account. */
+.cartao[data-perfil="administrador"] .conta:not([data-conta="administrador"]),
+.cartao[data-perfil="atendente"] .conta:not([data-conta="atendente"]),
+.cartao[data-perfil="estoquista"] .conta:not([data-conta="estoquista"]),
+.cartao[data-perfil="financeiro"] .conta:not([data-conta="financeiro"]) {
+  display: none;
+}
+
+.contas .nota-titulo,
+.contas .nota-texto {
+  margin: 0;
+}
+
 /* Buttons */
 .botao {
   display: inline-flex;

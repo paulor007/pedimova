@@ -47,30 +47,34 @@ function isRepeatedDigit(characters: string): boolean {
   return /^(\d)\1+$/.test(characters);
 }
 
+const FIRST_WEIGHTS: Record<DocumentKind, readonly number[]> = {
+  CPF: [10, 9, 8, 7, 6, 5, 4, 3, 2],
+  CNPJ: [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2],
+};
+
+/** The document that starts with these nine or twelve characters. */
+export function withCheckDigits(start: string): string {
+  const weights = FIRST_WEIGHTS[start.length > 9 ? "CNPJ" : "CPF"];
+  const first = `${start}${checkDigit(start, weights)}`;
+  // The second one also counts the first, with one weight more in front.
+  return `${first}${checkDigit(first, [weights[0] + 1, ...weights])}`;
+}
+
 export function isValidCpf(value: string): boolean {
   const cpf = normalizeDocument(value);
-
-  if (!/^\d{11}$/.test(cpf) || isRepeatedDigit(cpf)) {
-    return false;
-  }
-
-  const first = checkDigit(cpf, [10, 9, 8, 7, 6, 5, 4, 3, 2]);
-  const second = checkDigit(cpf, [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
-
-  return cpf.endsWith(`${first}${second}`);
+  return (
+    /^\d{11}$/.test(cpf) &&
+    !isRepeatedDigit(cpf) &&
+    cpf === withCheckDigits(cpf.slice(0, 9))
+  );
 }
 
 export function isValidCnpj(value: string): boolean {
   const cnpj = normalizeDocument(value);
-
   // Twelve alphanumeric characters and two numeric check digits.
-  if (!/^[0-9A-Z]{12}\d{2}$/.test(cnpj) || isRepeatedDigit(cnpj)) {
-    return false;
-  }
-
-  const first = checkDigit(cnpj, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-
-  const second = checkDigit(cnpj, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-
-  return cnpj.endsWith(`${first}${second}`);
+  return (
+    /^[0-9A-Z]{12}\d{2}$/.test(cnpj) &&
+    !isRepeatedDigit(cnpj) &&
+    cnpj === withCheckDigits(cnpj.slice(0, 12))
+  );
 }

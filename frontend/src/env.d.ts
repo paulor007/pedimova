@@ -10,4 +10,6 @@ interface ImportMetaEnv {
   readonly VITE_TRACES_URL?: string;
   /** The Grafana of the technical metrics; the one of compose.yaml when unset */
   readonly VITE_METRICS_URL?: string;
+  /** "on" in the public demonstration, and nowhere else (compose.demo.yaml) */
+  readonly VITE_PUBLIC_DEMO?: string;
 }

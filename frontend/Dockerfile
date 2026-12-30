@@ -7,7 +7,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 COPY . .
 # What a build may say of the addresses around the screens (.env.example). With
 # none of them, they are those of compose.yaml.
-ARG VITE_AUTH_AUTHORITY="" VITE_TRACES_URL="" VITE_METRICS_URL=""
+ARG VITE_AUTH_AUTHORITY="" VITE_TRACES_URL="" VITE_METRICS_URL="" VITE_PUBLIC_DEMO=""
 # Only the build: the types and the tests, which also read files outside this
 # folder, are left to the CI.
 RUN npx vite build

@@ -20,11 +20,7 @@ it("is the page the build names", () => {
 
 it("is none when the build turns it off, and no address leads to it", () => {
   const none = supportPage("off", "http://localhost:3000");
-  const order = {
-    number: 1001,
-    createdAt: "2026-12-28T12:00:00Z",
-    updatedAt: "2026-12-28T12:05:00Z",
-  };
+  const order = { number: 1001, createdAt: "2026-12-28T12:00:00Z" };
 
   expect(none).toBeNull();
   expect(metricsUrl(none)).toBeNull();

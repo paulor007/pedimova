@@ -22,6 +22,17 @@ for name in \
   export "$name=$(< "/run/secrets/$name")"
 done
 
+# An account is locked for a while after too many wrong passwords. Not in the
+# public demonstration (compose.demo.yaml, ADR 0039): everybody has the same
+# four accounts, and whoever wanted to would close the door to the others. There
+# the login page shows the password too; anywhere else it never learns of one.
+export PEDIMOVA_ACCOUNT_LOCK=true
+unset PEDIMOVA_DEMO_PASSWORD
+if [ "${PEDIMOVA_PUBLIC_DEMO:-off}" = on ]; then
+  export PEDIMOVA_ACCOUNT_LOCK=false
+  export PEDIMOVA_DEMO_PASSWORD="$PEDIMOVA_ADMIN_PASSWORD"
+fi
+
 # Any other name of the realm that this script does not know of.
 while read -r name; do
   if [ -z "${!name:-}" ]; then

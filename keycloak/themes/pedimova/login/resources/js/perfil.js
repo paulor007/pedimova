@@ -70,6 +70,16 @@
       }
     }
 
+    // The accounts of the public demonstration: the button fills the form, and
+    // the person sends it.
+    document.querySelectorAll("[data-usuario]").forEach(function (usar) {
+      usar.addEventListener("click", function () {
+        document.getElementById("username").value = usar.getAttribute("data-usuario");
+        document.getElementById("password").value = usar.getAttribute("data-senha");
+        document.getElementById("kc-login").focus();
+      });
+    });
+
     // One submission: a second press while the first is on its way does
     // nothing, and the button says that the login is under way.
     formulario.addEventListener("submit", function (evento) {

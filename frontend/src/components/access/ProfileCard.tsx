@@ -7,7 +7,8 @@ import { Button } from "../ui/Button";
 import { StatusBadge } from "../ui/StatusBadge";
 import { USER_PROFILE, type UserProfile } from "../../domain/userProfile";
 import { cn } from "../../lib/cn";
-import { demoAccountName } from "../../auth/demoAccounts";
+import { demoAccountName, publicDemoAccount } from "../../auth/demoAccounts";
+import { PUBLIC_DEMO } from "../../config/publicDemo";
 
 type ProfileCardProps = {
   profile: UserProfile;
@@ -66,6 +67,8 @@ export function ProfileCard({
         {responsibility}
       </p>
 
+      {PUBLIC_DEMO && <PublicAccount profile={profile} />}
+
       <h3 className="mt-6 font-mono text-2xs tracking-overline text-fg-muted uppercase">
         Permissões por área
       </h3>
@@ -112,5 +115,25 @@ export function ProfileCard({
         </Button>
       </div>
     </article>
+  );
+}
+
+/** How to enter with this profile, only in the public demonstration. */
+function PublicAccount({ profile }: { profile: UserProfile }) {
+  const { username, password } = publicDemoAccount(profile);
+  const rows = [
+    ["Usuário", username],
+    ["Senha", password],
+  ];
+
+  return (
+    <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-control border border-(--domain)/30 bg-(--domain)/5 p-3 text-sm">
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-fg-muted">{label}</dt>
+          <dd className="font-mono text-fg select-all">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

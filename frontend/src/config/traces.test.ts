@@ -2,14 +2,14 @@ import { expect, it } from "vitest";
 
 import { orderTracesUrl } from "./traces";
 
-it("asks Jaeger for the calls and events of one order, in its period", () => {
+it("asks Jaeger for the calls and events of one order, since it was created", () => {
   const address = orderTracesUrl(
     {
       number: 1042,
       createdAt: "2026-12-28T12:00:00.123456Z",
-      updatedAt: "2026-12-28T12:05:00Z",
     },
     "https://rastros.example.com/",
+    Date.parse("2026-12-28T12:05:00Z"),
   );
   const url = new URL(address ?? "");
 
