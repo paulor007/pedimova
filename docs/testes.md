@@ -26,6 +26,8 @@
 | `npm run e2e:inatividade` | Executa o teste de ponta a ponta da inatividade |
 | `npm run e2e:acessibilidade` | Executa o teste de ponta a ponta da acessibilidade |
 | `npm run e2e:plataforma` | Executa o teste de ponta a ponta da plataforma no Docker |
+| `npm run e2e:producao` | Executa o teste de ponta a ponta do ambiente de produção |
+| `npm run e2e:demonstracao` | Executa o teste de ponta a ponta da demonstração pública |
 
 Para rodar os testes de componentes em outros navegadores, instale-os com `npx playwright install firefox webkit` e indique quais usar: `TEST_BROWSERS=firefox,webkit npx vitest run --project browser`.
 
@@ -52,7 +54,7 @@ npm run e2e:acessibilidade
 docker compose -p pedimova-e2e down -v
 ```
 
-O `npm run e2e:producao` é à parte: roda sobre a pilha de produção, e o [guia da produção](../production/README.md#experimentar-neste-computador) diz como.
+O `npm run e2e:producao` e o `npm run e2e:demonstracao` são à parte: rodam sobre a pilha de produção, e o [guia da produção](../production/README.md#experimentar-neste-computador) diz como.
 
 - `e2e/plataforma.e2e.ts` prova o que o comando único sobe: cada parte pronta, só as portas previstas e só neste computador, o caminho das telas ao serviço, o que o gateway não abre, o que o servidor das telas comprime e adianta, o serviço que para e volta, as métricas de cada programa no Grafana, e nenhum dado pessoal nelas nem no log de nenhum contêiner. Ele só roda com o nome da pilha em `E2E_COMPOSE_PROJECT`.
 - `e2e/masterdata.e2e.ts` usa as telas de produtos e de clientes, do cadastro à volta para a lista com os filtros, à pergunta antes de sair sem salvar, ao menu de ações e à exclusão definitiva. Com `E2E_DB_CONTAINER`, o nome do contêiner do PostgreSQL, prova também que um cadastro já usado não sai e que a exclusão fica registrada. O que se copia vai à área de transferência do Chromium e, no Firefox e no WebKit, a uma de teste. Cada execução cria registros próprios, por isso ele precisa de um banco descartável, nunca o banco do Compose com dados que importam.
@@ -69,5 +71,6 @@ O `npm run e2e:producao` é à parte: roda sobre a pilha de produção, e o [gui
 - `e2e/inatividade.e2e.ts` prova o fim da sessão depois de 30 minutos sem interação, com o relógio do navegador adiantado pelo próprio teste: duas abas, o aviso aos 28 minutos, continuar numa aba, o fim em todas e no Keycloak, o computador que acorda além do limite, a recarga que não restaura a sessão, a chamada sem token enquanto o fim está a caminho, a tela que não abre com uma renovação terminada depois do limite, a recarga pouco antes do limite que não pede a sessão depois dele, a renovação que chega depois do fim e não reabre a conta anterior e o fim que não espera por um formulário com alterações não salvas. Ele responde às chamadas da API por conta própria e precisa só das telas e do Keycloak.
 - `e2e/acessibilidade.e2e.ts` prova que, no celular, tudo o que se toca tem 44 px, que o teclado percorre as telas com o foco à vista, na ida e na volta, e que o nome de cada página que abre é dito a quem não a vê. No WebKit, o teclado não é testado: ali, como no Safari, a tecla Tab passa só pelos campos.
 - `e2e/producao.e2e.ts` prova o ambiente de produção: uma porta só para fora, com HTTPS, o que é de dentro sem caminho a partir dela, cada senha do código com um segredo no lugar, nenhuma senha de desenvolvimento que ainda abra algo, nenhum segredo nos logs nem no que o Docker conta, uma conta que ninguém muda por dentro, os quatro perfis pelo endereço público, o laboratório e um pedido do cadastro à entrega. Para as telas por um momento e refaz o Keycloak. `E2E_SECRETS` é a pasta dos segredos da pilha.
+- `e2e/demonstracao.e2e.ts` prova a demonstração pública: o usuário e a senha de cada perfil à vista e o botão que os preenche, a conta que não se tranca com senhas erradas, o cliente inventado, o limite de pedidos por visitante, os rastros e as métricas abertos só para leitura e sem dados pessoais, o mês de dados com as datas, o estoque e os pagamentos coerentes, e a recriação, que devolve tudo ao começo sem trocar o certificado. Roda sobre a pilha de produção com a camada da demonstração, e **apaga os dados dela**.
 
 `E2E_APP_URL` e `E2E_API_URL` indicam outros endereços das telas e da API (por padrão, `http://localhost:5173` e `http://127.0.0.1:8080/api`), `E2E_AUTH_URL` indica outro Keycloak (por padrão, `http://localhost:8180/realms/pedimova`), `E2E_PROVIDER_URL`, outro provedor simulado (por padrão, `http://127.0.0.1:8085`), `E2E_MAIL_URL`, outra caixa de teste (por padrão, `http://localhost:8025`), `E2E_TRACES_URL`, outro Jaeger (por padrão, `http://localhost:16686`), `E2E_METRICS_URL` e `E2E_GRAFANA_URL`, outro Prometheus e outro Grafana (por padrão, `http://127.0.0.1:9090` e `http://127.0.0.1:3000`), `E2E_BROWSERS` escolhe os navegadores (por padrão, os três) e `E2E_SCREENSHOTS`, uma pasta, guarda uma captura de cada passo.

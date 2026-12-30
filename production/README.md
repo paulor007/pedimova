@@ -164,6 +164,8 @@ NODE_EXTRA_CA_CERTS="$PEDIMOVA_SECRETS/../pedimova-teste.crt" E2E_SECRETS="$PEDI
   npm run e2e:producao
 ```
 
+Com a demonstração pública no ar, o teste dela é o `npm run e2e:demonstracao`, com as mesmas variáveis. A senha das contas é outra: copie antes o `demo/password` por cima dos quatro `account-*-password` da pasta dos segredos.
+
 Para terminar, `docker compose down -v` apaga a pilha de teste e os dados dela. **Nunca use `-v` no servidor:** é o que apaga os bancos.
 
 ## O que atende onde
