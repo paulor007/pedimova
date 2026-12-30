@@ -1,0 +1,36 @@
+# Looks at the published platform every hour, from outside. When it does not
+# answer as it should, this fails, and GitHub sends an e-mail about it
+# (production/OPERACAO.md). It waits for the platform to have an address: until
+# then, there is no such variable.
+name: Watch
+
+on:
+  schedule:
+    # Away from the full hour, when GitHub runs late, and from the recreation of
+    # the demonstration, at 6:00 of this clock.
+    - cron: "37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: From outside
+    if: vars.PEDIMOVA_URL != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      URL: ${{ vars.PEDIMOVA_URL }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The server restarts by itself some nights, and takes three minutes.
+      - name: Three tries, two minutes apart
+        run: |
+          for try in 1 2 3; do
+            if [ "$try" -gt 1 ]; then sleep 120; fi
+            if bash production/check.sh "$URL"; then exit 0; fi
+          done
+          exit 1
