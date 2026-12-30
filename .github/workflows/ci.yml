@@ -351,3 +351,56 @@ jobs:
       - name: What the containers said
         if: failure()
         run: docker compose ps -a && docker compose logs --tail 200
+
+  # The platform as a server runs it (ADR 0037), with secrets drawn here and an
+  # address that only this machine knows.
+  production:
+    name: Production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      COMPOSE_FILE: compose.production.yaml
+      PEDIMOVA_DOMAIN: pedimova.localhost
+      PEDIMOVA_VERSION: ci
+      E2E_COMPOSE_PROJECT: pedimova-production
+      E2E_APP_URL: https://pedimova.localhost
+      E2E_API_URL: https://pedimova.localhost/api
+      E2E_AUTH_URL: https://pedimova.localhost/realms/pedimova
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Nothing prints them, and still each one is masked in this log.
+      - name: Secrets
+        run: |
+          bash production/secrets.sh "$RUNNER_TEMP/secrets"
+          for file in "$RUNNER_TEMP"/secrets/*; do echo "::add-mask::$(cat "$file")"; done
+          echo "PEDIMOVA_SECRETS=$RUNNER_TEMP/secrets" >> "$GITHUB_ENV"
+          echo "E2E_SECRETS=$RUNNER_TEMP/secrets" >> "$GITHUB_ENV"
+
+      - name: One command
+        run: docker compose up -d --build --wait --wait-timeout 400
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+        working-directory: frontend
+
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+
+      # The certificate of the door is of tests, and Node.js has to be told to
+      # trust who made it. The browser of the tests is told to go on without.
+      - name: Production
+        run: |
+          docker compose cp door:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/door.crt"
+          cd frontend
+          NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/door.crt" npm run e2e:producao
+
+      - name: What the containers said
+        if: failure()
+        run: docker compose ps -a && docker compose logs --tail 200
