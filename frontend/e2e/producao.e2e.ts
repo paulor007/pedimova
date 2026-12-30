@@ -654,7 +654,10 @@ describe("Sem uma parte", () => {
     assert.equal((await attendant.get(search)).status(), 200);
     await compose("stop", "frontend");
     try {
-      assert.equal((await fetch(API_URL + search)).status, 502);
+      // The door says so by itself, with a page that asks to wait.
+      const closed = await fetch(API_URL + search);
+      assert.equal(closed.status, 503);
+      assert.match(await closed.text(), /A plataforma já volta/);
     } finally {
       await compose("up", "-d", "--no-build", "--wait", "frontend");
     }
@@ -698,5 +701,19 @@ describe("Sem uma parte", () => {
       socket.once("error", () => resolve(true));
     });
     assert.ok(closed, "The door takes orders on 2019");
+  });
+});
+
+describe("As contas", () => {
+  // Only the public demonstration does otherwise (compose.demo.yaml). It is the
+  // last test: the account stays locked for a while.
+  it("não têm a senha à vista, e se trancam depois de muitas erradas", async () => {
+    const { username, password } = await accountOf("Financeiro");
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      const answer = await login(username, `errada-${attempt}`);
+      assert.ok("refused" in answer);
+      assert.doesNotMatch(answer.refused, /data-senha/);
+    }
+    assert.ok("refused" in (await login(username, password)));
   });
 });

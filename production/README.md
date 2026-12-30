@@ -1,6 +1,6 @@
 # Produção da Pedimova
 
-Como subir a plataforma num servidor, com HTTPS e com os segredos fora do código. As decisões estão nos registros [0037](../docs/adr/0037-ambiente-de-producao.md), da plataforma, e [0038](../docs/adr/0038-servidor-e-dominio.md), do servidor.
+Como subir a plataforma num servidor, com HTTPS e com os segredos fora do código. As decisões estão nos registros [0037](../docs/adr/0037-ambiente-de-producao.md), da plataforma, [0038](../docs/adr/0038-servidor-e-dominio.md), do servidor, e [0039](../docs/adr/0039-demonstracao-publica.md), da demonstração pública.
 
 Ainda não há um endereço público. Até lá, isto serve para [experimentar neste computador](#experimentar-neste-computador).
 
@@ -13,6 +13,7 @@ Ainda não há um endereço público. Até lá, isto serve para [experimentar ne
 | [`Caddyfile`](Caddyfile)                                       | A porta de entrada: o certificado e o que a Internet alcança                         |
 | [`rabbitmq.sh`](rabbitmq.sh), [`rabbitmq.conf`](rabbitmq.conf) | As contas do RabbitMQ com as senhas de produção                                      |
 | [`../keycloak/Dockerfile`](../keycloak/Dockerfile)             | O Keycloak em modo de produção, com o tema e o realm                                 |
+| [`../compose.demo.yaml`](../compose.demo.yaml), [`../demo/`](../demo) | A demonstração pública: as contas à vista, os dados inventados e a recriação das 3h |
 
 ## Num servidor
 
@@ -92,7 +93,38 @@ getent ahostsv4 <domínio> www.<domínio>
 
 O comando termina quando tudo está pronto. O Caddy pede o certificado assim que inicia, e em geral ele chega em menos de um minuto. Se o endereço não abrir com HTTPS, `docker compose logs door` diz por quê.
 
-As quatro contas de demonstração têm os mesmos usuários do desenvolvimento e senhas próprias, nos arquivos `account-*-password` da pasta dos segredos. Como um visitante vai entrar é decisão da P4.
+Assim, os bancos nascem vazios, e as quatro contas têm os mesmos usuários do desenvolvimento e senhas sorteadas, nos arquivos `account-*-password` da pasta dos segredos. Para receber visitantes, siga com a demonstração pública.
+
+### Abrir a demonstração pública
+
+A demonstração mostra a senha das contas, cria um mês de dados inventados e refaz tudo todo dia às 3h. **Ela apaga todos os dados do ambiente:** é para um servidor que só serve a ela.
+
+1. No `.env`, ponha a camada dela por cima da produção:
+
+   ```bash
+   COMPOSE_FILE=compose.production.yaml:compose.demo.yaml
+   ```
+
+2. Construa as imagens e crie o ambiente. O segundo comando leva cerca de 3 minutos, e substitui o `docker compose up`:
+
+   ```bash
+   docker compose build
+   bash demo/recreate.sh
+   ```
+
+3. Agende a recriação diária:
+
+   ```bash
+   bash demo/schedule.sh
+   ```
+
+| O que fazer                                             | Comando                               |
+| ------------------------------------------------------- | ------------------------------------- |
+| Refazer agora, como depois de alguém escrever o que não devia | `systemctl start pedimova-demo`  |
+| Ver o que a última recriação disse                      | `journalctl -u pedimova-demo -n 50`   |
+| Ver quando será a próxima                               | `systemctl list-timers pedimova-demo` |
+
+Se uma recriação falha, o servidor tenta de novo, até três vezes em uma hora. Enquanto isso, a porta mostra uma página que pede para esperar.
 
 ## Experimentar neste computador
 
@@ -108,6 +140,13 @@ docker compose up -d --build --wait
 ```
 
 A plataforma abre em https://pedimova.localhost. Os dados ficam em volumes próprios (`pedimova-production_*`), separados dos do desenvolvimento.
+
+Para ver a demonstração pública, ponha também a camada dela (no Git Bash do Windows, com `;` entre os dois nomes) e troque o último comando:
+
+```bash
+export COMPOSE_FILE="compose.production.yaml;compose.demo.yaml"
+docker compose build && bash demo/recreate.sh
+```
 
 Os testes criam registros e recriam o Keycloak. Rodam só numa pilha feita para isso:
 
@@ -129,6 +168,7 @@ Para terminar, `docker compose down -v` apaga a pilha de teste e os dados dela. 
 | `https://<domínio>/`                   | As telas, e por elas a API em `/api`            | Todos             |
 | `https://www.<domínio>/`               | Leva ao endereço sem `www`                      | Todos             |
 | `https://<domínio>/realms/pedimova/…`  | Só a entrada, a renovação e a saída             | Todos             |
+| `https://<domínio>/rastros` e `/metricas` | Jaeger e Grafana, só para olhar              | Todos, só na demonstração pública |
 | `127.0.0.1:3000`, `:16686` e `:8025`   | Grafana, Jaeger e Mailpit                       | Só o servidor     |
 | Bancos, serviços, RabbitMQ, Prometheus | Sem porta publicada e sem saída para a Internet | Só uns aos outros |
 

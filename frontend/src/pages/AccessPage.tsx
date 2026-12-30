@@ -12,11 +12,13 @@ import { ProfileCard } from "../components/access/ProfileCard";
 import { DemoBadge } from "../components/app/DemoBadge";
 import { LogoMark } from "../components/brand/Logo";
 import { ScrollReveal } from "../components/site/ScrollReveal";
+import { Alert } from "../components/ui/Alert";
 import { ButtonLink } from "../components/ui/ButtonLink";
 import { GridBackground } from "../components/ui/GridBackground";
 import { StatusBadge } from "../components/ui/StatusBadge";
 
 import { pageTitle } from "../config/brand";
+import { PUBLIC_DEMO } from "../config/publicDemo";
 import { USER_PROFILE, USER_PROFILES } from "../domain/userProfile";
 import type { accessAction, accessLoader } from "../auth/authRoutes";
 
@@ -79,8 +81,9 @@ export function AccessPage() {
 
             <p className="mt-6 max-w-xl leading-relaxed text-fg-muted sm:text-lg">
               Quatro contas de demonstração, cada uma com uma função na operação
-              da distribuidora. Escolha o perfil, entre com o usuário e a senha
-              da conta e veja o menu e as ações mudarem conforme as permissões.
+              da distribuidora. Escolha o perfil, entre com o usuário e a senha{" "}
+              {PUBLIC_DEMO ? "que estão no cartão dele" : "da conta"} e veja o
+              menu e as ações mudarem conforme as permissões.
             </p>
 
             <div className="mt-6 flex flex-wrap gap-2">
@@ -137,7 +140,19 @@ export function AccessPage() {
           </p>
         )}
 
-        <Form method="post" className="mt-12">
+        {PUBLIC_DEMO && (
+          <Alert
+            tone="warning"
+            title="Não digite dados reais, nem os seus"
+            className="mt-12"
+          >
+            Esta demonstração é pública: quem entra vê o que os outros
+            digitaram. Tudo o que está aqui é inventado e volta ao início todo
+            dia, às 3h.
+          </Alert>
+        )}
+
+        <Form method="post" className={PUBLIC_DEMO ? "mt-6" : "mt-12"}>
           <input type="hidden" name="destino" value={returnPath ?? ""} />
 
           <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">

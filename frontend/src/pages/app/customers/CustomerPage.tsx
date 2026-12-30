@@ -1,4 +1,10 @@
-import { CircleAlert, RotateCw, Save, SearchX } from "lucide-react";
+import {
+  CircleAlert,
+  RotateCw,
+  Save,
+  SearchX,
+  WandSparkles,
+} from "lucide-react";
 import type { FocusEvent, ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
@@ -16,6 +22,7 @@ import { touchAreaClasses } from "../../../components/ui/styles";
 import { TextField } from "../../../components/ui/TextField";
 import { TextLink } from "../../../components/ui/TextLink";
 import { useToast } from "../../../components/ui/toast/useToast";
+import { PUBLIC_DEMO } from "../../../config/publicDemo";
 import type { BrazilianState } from "../../../domain/address";
 import {
   CUSTOMER_KIND,
@@ -64,6 +71,7 @@ import {
   validateCustomer,
   type CustomerField,
 } from "./customerForm";
+import { fictitiousCustomer } from "./fictitiousCustomer";
 
 const KIND_OPTIONS = (["PERSON", "COMPANY"] as const).map((kind) => ({
   value: kind,
@@ -312,6 +320,13 @@ function CustomerEditor({
     editor.setField("document", documentInput(kind, fields.document));
   }
 
+  function fillWithFiction() {
+    const invented = fictitiousCustomer(fields.kind);
+    for (const field of CUSTOMER_FIELDS) {
+      editor.setField(field, invented[field]);
+    }
+  }
+
   const blur =
     (field: CustomerField) =>
     (
@@ -367,6 +382,24 @@ function CustomerEditor({
           onSubmit={(event) => void editor.submit(event, handleSaved)}
           className="grid gap-5"
         >
+          {PUBLIC_DEMO && (
+            <Alert
+              tone="warning"
+              title="Não digite dados reais"
+              action={
+                !editor.base && (
+                  <Button variant="secondary" onClick={fillWithFiction}>
+                    <WandSparkles aria-hidden="true" className="size-4" />
+                    Preencher com dados fictícios
+                  </Button>
+                )
+              }
+            >
+              A demonstração é pública: quem entra depois de você vê este
+              cadastro. Tudo volta ao início às 3h.
+            </Alert>
+          )}
+
           <p className="text-xs text-fg-muted">
             Campos com <span className="text-danger">*</span> são obrigatórios.
           </p>

@@ -357,7 +357,7 @@ jobs:
   production:
     name: Production
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       COMPOSE_FILE: compose.production.yaml
       PEDIMOVA_DOMAIN: pedimova.localhost
@@ -371,7 +371,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Scripts of the server
-        run: shellcheck production/*.sh
+        run: shellcheck production/*.sh demo/*.sh
 
       # Nothing prints them, and still each one is masked in this log.
       - name: Secrets
@@ -406,6 +406,23 @@ jobs:
           cd frontend
           NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/door.crt" npm run e2e:producao
 
+      # The same server, now with the public demonstration over it: the four
+      # accounts take the password that everybody may know.
+      - name: Public demonstration
+        env:
+          COMPOSE_FILE: compose.production.yaml:compose.demo.yaml
+        run: |
+          for account in admin atendente estoquista financeiro; do
+            cp --force demo/password "$E2E_SECRETS/account-$account-password"
+          done
+          docker compose build
+          bash demo/recreate.sh
+          cd frontend
+          NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/door.crt" npm run e2e:demonstracao
+
       - name: What the containers said
         if: failure()
-        run: docker compose ps -a && docker compose logs --tail 200
+        run: |
+          # Who holds the ports of the door, when it cannot open.
+          sudo ss -tulpn '( sport = :80 or sport = :443 )'
+          docker compose ps -a && docker compose logs --tail 200

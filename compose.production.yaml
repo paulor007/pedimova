@@ -65,6 +65,7 @@ services:
     networks: [outside, front]
     volumes:
       - ./production/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./production/closed.html:/etc/caddy/closed.html:ro
       # The certificates: asked for again at every start, they would run into
       # the limits of who issues them.
       - door-data:/data

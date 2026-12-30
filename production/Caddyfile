@@ -35,6 +35,9 @@ www.{$PEDIMOVA_DOMAIN} {
 		@odd path_regexp [;\\]|%|//|\.\.
 		respond @odd 404
 
+		# What compose.demo.yaml puts there; nothing in the other environments.
+		import demo/*.caddy
+
 		# Of Keycloak, only what the login, the renewal and the way out use. The
 		# console, the pages where an account changes itself, the other realms and
 		# the state of the server have no way in from outside.
@@ -44,5 +47,16 @@ www.{$PEDIMOVA_DOMAIN} {
 
 		# The screens, and through them the API.
 		reverse_proxy frontend:8080
+	}
+
+	# While the platform starts again, or is made anew: a page that says so.
+	handle_errors 502 503 504 {
+		root /etc/caddy
+		rewrite /closed.html
+		header Retry-After 120
+		header Cache-Control no-store
+		file_server {
+			status 503
+		}
 	}
 }

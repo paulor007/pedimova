@@ -20,21 +20,19 @@ export function tracesUrl(base: string | null = TRACES_URL): string | null {
   return base && `${base.replace(/\/+$/, "")}/search`;
 }
 
-/** Around the first and the last change: the calls start a little before. */
+/** Around the order: the calls that create it start a little before. */
 const MARGIN_MS = 60_000;
 
 /**
  * The address where Jaeger shows what an order went through: the calls and
  * the events that carry its number (ADR 0024). Jaeger asks for the period,
- * in microseconds.
+ * in microseconds: it goes to now, because what comes last, as a refund, may
+ * change nothing in the order.
  */
 export function orderTracesUrl(
-  order: Readonly<{
-    number: number;
-    createdAt: IsoDateTime;
-    updatedAt: IsoDateTime;
-  }>,
+  order: Readonly<{ number: number; createdAt: IsoDateTime }>,
   base: string | null = TRACES_URL,
+  now: number = Date.now(),
 ): string | null {
   if (base === null) return null;
   const query = new URLSearchParams({
@@ -43,7 +41,7 @@ export function orderTracesUrl(
     lookback: "custom",
     limit: "20",
     start: String((Date.parse(order.createdAt) - MARGIN_MS) * 1000),
-    end: String((Date.parse(order.updatedAt) + MARGIN_MS) * 1000),
+    end: String((now + MARGIN_MS) * 1000),
   });
   return `${base.replace(/\/+$/, "")}/search?${query}`;
 }

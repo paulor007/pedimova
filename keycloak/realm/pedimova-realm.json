@@ -10,7 +10,7 @@
   "loginWithEmailAllowed": false,
   "duplicateEmailsAllowed": false,
   "editUsernameAllowed": false,
-  "bruteForceProtected": true,
+  "bruteForceProtected": "${PEDIMOVA_ACCOUNT_LOCK:true}",
   "bruteForceStrategy": "MULTIPLE",
   "permanentLockout": false,
   "failureFactor": 5,

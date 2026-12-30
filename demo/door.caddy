@@ -1,0 +1,35 @@
+# What the door of the public demonstration does beyond the others (ADR 0039).
+# The Caddyfile reads it inside a route: what is written first goes first.
+
+# The passwords go through the limits of each visitor (limits.conf).
+@enter {
+	method POST
+	path /realms/pedimova/login-actions/*
+}
+reverse_proxy @enter frontend:8081
+
+# The traces and the metrics are open, only to look at. Neither has data of
+# customers, and neither asks who is there.
+
+# Jaeger: its page, and the part of its API that reads.
+@traces {
+	method GET HEAD
+	path /rastros/ /rastros/search /rastros/trace/* /rastros/static/* /rastros/api/v3/*
+}
+reverse_proxy @traces jaeger:16686
+respond /rastros/* 404
+
+# Grafana: a chart asks for its numbers with a POST, the only one that passes.
+@inside path /metricas/api/datasources/proxy/* /metricas/api/datasources/uid/* /metricas/api/admin/* /metricas/login* /metricas/logout
+respond @inside 404
+@metrics {
+	method GET HEAD
+	path /metricas/*
+}
+reverse_proxy @metrics grafana:3000
+@numbers {
+	method POST
+	path /metricas/api/ds/query
+}
+reverse_proxy @numbers grafana:3000
+respond /metricas/* 404
