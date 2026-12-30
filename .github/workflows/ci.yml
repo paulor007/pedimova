@@ -413,7 +413,7 @@ jobs:
           COMPOSE_FILE: compose.production.yaml:compose.demo.yaml
         run: |
           for account in admin atendente estoquista financeiro; do
-            cp demo/password "$E2E_SECRETS/account-$account-password"
+            cp --force demo/password "$E2E_SECRETS/account-$account-password"
           done
           docker compose build
           bash demo/recreate.sh
