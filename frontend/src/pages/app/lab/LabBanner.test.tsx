@@ -73,3 +73,26 @@ it("is nothing to who may not use the lab", async () => {
   expect(banner().elements()).toEqual([]);
   expect(lab.service.now).not.toHaveBeenCalled();
 });
+
+it("has its place kept while the session is asked, so the screen does not move", async () => {
+  const lab = labApi({ session: labSessionOf() });
+  const answer = await lab.service.now();
+  let tell = () => {};
+  lab.service.now.mockReturnValueOnce(
+    new Promise((resolve) => {
+      tell = () => resolve(answer);
+    }),
+  );
+  await showBanner(lab);
+  const title = page.getByRole("heading", { name: "Pedidos" });
+  const top = () => title.element().getBoundingClientRect().top;
+  await expect.element(title).toBeVisible();
+  const before = top();
+  expect(before).toBeGreaterThan(0);
+  expect(banner().elements()).toEqual([]);
+
+  tell();
+
+  await expect.element(banner()).toBeVisible();
+  expect(top()).toBe(before);
+});

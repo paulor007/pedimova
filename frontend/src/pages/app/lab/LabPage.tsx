@@ -12,6 +12,7 @@ import { Skeleton } from "../../../components/ui/Skeleton";
 import { TextLink } from "../../../components/ui/TextLink";
 import { useToast } from "../../../components/ui/toast/useToast";
 import { shortLabCode, type Lab, type LabSession } from "../../../domain/lab";
+import { cn } from "../../../lib/cn";
 import { formatCount } from "../../../lib/count";
 import { formatTime } from "../../../lib/dates";
 import { useServices } from "../../../services/servicesContext";
@@ -41,6 +42,9 @@ export function LabPage() {
     (signal) => lab.now({ signal }),
     LAB_PAUSE_MS,
   );
+  const waiting = found.value === undefined && found.error === undefined;
+  /** This browser started a session, which is about to show */
+  const expected = waiting && lab.started();
 
   /** A session started or ended: its button goes away, the focus stays here. */
   function moved() {
@@ -53,8 +57,11 @@ export function LabPage() {
       <ScreenHeader
         module="lab"
         action={
-          found.value?.session && (
-            <ButtonLink to={NEW_ORDER_PATH}>
+          (found.value?.session || expected) && (
+            <ButtonLink
+              to={NEW_ORDER_PATH}
+              className={cn(expected && "invisible")}
+            >
               <Plus aria-hidden="true" className="size-4" />
               Criar pedido de teste
             </ButtonLink>
@@ -88,7 +95,8 @@ export function LabPage() {
         </PanelPart>
       </div>
 
-      <Scenarios />
+      {/* After the session, whose size is only known once it comes */}
+      {!waiting && <Scenarios />}
     </div>
   );
 }

@@ -53,7 +53,10 @@ export function MonitoringPage() {
       <ScreenHeader
         module="monitoring"
         action={
-          health.value && <UpToDate failing={health.error !== undefined} />
+          <UpToDate
+            waiting={health.value === undefined}
+            failing={health.error !== undefined}
+          />
         }
       >
         <p className="max-w-2xl text-fg-muted">

@@ -25,7 +25,7 @@ import type { CardInput } from "../../../services/paymentService";
 import type { ProductSummary } from "../../../services/productService";
 import { ServiceError } from "../../../services/serviceCall";
 import { useServices } from "../../../services/servicesContext";
-import { useLabSession } from "../lab/labSessionContext";
+import { useAskingLabSession, useLabSession } from "../lab/labSessionContext";
 import { BackToList } from "../records/BackToList";
 import { errorMessage } from "../records/errorMessage";
 import { useListReturn } from "../records/listReturn";
@@ -81,6 +81,7 @@ export function NewOrderPage() {
   const back = useListReturn(ORDERS_PATH);
   // With one, what is created here is of the lab (RN27).
   const labSession = useLabSession();
+  const askingLab = useAskingLabSession();
 
   const [customer, setCustomer] = useState<CustomerSummary | null>(null);
   const [lines, setLines] = useState<readonly OrderLine[]>([]);
@@ -343,11 +344,15 @@ export function NewOrderPage() {
     <div className="grid gap-6">
       <BackToList path={ORDERS_PATH}>Voltar para pedidos</BackToList>
 
-      {labSession && (
-        <Alert tone="info" title="Pedido de teste do laboratório">
+      {(labSession || askingLab) && (
+        <Alert
+          tone="info"
+          title="Pedido de teste do laboratório"
+          className={cn(!labSession && "invisible")}
+        >
           Ele será da sua sessão{" "}
           <span className="font-mono text-xs">
-            {shortLabCode(labSession.code)}
+            {shortLabCode(labSession?.code ?? "lab-0000")}
           </span>
           , com as falhas que você ligou, e aparecerá para todos com a marca
           Laboratório.
