@@ -12,6 +12,12 @@
 	}
 }
 
+# Who writes www. first gets to the same place.
+www.{$PEDIMOVA_DOMAIN} {
+	header -Server
+	redir https://{$PEDIMOVA_DOMAIN}{uri} permanent
+}
+
 {$PEDIMOVA_DOMAIN} {
 	header >Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	header -Server

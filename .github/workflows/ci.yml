@@ -370,6 +370,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Scripts of the server
+        run: shellcheck production/*.sh
+
       # Nothing prints them, and still each one is masked in this log.
       - name: Secrets
         run: |

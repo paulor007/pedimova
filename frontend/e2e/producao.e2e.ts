@@ -412,6 +412,16 @@ describe("A porta de entrada", () => {
     }
   });
 
+  it("leva quem escreve www. ao endereço sem ele", async () => {
+    const { status, headers } = await fetch(
+      `https://www.${DOMAIN}/app/pedidos?busca=1`,
+      { redirect: "manual" },
+    );
+    assert.equal(status, 301);
+    assert.equal(headers.get("location"), `${APP_URL}/app/pedidos?busca=1`);
+    assert.equal(headers.get("server"), null);
+  });
+
   it("não tem caminho para o que é de dentro", async () => {
     for (const path of [
       "/realms/master",

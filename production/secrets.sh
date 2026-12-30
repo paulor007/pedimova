@@ -24,6 +24,7 @@ fi
 # sees only the ones it was given.
 chmod 700 "$folder"
 
+# shellcheck disable=SC2016 # The text is of the Compose file, to be found as it is.
 names="$(sed -n 's|^ *file: ${PEDIMOVA_SECRETS[^}]*}/||p' "$repository/compose.production.yaml" | tr -d '\r')"
 [ -n "$names" ]
 for name in $names; do
