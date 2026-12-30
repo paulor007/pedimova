@@ -498,9 +498,10 @@ describe("the product list for each profile", () => {
   );
 });
 
-describe("the product list on a phone", () => {
+// Beside the menu, the table does not fit a window of 1024 px.
+describe.each([390, 1024])("the product list at %i px", (width) => {
   it("shows cards and an order to choose, instead of the table", async () => {
-    await page.viewport(390, 844);
+    await page.viewport(width, 844);
     const { service, queries } = productsOver(CATALOG);
     await showProducts(service);
 

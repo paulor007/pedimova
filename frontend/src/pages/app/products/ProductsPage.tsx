@@ -346,7 +346,7 @@ export function ProductsPage() {
               }
             />
           </div>
-          <div className="w-full sm:w-56 lg:hidden">
+          <div className="w-full sm:w-56 xl:hidden">
             <SelectField
               label="Ordenar por"
               name="ordem"
@@ -418,7 +418,7 @@ export function ProductsPage() {
 
           {page && page.total > 0 && (
             <>
-              <div className="hidden lg:block">
+              <div className="hidden xl:block">
                 <DataTable
                   caption="Produtos"
                   columns={columnsWith(availableOf)}
@@ -433,7 +433,7 @@ export function ProductsPage() {
                   onSortChange={handleSortChange}
                 />
               </div>
-              <div className="lg:hidden">
+              <div className="xl:hidden">
                 <CardList
                   label="Produtos"
                   rows={page.items}
