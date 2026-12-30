@@ -14,7 +14,7 @@ A Pedimova acompanha cada pedido de uma distribuidora, da criação à entrega. 
 
 É um projeto de portfólio que desenvolvo de ponta a ponta: requisitos, experiência de uso, arquitetura, código, testes e publicação. O provedor de pagamentos é simulado, e os e-mails ficam numa caixa de teste: nada é cobrado nem enviado de verdade.
 
-**Situação:** o sistema da versão 1 está completo e testado, na versão candidata 1.0.0-rc.1. Falta o endereço público.
+**Situação:** o sistema da versão 1 está completo e testado, na versão candidata 1.0.0-rc.2. Falta o endereço público.
 
 ## O que faz
 

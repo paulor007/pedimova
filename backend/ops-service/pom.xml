@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>br.com.pedimova</groupId>
 	<artifactId>ops-service</artifactId>
-	<version>1.0.0-rc.1</version>
+	<version>1.0.0-rc.2</version>
 	<name>ops-service</name>
 	<description>Pedimova ops service: the trail of the events, and the messages that failed</description>
 	<url/>
