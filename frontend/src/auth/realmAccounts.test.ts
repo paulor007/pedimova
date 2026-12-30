@@ -56,6 +56,17 @@ describe("the clients of the realm", () => {
   });
 });
 
+// The accounts are shared by whoever tries the platform. Keycloak lets who is
+// in ask for a page that changes the password, by the address of the login:
+// one person would shut the door for all the others.
+it("let nobody change an account from inside", () => {
+  expect(
+    realm.requiredActions
+      .filter(({ enabled }) => enabled)
+      .map(({ alias }) => alias),
+  ).toEqual(["update_user_locale"]);
+});
+
 // The API does not ask the provider about each token, so a copy of one is
 // accepted until it expires: that has to come soon (ADR 0019).
 it("gives access tokens of two minutes at most", () => {
