@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { isUserProfile } from "../domain/userProfile";
 import realm from "../../../keycloak/realm/pedimova-realm.json";
+import publicPassword from "../../../demo/password?raw";
+import { demoAccountName, publicDemoAccount } from "./demoAccounts";
 
 const people = realm.users.filter((user) => !user.serviceAccountClientId);
 const services = realm.users.filter((user) => user.serviceAccountClientId);
@@ -71,4 +73,34 @@ it("let nobody change an account from inside", () => {
 // accepted until it expires: that has to come soon (ADR 0019).
 it("gives access tokens of two minutes at most", () => {
   expect(realm.accessTokenLifespan).toBeLessThanOrEqual(120);
+});
+
+describe("the account that the screens name for each profile", () => {
+  it.each(people.map((user) => [user.username, user]))(
+    "%s is the one of the realm",
+    (_username, user) => {
+      const profile = user.realmRoles.find(isUserProfile)!;
+      expect(publicDemoAccount(profile).username).toBe(user.username);
+      expect(demoAccountName(profile)).toBe(
+        `${user.firstName} ${user.lastName}`,
+      );
+    },
+  );
+
+  // In the public demonstration (ADR 0039) Keycloak reads it from that file.
+  it("opens with the password of demo/password", () => {
+    expect(publicDemoAccount("ADMIN").password).toBe(publicPassword);
+  });
+
+  it("does not open in development", () => {
+    for (const { credentials } of people) {
+      expect(JSON.stringify(credentials)).not.toContain(publicPassword);
+    }
+  });
+});
+
+// Only the public demonstration turns it off (keycloak/production.sh).
+it("locks an account after too many wrong passwords", () => {
+  expect(realm.bruteForceProtected).toBe("${PEDIMOVA_ACCOUNT_LOCK:true}");
+  expect(realm.failureFactor).toBe(5);
 });

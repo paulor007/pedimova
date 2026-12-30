@@ -1,0 +1,86 @@
+# The public demonstration (ADR 0039): what goes over compose.production.yaml in
+# an environment that has only invented data and is made anew every day. In .env:
+#
+#   COMPOSE_FILE=compose.production.yaml:compose.demo.yaml
+#
+# Without this file, production has none of it: the passwords are drawn, an
+# account is locked after too many of them, and nothing of support is outside.
+# demo/recreate.sh makes everything anew, and only where this file is in use.
+services:
+  door:
+    volumes:
+      - ./demo/door.caddy:/etc/caddy/demo/door.caddy:ro
+
+  # Another build of the screens: they show the accounts, ask for no real data,
+  # and link to the traces and the metrics, which are behind the same door.
+  frontend:
+    build:
+      args:
+        VITE_PUBLIC_DEMO: "on"
+        VITE_METRICS_URL: /metricas
+        VITE_TRACES_URL: /rastros
+    image: pedimova/frontend-demo:${PEDIMOVA_VERSION}
+    volumes:
+      - ./demo/limits.conf:/etc/nginx/conf.d/limits.conf:ro
+
+  # The login page shows the accounts too, and a wrong password locks nobody
+  # out: whoever wanted to would close the door to all the others.
+  keycloak:
+    environment:
+      PEDIMOVA_PUBLIC_DEMO: "on"
+
+  jaeger:
+    command: ["--set=extensions.jaeger_query.base_path=/rastros"]
+    networks: [front, back, tools]
+
+  grafana:
+    environment:
+      GF_SERVER_ROOT_URL: "https://${PEDIMOVA_DOMAIN}/metricas/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_METRICS_ENABLED: "false"
+    networks: [front, back, tools]
+
+  # Anybody may ask Grafana for any calculation: a heavy one stops halfway.
+  prometheus:
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=1d
+      - --web.enable-otlp-receiver
+      - --query.timeout=10s
+      - --query.max-concurrency=4
+      - --query.max-samples=5000000
+
+  # Not one of the programs of the platform: demo/recreate.sh runs it once, to
+  # create the data, and it goes away.
+  data:
+    image: node:24-alpine
+    profiles: [data]
+    command: ["node", "/pedimova/demo/data.ts"]
+    environment:
+      PEDIMOVA_DOMAIN: ${PEDIMOVA_DOMAIN}
+      # Node.js says of its own reading of TypeScript that it is an experiment.
+      NODE_NO_WARNINGS: "1"
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    networks: [front]
+    volumes:
+      - ./demo:/pedimova/demo:ro
+      - ./frontend/src/demo/scenario.ts:/pedimova/frontend/src/demo/scenario.ts:ro
+    secrets:
+      - source: account-admin-password
+        target: password
+
+# The password that everybody may know, the same for the four accounts.
+secrets:
+  account-admin-password:
+    file: ./demo/password
+  account-atendente-password:
+    file: ./demo/password
+  account-estoquista-password:
+    file: ./demo/password
+  account-financeiro-password:
+    file: ./demo/password

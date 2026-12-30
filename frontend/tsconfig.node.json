@@ -19,5 +19,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "vitest.config.ts", "scripts", "e2e"]
+  "include": ["vite.config.ts", "vitest.config.ts", "scripts", "e2e"],
+  // It reads the scenario of demo/, which is of tsconfig.demo.json.
+  "exclude": ["e2e/demonstracao.e2e.ts"]
 }
