@@ -43,9 +43,10 @@ x-service: &service
   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: &issuer "https://${PEDIMOVA_DOMAIN:?the address of the platform, without https://}/realms/pedimova"
   PEDIMOVA_SECURITY_PRIVATEHOSTS: keycloak
 
+# What takes a value of compose.yaml away (!reset) is written in each part:
+# through an anchor, an older Docker Compose leaves the value there.
 x-database: &database
   <<: *kept
-  ports: !reset []
   networks: [back]
   mem_limit: 256m
 
@@ -136,9 +137,10 @@ services:
     extends:
       file: compose.yaml
       service: masterdata-db
-    environment: &password
+    environment:
       POSTGRES_PASSWORD: !reset null
       POSTGRES_PASSWORD_FILE: /run/secrets/password
+    ports: !reset []
     secrets:
       - source: masterdata-db-password
         target: password
@@ -167,7 +169,10 @@ services:
     extends:
       file: compose.yaml
       service: inventory-db
-    environment: *password
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    ports: !reset []
     secrets:
       - source: inventory-db-password
         target: password
@@ -196,7 +201,10 @@ services:
     extends:
       file: compose.yaml
       service: order-db
-    environment: *password
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    ports: !reset []
     secrets:
       - source: order-db-password
         target: password
@@ -230,7 +238,10 @@ services:
     extends:
       file: compose.yaml
       service: payment-db
-    environment: *password
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    ports: !reset []
     secrets:
       - source: payment-db-password
         target: password
@@ -258,7 +269,10 @@ services:
     extends:
       file: compose.yaml
       service: payment-provider-db
-    environment: *password
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    ports: !reset []
     secrets:
       - source: payment-provider-db-password
         target: password
@@ -288,7 +302,10 @@ services:
     extends:
       file: compose.yaml
       service: notification-db
-    environment: *password
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    ports: !reset []
     secrets:
       - source: notification-db-password
         target: password
@@ -313,7 +330,10 @@ services:
     extends:
       file: compose.yaml
       service: ops-db
-    environment: *password
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    ports: !reset []
     secrets:
       - source: ops-db-password
         target: password
@@ -399,9 +419,11 @@ services:
       file: compose.yaml
       service: masterdata-db
     environment:
-      <<: *password
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
+    ports: !reset []
     volumes: !override
       - keycloak-db:/var/lib/postgresql
     secrets:

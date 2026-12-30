@@ -379,7 +379,9 @@ jobs:
           echo "E2E_SECRETS=$RUNNER_TEMP/secrets" >> "$GITHUB_ENV"
 
       - name: One command
-        run: docker compose up -d --build --wait --wait-timeout 400
+        run: |
+          docker compose version
+          docker compose up -d --build --wait --wait-timeout 400
 
       - uses: actions/setup-node@v7
         with:
