@@ -46,7 +46,7 @@ done
 
 say "Starting the platform, with the screens still closed"
 # shellcheck disable=SC2086
-platform up --detach --quiet-pull --wait --no-build --wait-timeout 600 $inside
+platform up --detach --quiet-pull --wait --no-build --wait-timeout 1200 $inside
 
 say "Creating the data"
 moments="$(mktemp)"
@@ -73,5 +73,5 @@ for file in demo/dates/*.sql; do
 done
 
 say "Opening the door"
-platform up --detach --wait --no-build --wait-timeout 300
+platform up --detach --wait --no-build --wait-timeout 600
 say "Ready"

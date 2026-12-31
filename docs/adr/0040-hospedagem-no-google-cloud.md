@@ -14,7 +14,7 @@ Um servidor de 8 GB roda a plataforma, mas não tem folga para construir dez ima
 
 ## Decisão
 
-1. **Uma máquina `e2-standard-2` no Google Cloud, em São Paulo**, com 2 processadores, 8 GB, 30 GB de disco e Ubuntu 24.04 LTS, paga com o crédito da avaliação. Num servidor descartável desse tamanho, a demonstração nasce em cerca de 3 minutos.
+1. **Uma máquina `e2-standard-2` no Google Cloud, em São Paulo**, com 2 processadores, 8 GB, 30 GB de disco e Ubuntu 24.04 LTS, paga com o crédito da avaliação. Num servidor descartável desse tamanho, a demonstração nasce em cerca de 3 minutos. No Google, os 2 processadores são os dois fios de um núcleo só, e tudo começa ao mesmo tempo: por isso cada parte tem 10 minutos para a primeira resposta. Quem responde antes não espera. O preço é que uma versão que não sobe só é desfeita depois desse prazo.
 2. **As imagens são construídas pelo GitHub Actions.** Uma etiqueta como `v1.0.0`, posta num commit da `main`, publica as imagens da versão no registro do GitHub. O servidor só as baixa. São um pacote só, com uma etiqueta para cada parte (`frontend-1.0.0`, `gateway-1.0.0`): há uma permissão para cuidar, e não dez.
 3. **Um comando troca a versão, e volta sozinho.** `production/deploy.sh 1.0.0` baixa tudo antes de parar o que está no ar, sobe a versão, confere por fora e, se ela não responder como deve, repõe a anterior.
 4. **A publicação parte do GitHub, com a aprovação de uma pessoa.** A chave que o GitHub tem só abre esse comando: não dá terminal, nem lê arquivo. O ambiente `production` do GitHub pede a aprovação antes de usá-la.

@@ -23,14 +23,18 @@
 name: pedimova
 
 # How a service in Java says it is ready: by its own readiness, which is not the
-# same as having started. The image has no curl; bash talks HTTP itself. It may
-# take up to two minutes to start on a slow machine; once ready, three failures
-# in a row are enough to say it no longer is.
+# same as having started. The image has no curl; bash talks HTTP itself. Once
+# ready, three failures in a row are enough to say it no longer is.
+#
+# On a small server everything starts at the same time on a single core (ADR
+# 0040), so every part has ten minutes for its first answer (start_period). A
+# part is ready as soon as it answers; one that never does is only given up on
+# after that.
 x-readiness: &readiness
   interval: 5s
   timeout: 3s
   retries: 3
-  start_period: 120s
+  start_period: 600s
 
 services:
   # The screens: the files of the build, served by nginx, which passes /api on
@@ -50,6 +54,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 600s
 
   # The single door of the API: no call gets past it without a valid access
   # token. Each service stays in the network of the containers, without a port
@@ -175,6 +180,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 600s
 
   # The stock: the balance of each product and its movements (ADR 0020). Ready
   # only while it reaches its database.
@@ -238,6 +244,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 600s
 
   # The orders (ADR 0022). Ready only while it reaches its database.
   order-service:
@@ -305,6 +312,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 600s
 
   # The payments (ADR 0025). Ready only while it reaches its database.
   payment-service:
@@ -364,6 +372,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 600s
 
   # Stands for the payment provider, a company outside Pedimova: it charges
   # nobody. Its port is open to this computer for the demonstrations of the
@@ -424,6 +433,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 600s
 
   # The e-mails to the customers about their orders (ADR 0028). Ready only while it reaches its database.
   notification-service:
@@ -485,6 +495,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 600s
 
   # The trail of the events, and the messages that failed (ADRs 0032 and 0033).
   # Ready only while it reaches its database.
@@ -556,6 +567,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 600s
 
   # Stands for the mail server: it takes the e-mails and shows them on a page, at
   # http://localhost:8025, and delivers none to anybody. They live in the memory
@@ -577,6 +589,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 600s
 
   # The events between the services (ADR 0021). The exchanges, the queues and
   # the account of each service come from the files in rabbitmq/, read at every
@@ -598,7 +611,7 @@ services:
       interval: 10s
       timeout: 10s
       retries: 6
-      start_period: 30s
+      start_period: 600s
 
   # The traces of the services (ADR 0024): one order, from the call of the screen
   # to the answer of the stock, at http://localhost:16686. They live in the
@@ -615,6 +628,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 600s
 
   # The metrics of the services, which send them here, and of RabbitMQ, where
   # Prometheus fetches them (ADR 0031). They live in the memory of the container
@@ -638,6 +652,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 600s
 
   # The metrics as charts, at http://localhost:3000. The dashboard comes from the
   # files in grafana/. Whoever opens the page may only look: there is no account,
@@ -671,6 +686,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+      start_period: 600s
 
   # The identity provider (ADR 0014): the login page, the passwords and the
   # profiles of the accounts. The realm pedimova comes from the file in
@@ -715,7 +731,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
-      start_period: 20s
+      start_period: 600s
 
 volumes:
   masterdata-db:
