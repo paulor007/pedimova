@@ -87,7 +87,7 @@ A lista mostra o tipo, o nome, o documento, o e-mail, o telefone e a situação.
 
 As rotas do estoque, no `inventory-service`:
 
-- `GET /stock/balances`: os saldos, em páginas de 20, com os parâmetros `search` (parte do nome ou do SKU), `belowMinimum`, `productId` (repetido, até 20, para pedir produtos certos), `sortColumn` (`SKU` ou `AVAILABLE`), `direction` e `page`. Cada saldo traz `physical`, `reserved`, `available`, `minimum` e `alert`;
+- `GET /stock/balances`: os saldos, em páginas de 20, com os parâmetros `search` (parte do nome ou do SKU), `belowMinimum` (só os produtos ativos que pedem reposição), `productId` (repetido, até 20, para pedir produtos certos), `sortColumn` (`SKU` ou `AVAILABLE`), `direction` e `page`. Cada saldo traz `physical`, `reserved`, `available`, `minimum` e `alert`;
 - `GET /stock/balances/{productId}`: o saldo de um produto, ou 404 quando o estoque não o conhece;
 - `GET /stock/movements`: as movimentações, da mais nova para a mais antiga, com os parâmetros `productId`, `direction` e `page`;
 - `POST /stock/adjustments`: um ajuste, com `productId`, `type` (`ENTRY`, `LOSS` ou `COUNT_CORRECTION`), `direction` (`IN` ou `OUT`), `quantity`, de 1 a 1.000.000, e `reason`, com até 200 caracteres. O cabeçalho `Idempotency-Key` leva um UUID criado para esse ajuste. Responde 201 com a movimentação, também quando o mesmo pedido se repete.

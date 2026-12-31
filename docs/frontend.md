@@ -71,7 +71,7 @@ Os tipos que o frontend usa para falar com a API são gerados da descrição Ope
 
 **Estoque**
 
-A tela de estoque tem duas abas. **Saldos** mostra o físico, o reservado, o disponível, o mínimo e o alerta de cada produto, com busca e o filtro **Abaixo do mínimo**. **Movimentações** mostra cada mudança: quando, quanto, o saldo que ficou, o motivo e quem fez.
+A tela de estoque tem duas abas. **Saldos** mostra o físico, o reservado, o disponível, o mínimo e o alerta de cada produto, com busca e o filtro **Abaixo do mínimo**, que mostra só os produtos ativos. **Movimentações** mostra cada mudança: quando, quanto, o saldo que ficou, o motivo e quem fez.
 
 A janela de ajuste recebe o tipo (entrada, saída por perda ou correção de contagem), a quantidade e o motivo, que é obrigatório, e mostra o disponível que vai ficar. Ela se abre também a partir de um produto, em **Registrar entrada de estoque**. Se a resposta se perde no caminho, confirmar de novo não ajusta duas vezes.
 

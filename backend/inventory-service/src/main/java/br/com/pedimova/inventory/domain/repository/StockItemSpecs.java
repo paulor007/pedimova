@@ -37,13 +37,14 @@ public final class StockItemSpecs {
 	}
 
 	// Every alert but NORMAL: out of stock needs stock the most, also when the
-	// minimum of the product is zero.
+	// minimum of the product is zero. Not an inactive product: no new order takes
+	// it (RN02), so nobody has to buy more of it.
 	private static Specification<StockItem> needsStock(boolean belowMinimum) {
 		if (!belowMinimum) {
 			return Specification.unrestricted();
 		}
-		return (root, query, cb) -> cb.or(cb.equal(root.get("available"), 0),
-				cb.lessThan(root.get("available"), root.get("minimumStock")));
+		return (root, query, cb) -> cb.and(cb.isTrue(root.get("active")), cb.or(cb.equal(root.get("available"), 0),
+				cb.lessThan(root.get("available"), root.get("minimumStock"))));
 	}
 
 	private static Specification<StockItem> products(List<UUID> productIds) {
