@@ -106,7 +106,7 @@ describe("Quem visita", () => {
       await inTheBrowser(async (page) => {
         const { username, password } = await accountOf(profile);
         await page.goto(`${APP_URL}/entrar`);
-        await page.getByText("Não digite dados reais, nem os seus").waitFor();
+        await page.getByText("Utilize apenas dados fictícios.").waitFor();
         const card = page.getByRole("article", { name: profile });
         await card.getByText(username, { exact: true }).waitFor();
         await card.getByText(password, { exact: true }).waitFor();
@@ -124,8 +124,6 @@ describe("Quem visita", () => {
         assert.equal(await page.locator("#username").inputValue(), username);
         await page.locator("#kc-login").click();
         await page.waitForURL(/\/app$/);
-        const badge = page.getByText("Não use dados reais");
-        await badge.filter({ visible: true }).first().waitFor();
       });
     }
   });
@@ -143,7 +141,7 @@ describe("Quem visita", () => {
     await inTheBrowser(async (page) => {
       await enter(page, "Atendente");
       await page.goto(`${APP_URL}/app/clientes/novo`);
-      await page.getByText("Não digite dados reais").waitFor();
+      await page.getByText("Utilize apenas dados fictícios.").waitFor();
       await page
         .getByRole("button", { name: "Preencher com dados fictícios" })
         .click();

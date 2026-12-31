@@ -10,7 +10,6 @@ import { Logo } from "../brand/Logo";
 import { IconButton } from "../ui/IconButton";
 
 import { AppNavList } from "./AppNavList";
-import { DemoBadge } from "./DemoBadge";
 
 /** Width from which the side menu is always visible (Tailwind lg). */
 const SIDE_MENU_QUERY = "(min-width: 64rem)";
@@ -103,9 +102,6 @@ export function AppMobileNav({ session }: { session: Session }) {
             <p className="text-xs text-fg-muted">
               {USER_PROFILE[session.profile].label}
             </p>
-            <div className="mt-3">
-              <DemoBadge />
-            </div>
           </div>
         </div>
       </dialog>

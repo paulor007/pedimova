@@ -34,7 +34,9 @@ it("asks for no real data in the public demonstration, and invents some", async 
     routes: [{ path: "clientes/novo", Component: NewCustomerPage }],
   });
 
-  await expect.element(page.getByText("Não digite dados reais")).toBeVisible();
+  await expect
+    .element(page.getByText(/^Utilize apenas dados fictícios\./))
+    .toBeVisible();
   await userEvent.selectOptions(
     page.getByRole("combobox", { name: "Tipo de cliente" }),
     "Pessoa jurídica",

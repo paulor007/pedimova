@@ -82,8 +82,7 @@ export function AccessSteps() {
           aria-hidden="true"
           className="mt-0.5 size-4 shrink-0 text-warning"
         />
-        Ambiente de demonstração: os dados são fictícios. O perfil vem da conta
-        que entrou, não do botão escolhido aqui.
+        O perfil vem da conta que entrou, não do botão escolhido aqui.
       </p>
     </aside>
   );

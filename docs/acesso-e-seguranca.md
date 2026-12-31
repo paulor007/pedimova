@@ -62,7 +62,7 @@ As quatro contas do realm (`admin`, `atendente`, `estoquista` e `financeiro`) us
 
 Fora do computador de quem desenvolve, são dois ambientes diferentes:
 
-- **Demonstração pública.** Todos entram com as mesmas quatro contas, e a página de acesso mostra o usuário e a senha de cada perfil. Os dados são inventados, um visitante vê o que o outro fez, e tudo volta ao início todo dia às 3h. As telas pedem que ninguém digite dados reais, e o cadastro de clientes oferece um botão que inventa um. As decisões e os riscos aceitos estão no registro [0039](adr/0039-demonstracao-publica.md).
+- **Demonstração pública.** Todos entram com as mesmas quatro contas, e a página de acesso mostra o usuário e a senha de cada perfil. Os dados são inventados, um visitante vê o que o outro fez, e tudo volta ao início todo dia às 3h. Um aviso, na página de acesso e no cadastro de clientes, pede dados fictícios, e o cadastro oferece um botão que os inventa. As decisões e os riscos aceitos estão no registro [0039](adr/0039-demonstracao-publica.md).
 - **Ambiente real.** As contas são pessoais, criadas por quem administra o ambiente, fora do repositório, com senha forte e, de preferência, um segundo fator. O realm sai do arquivo de demonstração, as senhas e os segredos ficam num cofre, e tudo passa por HTTPS: o perfil `production` do serviço recusa emissor e origens sem HTTPS e envia o HSTS, e o Keycloak sobe em modo de produção, com banco próprio e nome de host fixo.
 
 O código do serviço é organizado em camadas: `api` (entrada HTTP), `domain` (regras e acesso ao banco) e `core` (configuração e apoio técnico), mais `infrastructure` (os adaptadores do RabbitMQ e das chamadas a outros serviços). Um teste de arquitetura confere as regras entre elas a cada build.
