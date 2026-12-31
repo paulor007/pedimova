@@ -10,6 +10,7 @@ import { PageAnnouncer } from "../components/ui/PageAnnouncer";
 import { SkipLink } from "../components/ui/SkipLink";
 import { pageTitle } from "../config/brand";
 import type { appLoader } from "../auth/authRoutes";
+import { scrollKeyOf } from "../lib/scrollKey";
 import { LabBanner } from "../pages/app/lab/LabBanner";
 import { LabSessionProvider } from "../pages/app/lab/LabSessionProvider";
 
@@ -62,7 +63,7 @@ export function AppLayout() {
       {/* Two minutes before the session ends for lack of use. */}
       <InactivityDialog />
 
-      <ScrollRestoration />
+      <ScrollRestoration getKey={scrollKeyOf} />
     </div>
   );
 }
