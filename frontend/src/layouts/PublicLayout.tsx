@@ -4,9 +4,10 @@ import { Logo } from "../components/brand/Logo";
 import { HeaderNav } from "../components/site/HeaderNav";
 import { MobileMenu } from "../components/site/MobileMenu";
 import { ButtonLink } from "../components/ui/ButtonLink";
+import { ExternalLink } from "../components/ui/ExternalLink";
 import { PageAnnouncer } from "../components/ui/PageAnnouncer";
 import { SkipLink } from "../components/ui/SkipLink";
-import { BRAND } from "../config/brand";
+import { BRAND, REPOSITORY_URL } from "../config/brand";
 import { scrollKeyOf } from "../lib/scrollKey";
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -86,9 +87,16 @@ export function PublicLayout() {
             </p>
           </div>
 
-          <p>
-            © {CURRENT_YEAR} {BRAND.name}
-          </p>
+          <div className="flex flex-col gap-2 sm:items-end">
+            <p>
+              <ExternalLink href={REPOSITORY_URL}>
+                Código e arquitetura no GitHub
+              </ExternalLink>
+            </p>
+            <p>
+              © {CURRENT_YEAR} {BRAND.name}
+            </p>
+          </div>
         </div>
       </footer>
 
