@@ -6,7 +6,8 @@ export type AppModuleCapability = {
   /** Permission that grants the capability (permission matrix, RF02). */
   permission: Permission;
   label: string;
-  shortLabel: string;
+  /** The same in a word, such as "ver"; two things are two words of the list. */
+  shortLabel: string | readonly string[];
 };
 
 export type AppModule = {
@@ -78,7 +79,7 @@ export const APP_MODULES: Record<AppModuleId, AppModule> = {
       {
         permission: "customers:manage",
         label: "Cadastrar e editar clientes",
-        shortLabel: "cadastrar e editar",
+        shortLabel: ["cadastrar", "editar"],
       },
       {
         permission: "customers:change-situation",
@@ -100,7 +101,7 @@ export const APP_MODULES: Record<AppModuleId, AppModule> = {
       {
         permission: "products:manage",
         label: "Cadastrar, editar, ativar e desativar produtos",
-        shortLabel: "cadastrar e editar",
+        shortLabel: ["cadastrar", "editar"],
       },
     ],
   },
@@ -198,7 +199,7 @@ export function describeModuleAccess(
   }
 
   const summary = accessList.format(
-    granted.map((capability) => capability.shortLabel),
+    granted.flatMap((capability) => capability.shortLabel),
   );
 
   return summary.charAt(0).toUpperCase() + summary.slice(1);
