@@ -115,13 +115,23 @@ getent ahostsv4 <endereço> www.<endereço>
    COMPOSE_FILE=compose.production.yaml:compose.demo.yaml
    ```
 
-3. Ponha a versão no ar. O comando baixa as imagens, sobe tudo, pede o certificado e confere o resultado de fora:
+   A versão que esse arquivo traz em `PEDIMOVA_VERSION` é a mais nova. Use-a no lugar de `1.0.0` nos dois comandos seguintes.
+
+3. Confira que o servidor baixa as imagens sem conta nenhuma:
+
+   ```bash
+   sudo docker pull ghcr.io/paulor007/pedimova:gateway-1.0.0
+   ```
+
+   Se a resposta for `denied` ou `unauthorized`, o pacote ainda é privado no GitHub. Na página dele, em **Package settings > Change visibility**, escolha **Public**. É uma vez só, e vale para todas as versões.
+
+4. Ponha a versão no ar. O comando baixa as imagens, sobe tudo, pede o certificado e confere o resultado de fora:
 
    ```bash
    sudo bash production/deploy.sh 1.0.0
    ```
 
-4. Na demonstração, agende a recriação diária:
+5. Na demonstração, agende a recriação diária:
 
    ```bash
    sudo bash demo/schedule.sh

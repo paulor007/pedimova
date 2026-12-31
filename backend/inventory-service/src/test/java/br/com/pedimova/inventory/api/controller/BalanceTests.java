@@ -96,6 +96,18 @@ class BalanceTests {
 			.containsExactly("COZ-002", "ELE-002", "LIM-009");
 	}
 
+	@Test
+	void asksForNoMoreOfAnInactiveProduct() {
+		this.jdbc.sql("UPDATE stock_item SET active = false WHERE product_id = ?").param(this.blender).update();
+
+		assertThat(this.mvc.get().uri("/stock/balances?belowMinimum=true")).bodyJson()
+			.extractingPath("$.items[*].sku")
+			.asArray()
+			.containsExactly("COZ-002");
+		// It is still in the list, with what there is of it.
+		assertThat(this.mvc.get().uri("/stock/balances")).bodyJson().extractingPath("$.total").isEqualTo(3);
+	}
+
 	@ParameterizedTest
 	@ValueSource(strings = { "termica", "TÉRMICA", "coz-001", " garrafa " })
 	void searchesTheNameAndTheSkuWithoutAccentsOrCapitals(String search) {

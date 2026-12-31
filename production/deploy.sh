@@ -32,7 +32,7 @@ raise() {
   if [[ "$(setting COMPOSE_FILE)" == *compose.demo.yaml* ]]; then
     bash demo/recreate.sh || return 1
   else
-    platform up --detach --no-build --wait --wait-timeout 600 --remove-orphans || return 1
+    platform up --detach --no-build --wait --wait-timeout 1200 --remove-orphans || return 1
   fi
   # The door reads its files when it starts, and Docker does not see them change.
   platform up --detach --no-build --wait --force-recreate --no-deps door

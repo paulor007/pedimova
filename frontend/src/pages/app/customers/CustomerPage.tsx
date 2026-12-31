@@ -8,6 +8,7 @@ import {
 import type { FocusEvent, ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
+import { DemoNotice } from "../../../components/app/DemoNotice";
 import { ScreenHeader } from "../../../components/app/ScreenHeader";
 import { ScreenMessage } from "../../../components/app/ScreenMessage";
 import { Alert } from "../../../components/ui/Alert";
@@ -383,9 +384,7 @@ function CustomerEditor({
           className="grid gap-5"
         >
           {PUBLIC_DEMO && (
-            <Alert
-              tone="warning"
-              title="Não digite dados reais"
+            <DemoNotice
               action={
                 !editor.base && (
                   <Button variant="secondary" onClick={fillWithFiction}>
@@ -394,10 +393,7 @@ function CustomerEditor({
                   </Button>
                 )
               }
-            >
-              A demonstração é pública: quem entra depois de você vê este
-              cadastro. Tudo volta ao início às 3h.
-            </Alert>
+            />
           )}
 
           <p className="text-xs text-fg-muted">

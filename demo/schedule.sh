@@ -29,7 +29,8 @@ Type=oneshot
 ExecStart=/usr/bin/env bash "$folder/demo/recreate.sh"
 Restart=on-failure
 RestartSec=1min
-TimeoutStartSec=30min
+# Past what the two waits of recreate.sh may take together.
+TimeoutStartSec=45min
 END
 
 # An hour before the restart of the automatic updates (production/server.sh).

@@ -50,9 +50,9 @@ describe("the stock balances (RF08)", () => {
 
   it.each<[string, BalanceQuery, string[]]>([
     [
-      "below the minimum, out of stock included",
+      "below the minimum, inactive products aside",
       { belowMinimum: true },
-      ["COZ-002", "ELE-002", "ESC-002"],
+      ["COZ-002", "ESC-002"],
     ],
     ["part of the name", { search: "cadeira" }, ["ESC-002"]],
     ["part of the SKU", { search: "lim-" }, ["LIM-001"]],

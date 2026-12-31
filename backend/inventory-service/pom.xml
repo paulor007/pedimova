@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>br.com.pedimova</groupId>
 	<artifactId>inventory-service</artifactId>
-	<version>1.0.0-rc.3</version>
+	<version>1.0.0-rc.4</version>
 	<name>inventory-service</name>
 	<description>Pedimova inventory service: balances and movements of the stock</description>
 	<url/>

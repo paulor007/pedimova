@@ -4,7 +4,6 @@ import { USER_PROFILE } from "../../domain/userProfile";
 import type { Session } from "../../auth/session";
 import { Button } from "../ui/Button";
 import { AppMobileNav } from "./AppMobileNav";
-import { DemoBadge } from "./DemoBadge";
 import type { CSSProperties } from "react";
 import { PROFILE_APPEARANCE } from "./profileAppearance";
 
@@ -27,10 +26,6 @@ export function AppTopBar({ title, session }: AppTopBarProps) {
         </h1>
 
         <div className="ml-auto flex shrink-0 items-center gap-4">
-          <div className="hidden sm:block">
-            <DemoBadge />
-          </div>
-
           <div
             className="hidden items-center gap-3 md:flex"
             style={{ "--domain": color } as CSSProperties}

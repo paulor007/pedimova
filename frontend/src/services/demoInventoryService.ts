@@ -47,8 +47,12 @@ function listBalances(data: PlatformData, query: BalanceQuery): Page<StockRow> {
     .filter(({ id }) => query.productIds?.includes(id) ?? true)
     .filter((product) => textMatches(query.search, product.name, product.sku))
     .map((product) => stockRow(data, product))
-    // Out of stock is below the minimum too, and needs stock the most.
-    .filter((row) => query.belowMinimum !== true || row.alert !== "NORMAL");
+    // Out of stock is below the minimum too, and needs stock the most. Nobody
+    // buys more of an inactive product, which no new order takes (RN02).
+    .filter(
+      (row) =>
+        query.belowMinimum !== true || (row.active && row.alert !== "NORMAL"),
+    );
   return pageOf(
     rows,
     query,

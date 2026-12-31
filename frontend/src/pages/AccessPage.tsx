@@ -9,10 +9,9 @@ import {
 
 import { AccessSteps } from "../components/access/AccessSteps";
 import { ProfileCard } from "../components/access/ProfileCard";
-import { DemoBadge } from "../components/app/DemoBadge";
+import { DemoNotice } from "../components/app/DemoNotice";
 import { LogoMark } from "../components/brand/Logo";
 import { ScrollReveal } from "../components/site/ScrollReveal";
-import { Alert } from "../components/ui/Alert";
 import { ButtonLink } from "../components/ui/ButtonLink";
 import { GridBackground } from "../components/ui/GridBackground";
 import { StatusBadge } from "../components/ui/StatusBadge";
@@ -86,9 +85,8 @@ export function AccessPage() {
               menu e as ações mudarem conforme as permissões.
             </p>
 
-            <div className="mt-6 flex flex-wrap gap-2">
+            <div className="mt-6">
               <StatusBadge tone="success">4 perfis de acesso</StatusBadge>
-              <DemoBadge />
             </div>
           </div>
 
@@ -140,17 +138,7 @@ export function AccessPage() {
           </p>
         )}
 
-        {PUBLIC_DEMO && (
-          <Alert
-            tone="warning"
-            title="Não digite dados reais, nem os seus"
-            className="mt-12"
-          >
-            Esta demonstração é pública: quem entra vê o que os outros
-            digitaram. Tudo o que está aqui é inventado e volta ao início todo
-            dia, às 3h.
-          </Alert>
-        )}
+        {PUBLIC_DEMO && <DemoNotice className="mt-12" />}
 
         <Form method="post" className={PUBLIC_DEMO ? "mt-6" : "mt-12"}>
           <input type="hidden" name="destino" value={returnPath ?? ""} />
