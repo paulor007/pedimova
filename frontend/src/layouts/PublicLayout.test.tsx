@@ -3,28 +3,24 @@ import { describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { HomePage } from "../pages/HomePage";
 import { PublicLayout } from "./PublicLayout";
 
-describe("the public pages", () => {
-  // RF32: the page that presents the project says where its code is.
-  it.each(["/", "/entrar"])("lead to the code from %s", async (path) => {
-    const router = createMemoryRouter(
-      [
-        {
-          element: <PublicLayout />,
-          children: [{ path, element: <h1>Uma página</h1> }],
-        },
-      ],
-      { initialEntries: [path] },
-    );
+describe("the public page", () => {
+  // RF32: the code and the architecture are presented in the portfolio.
+  it("presents the platform, with no way out to the code", async () => {
+    const router = createMemoryRouter([
+      {
+        element: <PublicLayout />,
+        children: [{ path: "/", element: <HomePage /> }],
+      },
+    ]);
     await render(<RouterProvider router={router} />);
 
-    const code = page
-      .getByRole("contentinfo")
-      .getByRole("link", { name: /^Código e arquitetura no GitHub/ });
-    await expect
-      .element(code)
-      .toHaveAttribute("href", "https://github.com/paulor007/pedimova");
-    await expect.element(code).toHaveAttribute("target", "_blank");
+    await expect.element(page.getByRole("contentinfo")).toBeVisible();
+    const outside = [...document.querySelectorAll("a[href]")].filter(
+      (link) => (link as HTMLAnchorElement).origin !== location.origin,
+    );
+    expect(outside).toEqual([]);
   });
 });

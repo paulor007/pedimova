@@ -12,7 +12,7 @@ import { StatusBadge } from "../components/ui/StatusBadge";
 import { useToast } from "../components/ui/toast/useToast";
 import { TextLink } from "../components/ui/TextLink";
 
-import { BRAND, REPOSITORY_URL, pageTitle } from "../config/brand";
+import { BRAND, pageTitle } from "../config/brand";
 import { ORDER_STATUS } from "../domain/orderStatus";
 import { PAYMENT_STATUS } from "../domain/paymentStatus";
 import { can } from "../domain/permissions";
@@ -332,7 +332,9 @@ function ComponentsSection() {
         <h3 className="text-lg font-semibold">Links</h3>
         <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
           <TextLink to="#tipografia">Voltar para Tipografia</TextLink>
-          <ExternalLink href={REPOSITORY_URL}>Código no GitHub</ExternalLink>
+          <ExternalLink href="https://github.com/paulor007/pedimova">
+            Código no GitHub
+          </ExternalLink>
         </div>
       </Card>
     </section>
