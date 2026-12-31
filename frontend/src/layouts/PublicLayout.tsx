@@ -7,6 +7,7 @@ import { ButtonLink } from "../components/ui/ButtonLink";
 import { PageAnnouncer } from "../components/ui/PageAnnouncer";
 import { SkipLink } from "../components/ui/SkipLink";
 import { BRAND } from "../config/brand";
+import { scrollKeyOf } from "../lib/scrollKey";
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -91,7 +92,7 @@ export function PublicLayout() {
         </div>
       </footer>
 
-      <ScrollRestoration />
+      <ScrollRestoration getKey={scrollKeyOf} />
     </div>
   );
 }

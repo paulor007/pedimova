@@ -480,6 +480,8 @@ describe("Todo dia", () => {
         await page.goto(`${APP_URL}/app?periodo=30dias`);
         await page.getByRole("heading", { level: 1 }).waitFor();
         await page.waitForLoadState("networkidle");
+        // Whoever went down the page of the profiles still starts at the top.
+        assert.equal(await page.evaluate<number>("scrollY"), 0, profile);
         await picture(page, "demonstracao", `painel-${profile}`);
       });
     }
