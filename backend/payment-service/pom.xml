@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>br.com.pedimova</groupId>
 	<artifactId>payment-service</artifactId>
-	<version>1.0.0-rc.2</version>
+	<version>1.0.0-rc.3</version>
 	<name>payment-service</name>
 	<description>Pedimova payment service: the charges of the orders, their confirmations and refunds</description>
 	<url/>
