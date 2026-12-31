@@ -11,6 +11,9 @@ export const BRAND = {
   descriptor: "Gestão de pedidos e operações",
 } as const;
 
+/** Where the code, the architecture and the decisions are, for whoever visits. */
+export const REPOSITORY_URL = "https://github.com/paulor007/pedimova";
+
 /** Browser tab title for the home page or an internal page. */
 export function pageTitle(page?: string) {
   return page

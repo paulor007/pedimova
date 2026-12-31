@@ -210,7 +210,7 @@ Com a plataforma de pé, um cliente ativo e dois produtos ativos: um com 10 unid
 
 **A página pública**
 
-11. Saia e volte à página inicial. Ela descreve o que a plataforma já faz, e os exemplos ilustrativos dizem que o são.
+11. Saia e volte à página inicial. Ela descreve o que a plataforma já faz, e os exemplos ilustrativos dizem que o são. No rodapé, **Código e arquitetura no GitHub** abre o repositório.
 
 ## Roteiro de verificação da E8
 
